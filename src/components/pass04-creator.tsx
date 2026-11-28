@@ -19,6 +19,7 @@ import { useAction, useResource } from "@/lib/hooks";
 import { encodeQr } from "@/lib/qr";
 import type { Dashboard } from "@/lib/types";
 import { Eyebrow, Notice, Empty, Loading } from "./ui";
+import { PromoCodeRulesEditor } from "./pass10-advertiser-pro";
 
 interface QuestItem {
   code: string;
@@ -296,6 +297,9 @@ interface PromoCodeRow {
   code: string;
   discountLabel: string;
   usesCount: number;
+  maxUses?: number | null;
+  expiresAt?: string | null;
+  active?: boolean;
   campaign: {
     id: string;
     name: string;
@@ -379,6 +383,7 @@ export function CreatorPromoCodesPanel({ handle }: { handle: string | null }) {
                 <p className="field-hint">
                   {t("p4PromoUses")}: <strong>{p.usesCount}</strong>
                 </p>
+                <PromoCodeRulesEditor promo={p} onUpdated={res.reload} />
                 <div className="form-actions" style={{ marginTop: 10 }}>
                   <button
                     type="button"

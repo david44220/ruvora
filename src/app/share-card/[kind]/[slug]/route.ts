@@ -26,5 +26,6 @@ export async function GET(
     collectionSlug: sp.get("collection"),
     slide: sp.get("slide"),
     download: sp.get("download") === "1",
+    ifNoneMatch: request.headers.get("if-none-match"),
   });
 }

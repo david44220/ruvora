@@ -470,11 +470,167 @@ export async function reviewUgcDeliverable(
         actorId: user.id,
         action: `UGC_DELIVERABLE_${nextState}`,
         targetId: deliv.id,
-        details: jsonValue({ campaignId: deliv.campaignId, creatorId: deliv.creatorId }),
+        details: jsonValue({
+          workspaceOwnerId: ctx.ownerId,
+          campaignId: deliv.campaignId,
+          creatorId: deliv.creatorId,
+        }),
       },
     });
 
     return serializeDeliverable(updated);
+  });
+}
+
+const ugcMessageSchema = z
+  .object({
+    body: z.string().trim().min(1).max(1000),
+  })
+  .strict();
+
+async function authorizeUgcThreadAccess(
+  user: User,
+  deliverable: {
+    creatorId: string;
+    campaign: { id: string; name: string; advertiserId: string };
+  },
+  permission: "VIEW" | "MANAGE_CAMPAIGNS",
+  workspaceId?: string,
+): Promise<{ authorRole: "CREATOR" | "ADVERTISER"; workspaceOwnerId: string }> {
+  if (deliverable.creatorId === user.id) {
+    return { authorRole: "CREATOR", workspaceOwnerId: deliverable.campaign.advertiserId };
+  }
+  try {
+    const ctx = await resolveAdvertiserWorkspace(
+      user,
+      workspaceId ?? deliverable.campaign.advertiserId,
+      permission,
+    );
+    if (ctx.ownerId === deliverable.campaign.advertiserId) {
+      return { authorRole: "ADVERTISER", workspaceOwnerId: ctx.ownerId };
+    }
+  } catch {
+    // Fall through to structured 403 error
+  }
+  assert(
+    false,
+    "UGC_MESSAGE_FORBIDDEN",
+    "You do not have permission to access or post in this UGC discussion thread.",
+    403,
+  );
+}
+
+export async function listUgcMessages(user: User, deliverableId: string, workspaceId?: string) {
+  const deliv = await db.ugcDeliverable.findUnique({
+    where: { id: deliverableId },
+    include: { campaign: { select: { id: true, name: true, advertiserId: true } } },
+  });
+  assert(deliv, "DELIVERABLE_NOT_FOUND", "UGC deliverable not found.", 404);
+  await authorizeUgcThreadAccess(user, deliv, "VIEW", workspaceId);
+
+  const messages = await db.ugcMessage.findMany({
+    where: { deliverableId: deliv.id },
+    include: {
+      author: { select: { id: true, displayName: true, handle: true } },
+    },
+    orderBy: { createdAt: "asc" },
+    take: 100,
+  });
+
+  return {
+    deliverableId: deliv.id,
+    campaignId: deliv.campaignId,
+    messages: messages.map((m) => ({
+      id: m.id,
+      authorRole: m.authorRole as "CREATOR" | "ADVERTISER",
+      authorDisplayName: m.author.displayName,
+      authorHandle: m.author.handle,
+      body: m.body,
+      createdAt: m.createdAt.toISOString(),
+      isMine: m.authorId === user.id,
+    })),
+  };
+}
+
+export async function postUgcMessage(
+  user: User,
+  deliverableId: string,
+  input: unknown,
+  workspaceId?: string,
+) {
+  const value = ugcMessageSchema.parse(input);
+  return atomic(async (tx) => {
+    const deliv = await tx.ugcDeliverable.findUnique({
+      where: { id: deliverableId },
+      include: { campaign: { select: { id: true, name: true, advertiserId: true } } },
+    });
+    assert(deliv, "DELIVERABLE_NOT_FOUND", "UGC deliverable not found.", 404);
+    const access = await authorizeUgcThreadAccess(user, deliv, "MANAGE_CAMPAIGNS", workspaceId);
+
+    const created = await tx.ugcMessage.create({
+      data: {
+        deliverableId: deliv.id,
+        authorId: user.id,
+        authorRole: access.authorRole,
+        body: value.body,
+      },
+      include: {
+        author: { select: { id: true, displayName: true, handle: true } },
+      },
+    });
+
+    if (access.authorRole === "CREATOR") {
+      const managers = await tx.workspaceMember.findMany({
+        where: { ownerId: deliv.campaign.advertiserId, role: "CAMPAIGN_MANAGER" },
+        select: { memberId: true },
+      });
+      const recipients = Array.from(
+        new Set([deliv.campaign.advertiserId, ...managers.map((m) => m.memberId)]),
+      ).filter((id) => id !== user.id);
+      for (const recipientId of recipients) {
+        await notifyUser(tx, {
+          userId: recipientId,
+          kind: "UGC_MESSAGE",
+          titleKey: "p10NotifUgcMessage",
+          bodyParams: { author: user.displayName, campaign: deliv.campaign.name },
+          href: "/app/advertiser",
+        });
+      }
+    } else if (deliv.creatorId !== user.id) {
+      await notifyUser(tx, {
+        userId: deliv.creatorId,
+        kind: "UGC_MESSAGE",
+        titleKey: "p10NotifUgcMessage",
+        bodyParams: { author: user.displayName, campaign: deliv.campaign.name },
+        href: "/app/opportunities",
+      });
+    }
+
+    await tx.auditLog.create({
+      data: {
+        actorId: user.id,
+        action: "UGC_MESSAGE_POSTED",
+        targetId: deliv.id,
+        details: jsonValue({
+          workspaceOwnerId: access.workspaceOwnerId,
+          campaignId: deliv.campaignId,
+          authorRole: access.authorRole,
+          messageId: created.id,
+        }),
+      },
+    });
+
+    return {
+      message: {
+        id: created.id,
+        authorRole: created.authorRole as "CREATOR" | "ADVERTISER",
+        authorDisplayName: created.author.displayName,
+        authorHandle: created.author.handle,
+        body: created.body,
+        createdAt: created.createdAt.toISOString(),
+        isMine: true,
+      },
+    };
   });
 }
 
@@ -497,12 +653,14 @@ export async function listUgcDeliverables(
             audienceStatus: true,
           },
         },
+        _count: { select: { messages: true } },
       },
       orderBy: { updatedAt: "desc" },
       take: 50,
     });
     return rows.map((row) => ({
       ...serializeDeliverable(row),
+      messageCount: row._count.messages,
       campaign: row.campaign,
       creator: row.creator,
     }));
@@ -510,12 +668,16 @@ export async function listUgcDeliverables(
 
   const rows = await db.ugcDeliverable.findMany({
     where: { creatorId: user.id },
-    include: { campaign: { select: { id: true, name: true, deliveryMode: true } } },
+    include: {
+      campaign: { select: { id: true, name: true, deliveryMode: true } },
+      _count: { select: { messages: true } },
+    },
     orderBy: { updatedAt: "desc" },
     take: 50,
   });
   return rows.map((row) => ({
     ...serializeDeliverable(row),
+    messageCount: row._count.messages,
     campaign: row.campaign,
   }));
 }

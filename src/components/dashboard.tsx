@@ -57,6 +57,7 @@ import { EventStudio } from "./event-studio";
 import { SecurityScreen } from "./security";
 import { ProfileModulesEditor } from "./profile-modules";
 import { NotificationsBell } from "./notifications-bell";
+import { CommandPalette } from "./pass10-command-palette";
 import {
   AudienceVerificationCard,
   CreatorPromoCodesPanel,
@@ -150,12 +151,13 @@ export function AppShell({
             </button>
             <span>{t(current)}</span>
             <div className="topbar-actions">
+              <CommandPalette user={user} campaigns={resource.data?.campaigns ?? []} />
               <NotificationsBell
                 initialUnread={resource.data?.unreadNotifications ?? 0}
                 onChanged={() => void resource.reload()}
               />
               {user.handle && (
-                <Link href={`/@${user.handle}`}>
+                <Link className="topbar-profile-link" href={`/@${user.handle}`}>
                   {t("openProfile")}
                   <ArrowUpRight size={15} />
                 </Link>

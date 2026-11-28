@@ -169,6 +169,7 @@ model User {
   collections                  CreatorCollection[]
   audienceSubscribers          AudienceSubscriber[]
   savedCampaigns               SavedCampaign[]
+  ugcMessages                  UgcMessage[]
 }
 
 model Session {
@@ -236,6 +237,7 @@ model Campaign {
   smartRouting            Json?
   maxActivitiesPerCreator Int?
   isTemplate              Boolean              @default(false)
+  budgetThresholdsNotified Int[]               @default([])
   promoCodes              PromoCode[]
   invitations             CampaignInvitation[]
   ugcDeliverables         UgcDeliverable[]
@@ -848,9 +850,11 @@ model PromoCode {
   creatorId     String
   campaignId    String
   discountLabel String   @default("")
-  active        Boolean  @default(true)
-  usesCount     Int      @default(0)
-  createdAt     DateTime @default(now())
+  active        Boolean   @default(true)
+  usesCount     Int       @default(0)
+  maxUses       Int?
+  expiresAt     DateTime?
+  createdAt     DateTime  @default(now())
   creator       User     @relation(fields: [creatorId], references: [id], onDelete: Cascade)
   campaign      Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
 
@@ -1026,12 +1030,27 @@ model UgcDeliverable {
   activityId   String?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
-  campaign     Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
-  creator      User     @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  campaign     Campaign     @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  creator      User         @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  messages     UgcMessage[]
 
   @@unique([campaignId, creatorId])
   @@index([campaignId, state])
   @@index([creatorId, state])
+}
+
+model UgcMessage {
+  id            String         @id @default(cuid())
+  deliverableId String
+  authorId      String
+  authorRole    String
+  body          String
+  createdAt     DateTime       @default(now())
+  deliverable   UgcDeliverable @relation(fields: [deliverableId], references: [id], onDelete: Cascade)
+  author        User           @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([deliverableId, createdAt])
+  @@index([authorId])
 }
 
 model AudienceVerificationSnapshot {

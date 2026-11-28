@@ -67,7 +67,8 @@ test("Pass 09: Offer Comparator & Bookmarks, Video Scripts & 3-Slide Carousel PN
   expect(carouselPng.status()).toBe(200);
   expect(carouselPng.headers()["content-type"]).toContain("image/png");
 
-  // Create a published multi-offer collection via UI
+  // Switch to Packs & Showcase tab and create a published multi-offer collection via UI
+  await page.getByRole("tab", { name: en.p10TabPacks }).click();
   await page.getByLabel(en.p9CollectionTitleLabel).fill("My Top Verified Picks");
   await page.getByLabel(en.p9CollectionSlugLabel).fill(packSlug);
   await page.locator(".collections-manager-panel .promote-campaign-picks button").first().click();

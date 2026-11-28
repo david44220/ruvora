@@ -412,7 +412,7 @@ export async function addWorkspaceMember(user: User, input: unknown) {
         actorId: user.id,
         action: "WORKSPACE_MEMBER_ADDED",
         targetId: membership.id,
-        details: { memberId: target.id, role: value.role },
+        details: { workspaceOwnerId: user.id, memberId: target.id, role: value.role },
       },
     });
     await notifyUser(tx, {
@@ -446,7 +446,7 @@ export async function removeWorkspaceMember(user: User, input: unknown) {
         actorId: user.id,
         action: "WORKSPACE_MEMBER_REMOVED",
         targetId: existing.id,
-        details: { memberId: value.memberId },
+        details: { workspaceOwnerId: user.id, memberId: value.memberId },
       },
     });
     return { removed: true };

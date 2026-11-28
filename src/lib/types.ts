@@ -100,7 +100,13 @@ export interface Campaign {
   isTemplate?: boolean;
   budgetRemainingPct?: number;
   relevanceScore?: number;
-  creatorPromoCode?: { code: string; discountLabel: string; usesCount: number } | null;
+  creatorPromoCode?: {
+    code: string;
+    discountLabel: string;
+    usesCount: number;
+    maxUses?: number | null;
+    expiresAt?: string | null;
+  } | null;
   id: string;
   name: string;
   objective: string;
