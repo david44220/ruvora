@@ -1,5 +1,6 @@
 /* eslint-disable @next/next/no-img-element -- ImageResponse renders native image elements to PNG. */
 import { ImageResponse } from "next/og";
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { db } from "./db";
@@ -19,6 +20,19 @@ export interface ShareCardOptions {
   collectionSlug?: string | null;
   slide?: string | null;
   download?: boolean;
+  ifNoneMatch?: string | null;
+}
+
+function etagMatches(ifNoneMatch: string | null | undefined, etag: string): boolean {
+  if (!ifNoneMatch) return false;
+  const trimmed = ifNoneMatch.trim();
+  if (trimmed === "*") return true;
+  const normalize = (tag: string) => tag.trim().replace(/^W\//i, "");
+  const target = normalize(etag);
+  return trimmed
+    .split(",")
+    .map((part) => normalize(part))
+    .some((candidate) => candidate === target);
 }
 
 function cardDimensions(format?: string | null): {
@@ -346,6 +360,43 @@ export async function renderShareCard(
     return new Response(null, { status: 404 });
   }
 
+  const etagFingerprint = createHash("sha256")
+    .update(
+      JSON.stringify({
+        v: 10,
+        kind,
+        slug,
+        locale,
+        mode: dim.mode,
+        title,
+        subtitle,
+        eyebrow,
+        badge,
+        promoCode,
+        handleLine,
+        qrTargetUrl,
+        partnerTag,
+        bullets,
+        slideFooterCta,
+        demo,
+        download: Boolean(options.download),
+      }),
+    )
+    .digest("hex")
+    .slice(0, 24);
+  const etag = `W/"sc-${etagFingerprint}"`;
+
+  if (etagMatches(options.ifNoneMatch, etag)) {
+    return new Response(null, {
+      status: 304,
+      headers: {
+        etag,
+        "cache-control": "public, max-age=60, s-maxage=300",
+        vary: "Accept-Encoding",
+      },
+    });
+  }
+
   let qr: ReturnType<typeof encodeQr> | null = null;
   if (qrTargetUrl) {
     try {
@@ -358,6 +409,8 @@ export async function renderShareCard(
   const artSrc = await art;
   const safeSlug = slug.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 32) || "card";
   const headers: Record<string, string> = {
+    etag,
+    vary: "Accept-Encoding",
     "cache-control": "public, max-age=60, s-maxage=300",
     "x-content-type-options": "nosniff",
   };

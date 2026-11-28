@@ -6,6 +6,7 @@ import { useAction, useResource } from "@/lib/hooks";
 import type { Campaign } from "@/lib/types";
 import { useLocale } from "@/i18n/provider";
 import { Empty, Notice } from "./ui";
+import { UgcThreadDrawer } from "./pass10-advertiser-pro";
 
 export interface WorkspaceOption {
   ownerId: string;
@@ -265,6 +266,7 @@ interface AdvertiserUgcItem {
   draftUrl: string | null;
   publishedUrl: string | null;
   feedback: string | null;
+  messageCount?: number;
   campaign: { id: string; name: string };
   creator: { id: string; displayName: string; handle: string | null; followers: number };
 }
@@ -373,6 +375,11 @@ export function UgcDeliverablesInboxPanel({ workspaceId }: { workspaceId?: strin
                   </div>
                 </>
               )}
+              <UgcThreadDrawer
+                deliverableId={item.id}
+                initialCount={item.messageCount ?? 0}
+                workspaceId={workspaceId}
+              />
             </div>
           ))}
         </div>

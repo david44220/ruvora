@@ -17,6 +17,7 @@ import { useAction, useResource } from "@/lib/hooks";
 import type { Activity, User } from "@/lib/types";
 import { useLocale } from "@/i18n/provider";
 import { Empty, Notice } from "./ui";
+import { UgcThreadDrawer } from "./pass10-advertiser-pro";
 
 interface PayoutItem {
   id: string;
@@ -251,6 +252,7 @@ interface UgcDeliverableItem {
   draftUrl: string | null;
   publishedUrl: string | null;
   feedback: string | null;
+  messageCount?: number;
   campaign: { id: string; name: string; deliveryMode: string };
 }
 
@@ -395,6 +397,7 @@ export function CreatorInvitationsAndUgcPanel() {
                     </div>
                   </div>
                 )}
+                <UgcThreadDrawer deliverableId={deliv.id} initialCount={deliv.messageCount ?? 0} />
               </div>
             ))}
           </div>

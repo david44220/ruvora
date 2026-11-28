@@ -14,6 +14,7 @@ import {
   Users,
   Megaphone,
   Smartphone,
+  FileText,
 } from "lucide-react";
 import Link from "next/link";
 import { useLocale } from "@/i18n/provider";
@@ -36,6 +37,7 @@ import {
   UgcDeliverablesInboxPanel,
   WorkspaceSwitcherBar,
 } from "./pass05-advertiser";
+import { CampaignTopUpBox, WorkspaceAuditLogPanel } from "./pass10-advertiser-pro";
 
 const TARGET_PLATFORMS = ["Instagram", "TikTok", "YouTube", "Twitch", "X", "Discord"] as const;
 
@@ -718,7 +720,19 @@ function CampaignCard({
   const { t, locale } = useLocale();
   const action = useAction();
   const key = useRef<string | null>(null);
-  const funded = BigInt(campaign.remainingMinor || 0) > 0n;
+  const [nowMs] = useState(() => Date.now());
+  const budgetBig = BigInt(campaign.budgetMinor || 0);
+  const remainingBig = BigInt(campaign.remainingMinor || 0);
+  const funded = remainingBig > 0n;
+  const canTopUp =
+    (campaign.state === "ACTIVE" || campaign.state === "PAUSED") &&
+    new Date(campaign.endAt).getTime() > nowMs;
+  const budgetUsedPct =
+    typeof campaign.budgetRemainingPct === "number"
+      ? Math.min(100, Math.max(0, 100 - campaign.budgetRemainingPct))
+      : budgetBig > 0n && campaign.remainingMinor !== undefined
+        ? Math.min(100, Math.max(0, Number(((budgetBig - remainingBig) * 100n) / budgetBig)))
+        : null;
   const wsQuery = workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : "";
 
   async function fund(source: "DEVELOPMENT" | "AVAILABLE" = "DEVELOPMENT") {
@@ -786,6 +800,17 @@ function CampaignCard({
           <strong>{campaign.validatedCount || 0}</strong>
         </div>
       </div>
+      {budgetUsedPct !== null && ["ACTIVE", "PAUSED", "COMPLETED"].includes(campaign.state) && (
+        <div className="budget-meter" style={{ marginTop: 12 }}>
+          <div className="budget-meter-label">
+            <small>{t("p10BudgetUsedLabel")}</small>
+            <small>{budgetUsedPct}%</small>
+          </div>
+          <div className="progress-track">
+            <span style={{ width: `${budgetUsedPct}%` }} />
+          </div>
+        </div>
+      )}
       {campaign.isDemo && (
         <p className="field-hint" style={{ marginTop: 17 }}>
           {t("demoFundsNote")}
@@ -848,7 +873,23 @@ function CampaignCard({
         >
           <Copy size={14} aria-hidden="true" /> {t("p5DuplicateBtn")}
         </button>
+        <a
+          className="button button-small button-secondary"
+          href={`/api/campaigns/${encodeURIComponent(campaign.id)}/report-pdf?lang=${locale}${workspaceId ? `&workspaceId=${encodeURIComponent(workspaceId)}` : ""}`}
+          title={t("p10ExecReportTitle")}
+          download
+        >
+          <FileText size={14} aria-hidden="true" /> {t("p10ExecReportBtn")}
+        </a>
       </div>
+      {canTopUp && (
+        <CampaignTopUpBox
+          campaignId={campaign.id}
+          workspaceId={workspaceId}
+          fundingEnabled={fundingEnabled}
+          onToppedUp={reload}
+        />
+      )}
       {action.notice && <Notice message={action.notice} error={action.failed} />}
     </article>
   );
@@ -941,6 +982,7 @@ export function AdvertiserScreen({
       <UgcDeliverablesInboxPanel workspaceId={selectedWorkspaceId} />
       <AdvertiserIntegrationsHub campaigns={displayedCampaigns} workspaceId={selectedWorkspaceId} />
       <WorkspaceTeamPanel />
+      <WorkspaceAuditLogPanel workspaceId={selectedWorkspaceId} />
     </>
   );
 }

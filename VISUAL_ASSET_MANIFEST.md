@@ -86,3 +86,7 @@ No new AI artwork was generated. All new dynamic PNG derivatives reuse the canon
 
 - `/share-card/collection/[handle]?collection=[slug]` (`1200×630` banner OG card, plus `?format=story` `1080×1920` and `?format=square` `1080×1080`) with QR code pointing to `/c/[handle]/[slug]`.
 - `/share-card/carousel/[handle]?campaign=[id]&slide=1|2|3&format=portrait|story` introducing the `portrait` `4:5` (`1080×1350`) Instagram/TikTok carousel aspect ratio (Slide 1 Hook, Slide 2 Key Points from the advertiser's Creative Pack, Slide 3 Promo Code + CTA + QR to `/go/[slug]` + mandatory partner disclosure).
+
+## Pass 10 conditional HTTP ETag caching & lazy Studio rendering
+
+No new AI artwork was generated. `/share-card/[kind]/[slug]` (`src/server/share-card.tsx` & `src/app/share-card/[kind]/[slug]/route.ts`) computes a deterministic SHA-256 weak `ETag` (`W/"sc-..."`) from the resolved card data prior to PNG rasterization and immediately short-circuits matching `If-None-Match` requests with `304 Not Modified` (plus `Vary: Accept-Encoding`). Combined with the 4-tab lazy rendering in `/app/promote`, inactive PNG cards are never fetched until their tab is opened.

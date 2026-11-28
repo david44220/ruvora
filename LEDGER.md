@@ -57,3 +57,15 @@ Migration `202611220009_pass05_platform_completeness` adds `PAYOUT_PENDING` and 
 - `USER_PAYABLE`, `PAYOUT_PENDING`, and `PAYOUT_SETTLED` are guarded by `assertSufficientBalances` and the deferred PostgreSQL `ledger_nonnegative_at_commit` trigger.
 - Requests enforce a minimum of €5.00 (`500n` minor units), verified email, no account hold/suspension, encrypted destination reference (`AES-256-GCM`), and dual independent `FinancialApproval` (`PAYOUT_OVERRIDE`) for payouts ≥ €100.00 or any payout outside development.
 - Development mode settles payouts in the local ledger only (`isDemo: true`) and never initiates real bank transfers. Connecting live Stripe Connect / SEPA payout rails remains a production launch gate.
+
+## Active campaign escrow top-ups (Pass 10)
+
+`topUpCampaign` (`POST /api/campaigns/[id]/top-up`, `src/server/campaigns.ts`) lets authorized advertiser workspaces (`BILLING` permission) add media budget to `ACTIVE` or `PAUSED` campaigns before `endAt` without pausing or recreating the campaign:
+
+| Operation              | Debit bucket                                  | Credit bucket                                                 |
+| ---------------------- | --------------------------------------------- | ------------------------------------------------------------- |
+| Active campaign top-up | `advertiser:{ownerId}` `ADVERTISER_AVAILABLE` | `campaign:{campaignId}` `CAMPAIGN_ESCROW` (`CAMPAIGN_TOP_UP`) |
+
+- Uses balanced append-only `LedgerTransaction` / `LedgerEntry` rows inside a serializable transaction with strict actor-scoped idempotency (`campaign-topup:{ownerId}:{idempotencyKey}`).
+- Expands `Campaign.budgetMinor` additively, recomputes `budgetThresholdsNotified` (`50% / 80% / 95%`), and writes an audited `CAMPAIGN_TOPPED_UP` entry.
+- Mints strictly **0 RU** on top-up (consistent with the zero-RU-on-funding invariant). Development simulated funding (`source: "DEVELOPMENT"`) is strictly blocked outside development mode.

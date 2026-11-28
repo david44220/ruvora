@@ -33,6 +33,7 @@ import {
   listCampaigns,
   reviewCampaign,
   submitCampaign,
+  topUpCampaign,
   transitionCampaign,
 } from "./campaigns";
 import { reviewActivity, reverseActivity, submitActivity } from "./activities";
@@ -89,7 +90,7 @@ import { safeReturnTo } from "../lib/navigation";
 import { listQuests, claimQuest } from "./quests";
 import { listNotifications, markNotificationsRead } from "./notifications";
 import { beginAudienceVerification, confirmAudienceVerification } from "./audience-verify";
-import { createPromoCode, listCreatorPromoCodes } from "./promo-codes";
+import { createPromoCode, listCreatorPromoCodes, updatePromoCodeRules } from "./promo-codes";
 import {
   getAdvertiserIntegration,
   rotateAdvertiserIntegrationKey,
@@ -101,7 +102,7 @@ import {
   removeWorkspaceMember,
 } from "./integrations";
 import { exportAdvertiserAnalyticsCsv, streamWalletCsv } from "./export";
-import { listAccessibleWorkspaces } from "./workspaces";
+import { listAccessibleWorkspaces, listWorkspaceAuditLogs } from "./workspaces";
 import { listPayoutRequests, requestPayout, reviewPayout, updateUserKycStatus } from "./payouts";
 import { fileActivityDispute, listActivityDisputes, resolveActivityDispute } from "./disputes";
 import { listUserEvidence } from "./evidence";
@@ -109,6 +110,8 @@ import {
   applyUgcBrief,
   listCreatorInvitations,
   listUgcDeliverables,
+  listUgcMessages,
+  postUgcMessage,
   respondCampaignInvitation,
   reviewUgcDeliverable,
   searchCreatorDirectory,
@@ -384,6 +387,14 @@ export async function handleApi(request: NextRequest, path: string[]) {
         );
       if (route === "advertiser/team")
         return response(await listWorkspaceMembers(await requireUser()), requestId);
+      if (route === "advertiser/team/audit")
+        return response(
+          await listWorkspaceAuditLogs(await requireUser(), workspaceId, {
+            category: request.nextUrl.searchParams.get("category") || undefined,
+            limit,
+          }),
+          requestId,
+        );
       if (route === "payouts") {
         const user = await requireUser();
         const scope = request.nextUrl.searchParams.get("scope") === "admin" ? "admin" : "self";
@@ -430,6 +441,11 @@ export async function handleApi(request: NextRequest, path: string[]) {
           requestId,
         );
       }
+      if (path[0] === "ugc" && path.length === 3 && path[2] === "messages")
+        return response(
+          await listUgcMessages(await requireUser(), path[1]!, workspaceId),
+          requestId,
+        );
       if (route === "security/gdpr/export") {
         const payload = await exportUserGdprData(await requireUser());
         return new NextResponse(JSON.stringify(payload, null, 2), {
@@ -628,6 +644,8 @@ export async function handleApi(request: NextRequest, path: string[]) {
       }
       if (route === "promo-codes")
         return response(await createPromoCode(user, input), requestId, 201);
+      if (path[0] === "promo-codes" && path.length === 3 && path[2] === "rules")
+        return response(await updatePromoCodeRules(user, path[1]!, input, workspaceId), requestId);
       if (route === "campaigns/estimate")
         return response(await estimateCampaignAudience(user, input, workspaceId), requestId);
       if (route === "advertiser/integrations/rotate")
@@ -671,6 +689,8 @@ export async function handleApi(request: NextRequest, path: string[]) {
         return response(await submitUgcDraft(user, path[1]!, input), requestId);
       if (path[0] === "ugc" && path.length === 3 && path[2] === "review")
         return response(await reviewUgcDeliverable(user, path[1]!, input, workspaceId), requestId);
+      if (path[0] === "ugc" && path.length === 3 && path[2] === "messages")
+        return response(await postUgcMessage(user, path[1]!, input, workspaceId), requestId, 201);
       if (route === "security/gdpr/anonymize") {
         const result = await anonymizeUserAccount(user, sessionToken, input);
         const output = response(result, requestId);
@@ -759,6 +779,8 @@ export async function handleApi(request: NextRequest, path: string[]) {
         return response(await createCampaign(user, input, workspaceId), requestId, 201);
       if (path[0] === "campaigns" && path.length === 3 && path[2] === "fund")
         return response(await fundCampaign(user, path[1]!, input, workspaceId), requestId);
+      if (path[0] === "campaigns" && path.length === 3 && path[2] === "top-up")
+        return response(await topUpCampaign(user, path[1]!, input, workspaceId), requestId);
       if (path[0] === "campaigns" && path.length === 3 && path[2] === "submit")
         return response(await submitCampaign(user, path[1]!, workspaceId), requestId);
       if (path[0] === "campaigns" && path.length === 3 && path[2] === "transition")

@@ -60,8 +60,9 @@ test("Pass 08: Public /offers/[id] + OG & Brief PDF, Vanity Short Slug + Mobile 
   await page.getByRole("button", { name: en.p8NotifPrefsSave }).click();
   await expect(page.getByText(en.p8NotifPrefsSaved)).toBeVisible();
 
-  // 5. Promote Studio: schedule a post plan, verify Streak/Milestone panel, and check 0px overflow on 390px mobile
+  // 5. Promote Studio: switch to Audience & Planner tab, schedule a post plan, verify Streak/Milestone panel
   await page.goto(`/app/promote?campaign=${encodeURIComponent(campaignId)}`);
+  await page.getByRole("tab", { name: en.p10TabAudience }).click();
   await expect(page.locator(".retention-panel")).toBeVisible();
   await expect(page.locator(".planner-panel")).toBeVisible();
 

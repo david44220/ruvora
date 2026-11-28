@@ -1,5 +1,21 @@
 import type { Locale } from "./messages";
 const errors: Record<string, [string, string]> = {
+  PROMO_CODE_EXPIRED: [
+    "This promo code has expired and can no longer be redeemed.",
+    "Ce code promo a expiré et ne peut plus être utilisé.",
+  ],
+  PROMO_CODE_LIMIT_REACHED: [
+    "This promo code has reached its maximum number of uses.",
+    "Ce code promo a atteint son plafond maximal d’utilisations.",
+  ],
+  CAMPAIGN_TOP_UP_INVALID_STATE: [
+    "Only active or paused campaigns before their end date can receive an escrow top-up.",
+    "Seules les campagnes actives ou en pause avant leur date de fin peuvent recevoir une recharge de séquestre.",
+  ],
+  UGC_MESSAGE_FORBIDDEN: [
+    "You do not have permission to access or post in this UGC discussion thread.",
+    "Vous n’avez pas l’autorisation d’accéder ou d’écrire dans ce fil de discussion UGC.",
+  ],
   VANITY_SLUG_INVALID: [
     "Custom short slugs must use 5–40 lowercase letters or digits with at least one hyphen (for example: mira-summer).",
     "Un slug personnalisé doit contenir 5 à 40 lettres minuscules ou chiffres avec au moins un tiret (ex. mira-ete).",

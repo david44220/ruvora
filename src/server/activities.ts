@@ -24,6 +24,7 @@ import { isDevelopment } from "./environment";
 import { consumeApproval } from "./security/approvals";
 import { computeActivityRisk } from "./risk";
 import { notifyUser } from "./notifications";
+import { computeNewlyCrossedThresholds, isPromoCodeRedeemable } from "../lib/budget-alerts";
 const activitySchema = z
   .object({
     campaignId: z.string().min(1).max(100),
@@ -130,7 +131,6 @@ export async function submitActivity(user: User, input: unknown, tokens?: Attrib
       const promo = await tx.promoCode.findUnique({ where: { code: normalizedPromo } });
       assert(
         promo &&
-          promo.active &&
           promo.campaignId === campaign.id &&
           promo.creatorId !== user.id &&
           promo.creatorId !== campaign.advertiserId,
@@ -138,6 +138,21 @@ export async function submitActivity(user: User, input: unknown, tokens?: Attrib
         "This promo code is invalid or inactive for this campaign.",
         400,
       );
+      const promoCheck = isPromoCodeRedeemable(promo, now);
+      if (!promoCheck.ok) {
+        const message =
+          promoCheck.code === "PROMO_CODE_EXPIRED"
+            ? "This promo code has expired."
+            : promoCheck.code === "PROMO_CODE_LIMIT_REACHED"
+              ? "This promo code has reached its maximum number of uses."
+              : "This promo code is invalid or inactive for this campaign.";
+        assert(
+          false,
+          promoCheck.code,
+          message,
+          promoCheck.code === "PROMO_CODE_INVALID" ? 400 : 409,
+        );
+      }
     }
     assert(
       (await balance(tx, `campaign:${campaign.id}`)) >= campaign.unitCostMinor,
@@ -568,6 +583,41 @@ export async function reviewActivity(admin: User, activityId: string, input: unk
         bodyParams: { campaign: activity.campaign.name },
         href: "/app/advertiser",
       });
+    }
+    const newlyCrossed = computeNewlyCrossedThresholds(
+      activity.campaign.budgetMinor,
+      remainingAfter,
+      activity.campaign.budgetThresholdsNotified,
+    );
+    if (newlyCrossed.length > 0) {
+      const mergedThresholds = Array.from(
+        new Set([...activity.campaign.budgetThresholdsNotified, ...newlyCrossed]),
+      ).sort((a, b) => a - b);
+      await tx.campaign.update({
+        where: { id: activity.campaignId },
+        data: { budgetThresholdsNotified: mergedThresholds },
+      });
+      const managers = await tx.workspaceMember.findMany({
+        where: {
+          ownerId: activity.campaign.advertiserId,
+          role: { in: ["CAMPAIGN_MANAGER", "BILLING"] },
+        },
+        select: { memberId: true },
+      });
+      const recipientIds = Array.from(
+        new Set([activity.campaign.advertiserId, ...managers.map((m) => m.memberId)]),
+      );
+      for (const pct of newlyCrossed) {
+        for (const recipientId of recipientIds) {
+          await notifyUser(tx, {
+            userId: recipientId,
+            kind: "BUDGET_THRESHOLD",
+            titleKey: "p10NotifBudgetThreshold",
+            bodyParams: { campaign: activity.campaign.name, pct: String(pct) },
+            href: "/app/advertiser",
+          });
+        }
+      }
     }
     return { activity: updated, awards };
   });

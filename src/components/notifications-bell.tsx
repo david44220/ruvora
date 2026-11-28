@@ -177,8 +177,22 @@ export function NotificationsBell({
             <>
               <ul className="notif-list">
                 {items.map((item) => {
-                  const subtitle = renderSubtitle(item.bodyParams);
-                  const label = t(item.titleKey as MessageKey) || item.kind;
+                  const rawLabel = t(item.titleKey as MessageKey) || item.kind;
+                  const usedKeys = new Set<string>();
+                  const label = rawLabel.replace(/\{([a-zA-Z0-9_]+)\}/g, (match, key: string) => {
+                    const val = item.bodyParams?.[key];
+                    if (val !== undefined && val !== null && val !== "") {
+                      usedKeys.add(key);
+                      return String(val);
+                    }
+                    return match;
+                  });
+                  const remainingParams = item.bodyParams
+                    ? Object.fromEntries(
+                        Object.entries(item.bodyParams).filter(([k]) => !usedKeys.has(k)),
+                      )
+                    : null;
+                  const subtitle = renderSubtitle(remainingParams);
                   const inner = (
                     <>
                       <div className="notif-item-top">

@@ -4,10 +4,13 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   ArrowUpRight,
+  BarChart3,
+  CalendarDays,
   Check,
   Copy,
   Download,
   ExternalLink,
+  Layers,
   Megaphone,
   Pin,
   QrCode,
@@ -45,6 +48,15 @@ import {
   type CreatorCollectionSummary,
 } from "./pass09-collections";
 import { VideoScriptAndCarouselPanel } from "./pass09-studio";
+
+type PromoteTab = "studio" | "packs" | "audience" | "stats";
+
+function parsePromoteTab(raw: string | null): PromoteTab | null {
+  if (raw === "studio" || raw === "packs" || raw === "audience" || raw === "stats") {
+    return raw;
+  }
+  return null;
+}
 
 interface PromoteCampaignItem {
   id: string;
@@ -156,6 +168,7 @@ export function PromoteHubScreen({ onProfileUpdated }: { onProfileUpdated?: () =
   const shareAction = useAction();
   const showcaseAction = useAction();
 
+  const [activeTab, setActiveTab] = useState<PromoteTab>("studio");
   const [showWizard, setShowWizard] = useState<boolean | null>(null);
   const [selectedCampaignIds, setSelectedCampaignIds] = useState<string[]>([]);
   const [target, setTarget] = useState<string>("PROFILE");
@@ -175,13 +188,50 @@ export function PromoteHubScreen({ onProfileUpdated }: { onProfileUpdated?: () =
   const deepLinkApplied = useRef(false);
 
   useEffect(() => {
+    if (typeof window === "undefined") return;
+    const syncFromUrl = () => {
+      const sp = new URLSearchParams(window.location.search);
+      const tabParam = parsePromoteTab(sp.get("tab"));
+      if (tabParam) queueMicrotask(() => setActiveTab(tabParam));
+    };
+    const onTabEvent = (event: Event) => {
+      const detail = (event as CustomEvent<{ tab?: string | null; camp?: string | null }>).detail;
+      const tabParam = parsePromoteTab(detail?.tab ?? null);
+      if (tabParam) setActiveTab(tabParam);
+      if (detail?.camp) setTarget(`CAMPAIGN:${detail.camp}`);
+    };
+    syncFromUrl();
+    window.addEventListener("popstate", syncFromUrl);
+    window.addEventListener("ruvora:promote-tab", onTabEvent);
+    return () => {
+      window.removeEventListener("popstate", syncFromUrl);
+      window.removeEventListener("ruvora:promote-tab", onTabEvent);
+    };
+  }, []);
+
+  useEffect(() => {
     if (deepLinkApplied.current || !hub || typeof window === "undefined") return;
-    const requested = new URLSearchParams(window.location.search).get("campaign");
+    const sp = new URLSearchParams(window.location.search);
+    const requested = sp.get("campaign");
     if (requested && hub.campaigns.some((c) => c.id === requested)) {
       deepLinkApplied.current = true;
-      queueMicrotask(() => setTarget(`CAMPAIGN:${requested}`));
+      queueMicrotask(() => {
+        setTarget(`CAMPAIGN:${requested}`);
+        if (!parsePromoteTab(sp.get("tab"))) {
+          setActiveTab("studio");
+        }
+      });
     }
   }, [hub]);
+
+  function selectTab(next: PromoteTab) {
+    setActiveTab(next);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      url.searchParams.set("tab", next);
+      window.history.replaceState(null, "", url.toString());
+    }
+  }
 
   const wizardOpen = useMemo(() => {
     if (showWizard !== null) return showWizard;
@@ -643,485 +693,640 @@ export function PromoteHubScreen({ onProfileUpdated }: { onProfileUpdated?: () =
         </section>
       )}
 
-      {/* 2. Social Kit & Multi-Network Link Studio */}
-      <section className="panel promote-studio">
-        <div className="panel-header">
-          <div>
-            <Eyebrow>{t("p6NavPromote")}</Eyebrow>
-            <h2>{t("p6StudioTitle")}</h2>
-            <p className="panel-description">{t("p6StudioSubtitle")}</p>
-          </div>
-          <span className="tag">
-            <Megaphone size={13} /> {channelLabel(channel, locale)}
-          </span>
-        </div>
-
-        <div className="form-grid">
-          <label className="field full-width">
-            {t("p6TargetLabel")}
-            <select
-              value={target}
-              onChange={(e) => setTarget(e.target.value)}
-              aria-label={t("p6TargetLabel")}
-            >
-              {hub.user.handle && <option value="PROFILE">{t("p6TargetProfile")}</option>}
-              <option value="REFERRAL">{t("p6TargetReferral")}</option>
-              {hub.campaigns.map((c) => (
-                <option key={c.id} value={`CAMPAIGN:${c.id}`}>
-                  {t("p6TargetCampaignPrefix")}: {c.name}
-                  {c.promoCode ? ` (${c.promoCode.code})` : ""}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-
-        <div className="promote-channel-strip" role="group" aria-label={t("p6ChannelLabel")}>
-          {PROMOTABLE_CHANNELS.map((ch) => (
-            <button
-              key={ch}
-              type="button"
-              onClick={() => {
-                setChannel(ch);
-                setCardFormat(SOCIAL_CHANNEL_META[ch].recommendedFormat);
-              }}
-              className={`chip-toggle ${channel === ch ? "chip-active" : ""}`}
-              aria-pressed={channel === ch}
-            >
-              {channelLabel(ch, locale)}
-            </button>
-          ))}
-        </div>
-
-        <div className="promote-link-bar">
-          <div className="promote-link-display">
-            <small>
-              {t("p6ActiveChannelLink")} <strong>{channelLabel(channel, locale)}</strong>
-            </small>
-            <code>{absoluteShareUrl || t("p6GenerateLinkBtn")}</code>
-          </div>
-          <div className="form-actions">
-            <button
-              type="button"
-              className="button button-small"
-              disabled={linkAction.busy}
-              onClick={() => void ensureChannelLink()}
-            >
-              {t(linkAction.busy ? "working" : "p6GenerateLinkBtn")}
-            </button>
-            <button
-              type="button"
-              className="button button-small button-secondary"
-              onClick={() => void handleCopyLink()}
-            >
-              {copiedFlag === "link" ? <Check size={14} /> : <Copy size={14} />}
-              {t(copiedFlag === "link" ? "p6LinkCopied" : "p6CopyLinkBtn")}
-            </button>
-          </div>
-        </div>
-        {linkAction.notice && <Notice message={linkAction.notice} error={linkAction.failed} />}
-
-        {/* Advertiser Media Kit callout when promoting a campaign with brief */}
-        {activeCampaign?.creativeBrief && (
-          <div className="promote-mediakit-box">
-            <strong>{t("p6MediaKitTitle")}</strong>
-            {activeCampaign.creativeBrief.headline && (
-              <p>{activeCampaign.creativeBrief.headline}</p>
-            )}
-            {activeCampaign.creativeBrief.suggestedHooks &&
-              activeCampaign.creativeBrief.suggestedHooks.length > 0 && (
-                <div>
-                  <small>{t("p6MediaKitHooks")}:</small>
-                  <ul>
-                    {activeCampaign.creativeBrief.suggestedHooks.map((h, i) => (
-                      <li key={i}>{h}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            {activeCampaign.creativeBrief.disclosureNote && (
-              <p className="field-hint">
-                {t("p6MediaKitDisclosure")}:{" "}
-                <code>{activeCampaign.creativeBrief.disclosureNote}</code>
-              </p>
-            )}
-            <div className="form-actions" style={{ marginTop: 10 }}>
-              <a
-                href={`/api/campaigns/${encodeURIComponent(activeCampaign.id)}/brief-pdf?lang=${locale}`}
-                className="button button-small button-secondary"
-                download
-              >
-                <Download size={14} />
-                {t("p8OfferDownloadBriefPdf")}
-              </a>
-              <Link
-                href={`/offers/${encodeURIComponent(activeCampaign.id)}`}
-                className="button button-small button-secondary"
-              >
-                {t("p8OfferViewDetails")}
-                <ArrowUpRight size={14} />
-              </Link>
-            </div>
-          </div>
-        )}
-
-        {/* Ready-to-post copy & 1-click social shortcuts */}
-        <div className="promote-kit-grid">
-          <div className="promote-caption-col">
-            <div className="promote-caption-header">
-              <label htmlFor="promote-caption-text">{t("p6PostPreviewLabel")}</label>
-              <span className="tag">{t("p6DisclosureBadge")}</span>
-            </div>
-            <textarea
-              id="promote-caption-text"
-              readOnly
-              rows={7}
-              value={template.caption}
-              className="promote-caption-textarea"
-            />
-            <div className="form-actions">
-              <button
-                type="button"
-                className="button button-small"
-                onClick={() => void handleCopyPost()}
-              >
-                {copiedFlag === "post" ? <Check size={14} /> : <Copy size={14} />}
-                {t(copiedFlag === "post" ? "p6PostCopied" : "p6CopyPostBtn")}
-              </button>
-              <button
-                type="button"
-                className="button button-small button-secondary"
-                onClick={() => void handleNativeShare()}
-              >
-                <Share2 size={14} />
-                {t("p6NativeShareBtn")}
-              </button>
-            </div>
-            <div className="promote-intents">
-              <small>{t("p6QuickShareTitle")}:</small>
-              <div className="form-actions">
-                <a
-                  className="text-link"
-                  href={intents.whatsapp}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => void recordTelemetry()}
-                >
-                  WhatsApp <ExternalLink size={12} />
-                </a>
-                <a
-                  className="text-link"
-                  href={intents.x}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => void recordTelemetry()}
-                >
-                  X <ExternalLink size={12} />
-                </a>
-                <a
-                  className="text-link"
-                  href={intents.telegram}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => void recordTelemetry()}
-                >
-                  Telegram <ExternalLink size={12} />
-                </a>
-                <a
-                  className="text-link"
-                  href={intents.linkedin}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => void recordTelemetry()}
-                >
-                  LinkedIn <ExternalLink size={12} />
-                </a>
-                <a
-                  className="text-link"
-                  href={intents.email}
-                  onClick={() => void recordTelemetry()}
-                >
-                  Email <ExternalLink size={12} />
-                </a>
-              </div>
-            </div>
-            {shareAction.notice && (
-              <Notice message={shareAction.notice} error={shareAction.failed} />
-            )}
-          </div>
-
-          <div className="promote-qr-col">
-            <div className="promote-qr-header">
-              <QrCode size={15} />
-              <strong>{t("p6QrQuickLabel")}</strong>
-            </div>
-            {absoluteShareUrl ? (
-              <PromoQrBox url={absoluteShareUrl} label={channelLabel(channel, locale)} />
-            ) : (
-              <p className="field-hint">{t("p6GenerateLinkBtn")}</p>
-            )}
-          </div>
-        </div>
-      </section>
-
-      {/* 3. Downloadable Multi-Format Visual Cards (9:16 / 1:1 / 16:9) */}
-      {cardPreviewUrl && (
-        <section className="panel promote-visuals">
-          <div className="panel-header">
-            <div>
-              <h2>{t("p6VisualsTitle")}</h2>
-              <p className="panel-description">{t("p6VisualsSubtitle")}</p>
-            </div>
-            <div className="form-actions">
-              {(
-                [
-                  ["story", "p6FormatStory"],
-                  ["square", "p6FormatSquare"],
-                  ["banner", "p6FormatBanner"],
-                ] as const
-              ).map(([fmt, labelKey]) => (
-                <button
-                  key={fmt}
-                  type="button"
-                  onClick={() => setCardFormat(fmt)}
-                  className={`chip-toggle ${cardFormat === fmt ? "chip-active" : ""}`}
-                  aria-pressed={cardFormat === fmt}
-                >
-                  {t(labelKey)}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="promote-card-preview-wrap">
-            {/* eslint-disable-next-line @next/next/no-img-element -- Live dynamic server-rendered PNG card */}
-            <img
-              src={cardPreviewUrl}
-              alt={t("p6VisualsTitle")}
-              className={`promote-card-img promote-card-img-${cardFormat}`}
-            />
-            <div className="form-actions">
-              <a
-                href={`${cardPreviewUrl}&download=1`}
-                download
-                className="button button-small"
-                onClick={() => void recordTelemetry()}
-              >
-                <Download size={15} />
-                {t("p6DownloadPng")}
-              </a>
-              <a
-                href={cardPreviewUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="button button-small button-secondary"
-              >
-                {t("p6OpenCardTab")}
-                <ArrowUpRight size={15} />
-              </a>
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* 4. Curated Public Showcase ("Mes Bons Plans" on /@handle) */}
-      {hub.isCreatorEligible && (
-        <section className="panel promote-showcase">
-          <div className="panel-header">
-            <div>
-              <h2>{t("p6ShowcaseTitle")}</h2>
-              <p className="panel-description">{t("p6ShowcaseSubtitle")}</p>
-            </div>
-            {hub.user.handle && (
-              <Link href={`/@${hub.user.handle}`} className="text-link">
-                /@{hub.user.handle} <ArrowUpRight size={14} />
-              </Link>
-            )}
-          </div>
-
-          {hub.campaigns.length > 0 && (
-            <form onSubmit={submitShowcase} className="form-stack">
-              <div className="form-grid">
-                <label className="field">
-                  {t("p6TargetCampaignPrefix")}
-                  <select
-                    value={pinCampaignId || hub.campaigns[0]?.id || ""}
-                    onChange={(e) => setPinCampaignId(e.target.value)}
-                  >
-                    {hub.campaigns.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="field">
-                  {t("p6ShowcaseCollection")}
-                  <input
-                    value={collectionName}
-                    onChange={(e) => setCollectionName(e.target.value)}
-                    maxLength={50}
-                    required
-                  />
-                </label>
-                <label className="field full-width">
-                  {t("p6ShowcaseNote")}
-                  <input
-                    value={creatorNote}
-                    onChange={(e) => setCreatorNote(e.target.value)}
-                    maxLength={220}
-                    placeholder={
-                      locale === "fr"
-                        ? "Ex: Je l'utilise au quotidien — super qualité et livraison rapide."
-                        : "e.g. I use this daily — great quality and quick setup."
-                    }
-                  />
-                </label>
-              </div>
-              <div className="form-actions">
-                <button
-                  type="submit"
-                  className="button button-small"
-                  disabled={showcaseAction.busy}
-                >
-                  <Pin size={14} />
-                  {t(showcaseAction.busy ? "working" : "p6ShowcasePinBtn")}
-                </button>
-              </div>
-              {showcaseAction.notice && (
-                <Notice message={showcaseAction.notice} error={showcaseAction.failed} />
-              )}
-            </form>
+      {/* 4-Tab Segmented Navigation (Lazy-Mounted Panels) */}
+      <nav className="promote-tabs-bar" role="tablist" aria-label={t("p10TabsAriaLabel")}>
+        <button
+          type="button"
+          role="tab"
+          id="promote-tab-studio"
+          aria-selected={activeTab === "studio"}
+          aria-controls="promote-panel-studio"
+          className="promote-tab-btn"
+          onClick={() => selectTab("studio")}
+        >
+          <Megaphone size={15} aria-hidden="true" />
+          <span>{t("p10TabStudio")}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          id="promote-tab-packs"
+          aria-selected={activeTab === "packs"}
+          aria-controls="promote-panel-packs"
+          className="promote-tab-btn"
+          onClick={() => selectTab("packs")}
+        >
+          <Layers size={15} aria-hidden="true" />
+          <span>{t("p10TabPacks")}</span>
+          {(hub.collections?.length ?? 0) + hub.showcase.length > 0 && (
+            <span className="promote-tab-count">
+              {(hub.collections?.length ?? 0) + hub.showcase.length}
+            </span>
           )}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          id="promote-tab-audience"
+          aria-selected={activeTab === "audience"}
+          aria-controls="promote-panel-audience"
+          className="promote-tab-btn"
+          onClick={() => selectTab("audience")}
+        >
+          <CalendarDays size={15} aria-hidden="true" />
+          <span>{t("p10TabAudience")}</span>
+          {(hub.postPlans?.length ?? 0) + (hub.audience?.confirmedCount ?? 0) > 0 && (
+            <span className="promote-tab-count">
+              {(hub.postPlans?.length ?? 0) + (hub.audience?.confirmedCount ?? 0)}
+            </span>
+          )}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          id="promote-tab-stats"
+          aria-selected={activeTab === "stats"}
+          aria-controls="promote-panel-stats"
+          className="promote-tab-btn"
+          onClick={() => selectTab("stats")}
+        >
+          <BarChart3 size={15} aria-hidden="true" />
+          <span>{t("p10TabStats")}</span>
+          {hub.shareLinks.length > 0 && (
+            <span className="promote-tab-count">{hub.shareLinks.length}</span>
+          )}
+        </button>
+      </nav>
 
-          {hub.showcase.length ? (
-            <div className="promote-showcase-list">
-              {hub.showcase.map((item) => (
-                <article key={item.id} className="promote-showcase-row">
-                  <div>
-                    <span className="tag">{item.collectionName}</span>
-                    <strong>{item.campaign.name}</strong>
-                    {item.creatorNote && <p className="field-hint">{item.creatorNote}</p>}
-                    {item.promoCode && (
-                      <small>
-                        {t("p4PromoCodeLabel")}: <code>{item.promoCode}</code>
-                      </small>
-                    )}
-                  </div>
+      {/* TAB 1: Studio & Scripts */}
+      {activeTab === "studio" && (
+        <div
+          id="promote-panel-studio"
+          role="tabpanel"
+          aria-labelledby="promote-tab-studio"
+          className="promote-stack"
+        >
+          {/* Social Kit & Multi-Network Link Studio */}
+          <section className="panel promote-studio">
+            <div className="panel-header">
+              <div>
+                <Eyebrow>{t("p6NavPromote")}</Eyebrow>
+                <h2>{t("p6StudioTitle")}</h2>
+                <p className="panel-description">{t("p6StudioSubtitle")}</p>
+              </div>
+              <span className="tag">
+                <Megaphone size={13} /> {channelLabel(channel, locale)}
+              </span>
+            </div>
+
+            <div className="form-grid">
+              <label className="field full-width">
+                {t("p6TargetLabel")}
+                <select
+                  value={target}
+                  onChange={(e) => setTarget(e.target.value)}
+                  aria-label={t("p6TargetLabel")}
+                >
+                  {hub.user.handle && <option value="PROFILE">{t("p6TargetProfile")}</option>}
+                  <option value="REFERRAL">{t("p6TargetReferral")}</option>
+                  {hub.campaigns.map((c) => (
+                    <option key={c.id} value={`CAMPAIGN:${c.id}`}>
+                      {t("p6TargetCampaignPrefix")}: {c.name}
+                      {c.promoCode ? ` (${c.promoCode.code})` : ""}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+
+            <div className="promote-channel-strip" role="group" aria-label={t("p6ChannelLabel")}>
+              {PROMOTABLE_CHANNELS.map((ch) => (
+                <button
+                  key={ch}
+                  type="button"
+                  onClick={() => {
+                    setChannel(ch);
+                    setCardFormat(SOCIAL_CHANNEL_META[ch].recommendedFormat);
+                  }}
+                  className={`chip-toggle ${channel === ch ? "chip-active" : ""}`}
+                  aria-pressed={channel === ch}
+                >
+                  {channelLabel(ch, locale)}
+                </button>
+              ))}
+            </div>
+
+            <div className="promote-link-bar">
+              <div className="promote-link-display">
+                <small>
+                  {t("p6ActiveChannelLink")} <strong>{channelLabel(channel, locale)}</strong>
+                </small>
+                <code>{absoluteShareUrl || t("p6GenerateLinkBtn")}</code>
+              </div>
+              <div className="form-actions">
+                <button
+                  type="button"
+                  className="button button-small"
+                  disabled={linkAction.busy}
+                  onClick={() => void ensureChannelLink()}
+                >
+                  {t(linkAction.busy ? "working" : "p6GenerateLinkBtn")}
+                </button>
+                <button
+                  type="button"
+                  className="button button-small button-secondary"
+                  onClick={() => void handleCopyLink()}
+                >
+                  {copiedFlag === "link" ? <Check size={14} /> : <Copy size={14} />}
+                  {t(copiedFlag === "link" ? "p6LinkCopied" : "p6CopyLinkBtn")}
+                </button>
+              </div>
+            </div>
+            {linkAction.notice && <Notice message={linkAction.notice} error={linkAction.failed} />}
+
+            {/* Advertiser Media Kit callout when promoting a campaign with brief */}
+            {activeCampaign?.creativeBrief && (
+              <div className="promote-mediakit-box">
+                <strong>{t("p6MediaKitTitle")}</strong>
+                {activeCampaign.creativeBrief.headline && (
+                  <p>{activeCampaign.creativeBrief.headline}</p>
+                )}
+                {activeCampaign.creativeBrief.suggestedHooks &&
+                  activeCampaign.creativeBrief.suggestedHooks.length > 0 && (
+                    <div>
+                      <small>{t("p6MediaKitHooks")}:</small>
+                      <ul>
+                        {activeCampaign.creativeBrief.suggestedHooks.map((h, i) => (
+                          <li key={i}>{h}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                {activeCampaign.creativeBrief.disclosureNote && (
+                  <p className="field-hint">
+                    {t("p6MediaKitDisclosure")}:{" "}
+                    <code>{activeCampaign.creativeBrief.disclosureNote}</code>
+                  </p>
+                )}
+                <div className="form-actions" style={{ marginTop: 10 }}>
+                  <a
+                    href={`/api/campaigns/${encodeURIComponent(activeCampaign.id)}/brief-pdf?lang=${locale}`}
+                    className="button button-small button-secondary"
+                    download
+                  >
+                    <Download size={14} />
+                    {t("p8OfferDownloadBriefPdf")}
+                  </a>
+                  <Link
+                    href={`/offers/${encodeURIComponent(activeCampaign.id)}`}
+                    className="button button-small button-secondary"
+                  >
+                    {t("p8OfferViewDetails")}
+                    <ArrowUpRight size={14} />
+                  </Link>
+                </div>
+              </div>
+            )}
+
+            {/* Ready-to-post copy & 1-click social shortcuts */}
+            <div className="promote-kit-grid">
+              <div className="promote-caption-col">
+                <div className="promote-caption-header">
+                  <label htmlFor="promote-caption-text">{t("p6PostPreviewLabel")}</label>
+                  <span className="tag">{t("p6DisclosureBadge")}</span>
+                </div>
+                <textarea
+                  id="promote-caption-text"
+                  readOnly
+                  rows={7}
+                  value={template.caption}
+                  className="promote-caption-textarea"
+                />
+                <div className="form-actions">
+                  <button
+                    type="button"
+                    className="button button-small"
+                    onClick={() => void handleCopyPost()}
+                  >
+                    {copiedFlag === "post" ? <Check size={14} /> : <Copy size={14} />}
+                    {t(copiedFlag === "post" ? "p6PostCopied" : "p6CopyPostBtn")}
+                  </button>
                   <button
                     type="button"
                     className="button button-small button-secondary"
-                    disabled={showcaseAction.busy}
-                    onClick={() => void handleRemoveShowcase(item.campaignId)}
+                    onClick={() => void handleNativeShare()}
                   >
-                    <Trash2 size={14} />
-                    {t("p6ShowcaseRemoveBtn")}
+                    <Share2 size={14} />
+                    {t("p6NativeShareBtn")}
                   </button>
-                </article>
-              ))}
+                </div>
+                <div className="promote-intents">
+                  <small>{t("p6QuickShareTitle")}:</small>
+                  <div className="form-actions">
+                    <a
+                      className="text-link"
+                      href={intents.whatsapp}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => void recordTelemetry()}
+                    >
+                      WhatsApp <ExternalLink size={12} />
+                    </a>
+                    <a
+                      className="text-link"
+                      href={intents.x}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => void recordTelemetry()}
+                    >
+                      X <ExternalLink size={12} />
+                    </a>
+                    <a
+                      className="text-link"
+                      href={intents.telegram}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => void recordTelemetry()}
+                    >
+                      Telegram <ExternalLink size={12} />
+                    </a>
+                    <a
+                      className="text-link"
+                      href={intents.linkedin}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => void recordTelemetry()}
+                    >
+                      LinkedIn <ExternalLink size={12} />
+                    </a>
+                    <a
+                      className="text-link"
+                      href={intents.email}
+                      onClick={() => void recordTelemetry()}
+                    >
+                      Email <ExternalLink size={12} />
+                    </a>
+                  </div>
+                </div>
+                {shareAction.notice && (
+                  <Notice message={shareAction.notice} error={shareAction.failed} />
+                )}
+              </div>
+
+              <div className="promote-qr-col">
+                <div className="promote-qr-header">
+                  <QrCode size={15} />
+                  <strong>{t("p6QrQuickLabel")}</strong>
+                </div>
+                {absoluteShareUrl ? (
+                  <PromoQrBox url={absoluteShareUrl} label={channelLabel(channel, locale)} />
+                ) : (
+                  <p className="field-hint">{t("p6GenerateLinkBtn")}</p>
+                )}
+              </div>
             </div>
-          ) : (
-            <Empty>{t("p6ShowcaseEmpty")}</Empty>
+          </section>
+
+          {/* Downloadable Multi-Format Visual Cards (9:16 / 1:1 / 16:9) */}
+          {cardPreviewUrl && (
+            <section className="panel promote-visuals">
+              <div className="panel-header">
+                <div>
+                  <h2>{t("p6VisualsTitle")}</h2>
+                  <p className="panel-description">{t("p6VisualsSubtitle")}</p>
+                </div>
+                <div className="form-actions">
+                  {(
+                    [
+                      ["story", "p6FormatStory"],
+                      ["square", "p6FormatSquare"],
+                      ["banner", "p6FormatBanner"],
+                    ] as const
+                  ).map(([fmt, labelKey]) => (
+                    <button
+                      key={fmt}
+                      type="button"
+                      onClick={() => setCardFormat(fmt)}
+                      className={`chip-toggle ${cardFormat === fmt ? "chip-active" : ""}`}
+                      aria-pressed={cardFormat === fmt}
+                    >
+                      {t(labelKey)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="promote-card-preview-wrap">
+                {/* eslint-disable-next-line @next/next/no-img-element -- Live dynamic server-rendered PNG card */}
+                <img
+                  src={cardPreviewUrl}
+                  alt={t("p6VisualsTitle")}
+                  className={`promote-card-img promote-card-img-${cardFormat}`}
+                />
+                <div className="form-actions">
+                  <a
+                    href={`${cardPreviewUrl}&download=1`}
+                    download
+                    className="button button-small"
+                    onClick={() => void recordTelemetry()}
+                  >
+                    <Download size={15} />
+                    {t("p6DownloadPng")}
+                  </a>
+                  <a
+                    href={cardPreviewUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="button button-small button-secondary"
+                  >
+                    {t("p6OpenCardTab")}
+                    <ArrowUpRight size={15} />
+                  </a>
+                </div>
+              </div>
+            </section>
           )}
-        </section>
-      )}
 
-      {/* 5. Short-Form Video Scripts (15-30s) & 3-Slide Carousel PNG Kit */}
-      <VideoScriptAndCarouselPanel
-        handle={hub.user.handle}
-        campaign={activeCampaign}
-        shareUrl={absoluteShareUrl || null}
-      />
-
-      {/* 6. Shareable Multi-Offer Collections (/c/@handle/slug) */}
-      <CollectionsManagerPanel
-        handle={hub.user.handle}
-        campaigns={hub.campaigns.map((c) => ({
-          id: c.id,
-          name: c.name,
-          objective: c.objective,
-          canParticipate: c.canParticipate,
-        }))}
-        collections={hub.collections ?? []}
-        onChanged={() => void hubRes.reload()}
-      />
-
-      {/* 7. Double Opt-In Audience Capture & Subscribers CSV */}
-      {hub.audience && (
-        <AudienceSubscribersPanel audience={hub.audience} onChanged={() => void hubRes.reload()} />
-      )}
-
-      {/* 8. Vanity Short Link & Mobile Smart Offer Bridge */}
-      <VanityLinkCard
-        link={activeShareLinkObj}
-        origin={typeof window !== "undefined" ? window.location.origin : ""}
-        onSaved={() => void hubRes.reload()}
-      />
-
-      {/* 9. Weekly Streak, Badges & Milestone PNG Cards (XP-Only) */}
-      <StreakBadgesMilestonePanel retention={hub.retention} handle={hub.user.handle} />
-
-      {/* 10. Social Content Planner & .ics Calendar Export */}
-      <SocialPostPlannerPanel
-        plans={hub.postPlans ?? []}
-        campaigns={hub.campaigns.map((c) => ({ id: c.id, name: c.name }))}
-        defaultCampaignId={activeCampaign?.id ?? ""}
-        defaultChannel={channel}
-        onChanged={() => void hubRes.reload()}
-      />
-
-      {/* 11. Performance by Social Network */}
-      <section className="panel promote-channel-analytics">
-        <div className="panel-header">
-          <div>
-            <h2>{t("p6ChannelAnalyticsTitle")}</h2>
-            <p className="panel-description">{t("p6ChannelAnalyticsSubtitle")}</p>
-          </div>
+          {/* Short-Form Video Scripts (15-30s) & 3-Slide Carousel PNG Kit */}
+          <VideoScriptAndCarouselPanel
+            handle={hub.user.handle}
+            campaign={activeCampaign}
+            shareUrl={absoluteShareUrl || null}
+          />
         </div>
-        {hub.channelAnalytics.length === 0 ? (
-          <Empty>{t("p6NoChannelData")}</Empty>
-        ) : (
-          <div className="table-scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th>{t("p6ColChannel")}</th>
-                  <th>{t("p6ColClicks")}</th>
-                  <th>{t("p6ColSessions")}</th>
-                  <th>{t("p6ColSignups")}</th>
-                  <th>{t("p6ColValidated")}</th>
-                  <th>{t("p6ColConv")}</th>
-                  <th>{t("p6ColCreatorRu")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {hub.channelAnalytics.map((row) => (
-                  <tr key={row.channel}>
-                    <td>
-                      <strong>{channelLabel(row.channel, locale)}</strong>
-                      <div className="channel-mini-bar">
-                        <span
-                          style={{
-                            width: `${Math.max(6, Math.round((row.visits / maxChannelVisits) * 100))}%`,
-                          }}
-                        />
+      )}
+
+      {/* TAB 2: Packs & Showcase */}
+      {activeTab === "packs" && (
+        <div
+          id="promote-panel-packs"
+          role="tabpanel"
+          aria-labelledby="promote-tab-packs"
+          className="promote-stack"
+        >
+          {/* Shareable Multi-Offer Collections (/c/@handle/slug) */}
+          <CollectionsManagerPanel
+            handle={hub.user.handle}
+            campaigns={hub.campaigns.map((c) => ({
+              id: c.id,
+              name: c.name,
+              objective: c.objective,
+              canParticipate: c.canParticipate,
+            }))}
+            collections={hub.collections ?? []}
+            onChanged={() => void hubRes.reload()}
+          />
+
+          {/* Curated Public Showcase ("Mes Bons Plans" on /@handle) */}
+          {hub.isCreatorEligible && (
+            <section className="panel promote-showcase">
+              <div className="panel-header">
+                <div>
+                  <h2>{t("p6ShowcaseTitle")}</h2>
+                  <p className="panel-description">{t("p6ShowcaseSubtitle")}</p>
+                </div>
+                {hub.user.handle && (
+                  <Link href={`/@${hub.user.handle}`} className="text-link">
+                    /@{hub.user.handle} <ArrowUpRight size={14} />
+                  </Link>
+                )}
+              </div>
+
+              {hub.campaigns.length > 0 && (
+                <form onSubmit={submitShowcase} className="form-stack">
+                  <div className="form-grid">
+                    <label className="field">
+                      {t("p6TargetCampaignPrefix")}
+                      <select
+                        value={pinCampaignId || hub.campaigns[0]?.id || ""}
+                        onChange={(e) => setPinCampaignId(e.target.value)}
+                      >
+                        {hub.campaigns.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="field">
+                      {t("p6ShowcaseCollection")}
+                      <input
+                        value={collectionName}
+                        onChange={(e) => setCollectionName(e.target.value)}
+                        maxLength={50}
+                        required
+                      />
+                    </label>
+                    <label className="field full-width">
+                      {t("p6ShowcaseNote")}
+                      <input
+                        value={creatorNote}
+                        onChange={(e) => setCreatorNote(e.target.value)}
+                        maxLength={220}
+                        placeholder={
+                          locale === "fr"
+                            ? "Ex: Je l'utilise au quotidien — super qualité et livraison rapide."
+                            : "e.g. I use this daily — great quality and quick setup."
+                        }
+                      />
+                    </label>
+                  </div>
+                  <div className="form-actions">
+                    <button
+                      type="submit"
+                      className="button button-small"
+                      disabled={showcaseAction.busy}
+                    >
+                      <Pin size={14} />
+                      {t(showcaseAction.busy ? "working" : "p6ShowcasePinBtn")}
+                    </button>
+                  </div>
+                  {showcaseAction.notice && (
+                    <Notice message={showcaseAction.notice} error={showcaseAction.failed} />
+                  )}
+                </form>
+              )}
+
+              {hub.showcase.length ? (
+                <div className="promote-showcase-list">
+                  {hub.showcase.map((item) => (
+                    <article key={item.id} className="promote-showcase-row">
+                      <div>
+                        <span className="tag">{item.collectionName}</span>
+                        <strong>{item.campaign.name}</strong>
+                        {item.creatorNote && <p className="field-hint">{item.creatorNote}</p>}
+                        {item.promoCode && (
+                          <small>
+                            {t("p4PromoCodeLabel")}: <code>{item.promoCode}</code>
+                          </small>
+                        )}
                       </div>
-                    </td>
-                    <td className="number">{row.visits}</td>
-                    <td className="number">{row.sessions}</td>
-                    <td className="number">{row.registrations}</td>
-                    <td className="number">{row.validatedActions}</td>
-                    <td className="number">{row.conversionRatePct}%</td>
-                    <td className="number">
-                      {ruNumber(row.creatorRuMicros, locale)} {t("ruUnit")}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+                      <button
+                        type="button"
+                        className="button button-small button-secondary"
+                        disabled={showcaseAction.busy}
+                        onClick={() => void handleRemoveShowcase(item.campaignId)}
+                      >
+                        <Trash2 size={14} />
+                        {t("p6ShowcaseRemoveBtn")}
+                      </button>
+                    </article>
+                  ))}
+                </div>
+              ) : (
+                <Empty>{t("p6ShowcaseEmpty")}</Empty>
+              )}
+            </section>
+          )}
+
+          {/* Vanity Short Link & Mobile Smart Offer Bridge */}
+          <VanityLinkCard
+            link={activeShareLinkObj}
+            origin={typeof window !== "undefined" ? window.location.origin : ""}
+            onSaved={() => void hubRes.reload()}
+          />
+        </div>
+      )}
+
+      {/* TAB 3: Audience & Planner */}
+      {activeTab === "audience" && (
+        <div
+          id="promote-panel-audience"
+          role="tabpanel"
+          aria-labelledby="promote-tab-audience"
+          className="promote-stack"
+        >
+          {/* Double Opt-In Audience Capture & Subscribers CSV */}
+          {hub.audience && (
+            <AudienceSubscribersPanel
+              audience={hub.audience}
+              onChanged={() => void hubRes.reload()}
+            />
+          )}
+
+          {/* Social Content Planner & .ics Calendar Export */}
+          <SocialPostPlannerPanel
+            plans={hub.postPlans ?? []}
+            campaigns={hub.campaigns.map((c) => ({ id: c.id, name: c.name }))}
+            defaultCampaignId={activeCampaign?.id ?? ""}
+            defaultChannel={channel}
+            onChanged={() => void hubRes.reload()}
+          />
+
+          {/* Weekly Streak, Badges & Milestone PNG Cards (XP-Only) */}
+          <StreakBadgesMilestonePanel retention={hub.retention} handle={hub.user.handle} />
+        </div>
+      )}
+
+      {/* TAB 4: Links & Analytics */}
+      {activeTab === "stats" && (
+        <div
+          id="promote-panel-stats"
+          role="tabpanel"
+          aria-labelledby="promote-tab-stats"
+          className="promote-stack"
+        >
+          {/* Performance by Social Network */}
+          <section className="panel promote-channel-analytics">
+            <div className="panel-header">
+              <div>
+                <h2>{t("p6ChannelAnalyticsTitle")}</h2>
+                <p className="panel-description">{t("p6ChannelAnalyticsSubtitle")}</p>
+              </div>
+            </div>
+            {hub.channelAnalytics.length === 0 ? (
+              <Empty>{t("p6NoChannelData")}</Empty>
+            ) : (
+              <div className="table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>{t("p6ColChannel")}</th>
+                      <th>{t("p6ColClicks")}</th>
+                      <th>{t("p6ColSessions")}</th>
+                      <th>{t("p6ColSignups")}</th>
+                      <th>{t("p6ColValidated")}</th>
+                      <th>{t("p6ColConv")}</th>
+                      <th>{t("p6ColCreatorRu")}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {hub.channelAnalytics.map((row) => (
+                      <tr key={row.channel}>
+                        <td>
+                          <strong>{channelLabel(row.channel, locale)}</strong>
+                          <div className="channel-mini-bar">
+                            <span
+                              style={{
+                                width: `${Math.max(6, Math.round((row.visits / maxChannelVisits) * 100))}%`,
+                              }}
+                            />
+                          </div>
+                        </td>
+                        <td className="number">{row.visits}</td>
+                        <td className="number">{row.sessions}</td>
+                        <td className="number">{row.registrations}</td>
+                        <td className="number">{row.validatedActions}</td>
+                        <td className="number">{row.conversionRatePct}%</td>
+                        <td className="number">
+                          {ruNumber(row.creatorRuMicros, locale)} {t("ruUnit")}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+
+          {/* Tracked Promotion Links Overview */}
+          <section className="panel">
+            <div className="panel-header">
+              <div>
+                <h2>{t("p10StatsLinksTitle")}</h2>
+                <p className="panel-description">{t("p10StatsLinksSubtitle")}</p>
+              </div>
+            </div>
+            {hub.shareLinks.length === 0 ? (
+              <Empty>{t("p10StatsLinksEmpty")}</Empty>
+            ) : (
+              <div className="table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>{t("p10StatsColTarget")}</th>
+                      <th>{t("p6ColChannel")}</th>
+                      <th>{t("p10StatsColUrl")}</th>
+                      <th>{t("p10StatsColBridge")}</th>
+                      <th>{t("p10StatsColEvents")}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {hub.shareLinks.map((lnk) => {
+                      const displayUrl = lnk.customUrl || lnk.url;
+                      return (
+                        <tr key={lnk.id}>
+                          <td>
+                            <strong>{lnk.campaignName || lnk.source}</strong>
+                          </td>
+                          <td>
+                            <span className="tag">{channelLabel(lnk.socialChannel, locale)}</span>
+                          </td>
+                          <td>
+                            <code>{displayUrl}</code>
+                          </td>
+                          <td>{lnk.bridgeEnabled ? "✓" : "—"}</td>
+                          <td className="number">{lnk.eventsCount}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        </div>
+      )}
     </div>
   );
 }

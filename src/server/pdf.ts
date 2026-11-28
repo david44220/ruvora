@@ -630,3 +630,278 @@ export async function generateCampaignBriefPdf(
     ),
   };
 }
+
+/**
+ * Generates a client-ready Executive Campaign Report PDF 1.4 scoped to the campaign's advertiser workspace.
+ * Aggregates exact bigint EUR spend/escrow, eCPC/CPA, top performing creators, A/B variants,
+ * social channels, and promo code redemptions with zero external PDF dependencies.
+ */
+export async function generateCampaignExecutiveReportPdf(
+  user: User,
+  campaignId: string,
+  locale: "en" | "fr" = "en",
+  workspaceId?: string,
+): Promise<{ filename: string; buffer: Buffer }> {
+  const ctx = await resolveAdvertiserWorkspace(user, workspaceId, "VIEW");
+  const campaign = await db.campaign.findUnique({
+    where: { id: campaignId },
+    include: {
+      advertiser: { select: { displayName: true, billingEntityName: true, handle: true } },
+    },
+  });
+  assert(
+    campaign && (campaign.advertiserId === ctx.ownerId || user.roles.includes("ADMIN")),
+    "CAMPAIGN_NOT_FOUND",
+    "Campaign not found.",
+    404,
+  );
+
+  const [escrowAgg, activities, growthRows, promoCodes] = await Promise.all([
+    db.ledgerEntry.aggregate({
+      where: { accountId: `campaign:${campaign.id}` },
+      _sum: { amountMinor: true },
+    }),
+    db.activity.findMany({
+      where: { campaignId: campaign.id },
+      select: {
+        state: true,
+        type: true,
+        billableMinor: true,
+        creatorId: true,
+        abVariantId: true,
+        promoCodeUsed: true,
+        creator: { select: { displayName: true, handle: true } },
+      },
+      take: 2000,
+    }),
+    db.growthEvent.groupBy({
+      by: ["type", "socialChannel"],
+      where: { campaignId: campaign.id },
+      _count: { _all: true },
+    }),
+    db.promoCode.findMany({
+      where: { campaignId: campaign.id },
+      select: { code: true, usesCount: true, maxUses: true, expiresAt: true, active: true },
+      orderBy: { usesCount: "desc" },
+      take: 6,
+    }),
+  ]);
+
+  const remainingMinor = escrowAgg._sum.amountMinor ?? 0n;
+  const validated = activities.filter((a) => a.state === "VALIDATED");
+  const pendingCount = activities.filter((a) => a.state === "PENDING_VALIDATION").length;
+  const rejectedCount = activities.filter((a) => a.state === "REJECTED").length;
+  const totalSpendMinor = validated.reduce((sum, a) => sum + a.billableMinor, 0n);
+
+  const visits = growthRows
+    .filter((r) => r.type === "VISIT")
+    .reduce((sum, r) => sum + r._count._all, 0);
+  const sessions = growthRows
+    .filter((r) => r.type === "ATTRIBUTED_SESSION")
+    .reduce((sum, r) => sum + r._count._all, 0);
+  const kitShares = growthRows
+    .filter((r) => r.type === "SOCIAL_KIT_SHARED")
+    .reduce((sum, r) => sum + r._count._all, 0);
+
+  const consumedPct =
+    campaign.budgetMinor > 0n
+      ? Math.max(
+          0,
+          Math.min(
+            100,
+            Number(((campaign.budgetMinor - remainingMinor) * 100n) / campaign.budgetMinor),
+          ),
+        )
+      : 0;
+  const cpaMinor = validated.length > 0 ? totalSpendMinor / BigInt(validated.length) : 0n;
+  const ecpcMinor = visits > 0 ? totalSpendMinor / BigInt(visits) : 0n;
+
+  // Top creators breakdown
+  const byCreator = new Map<string, { label: string; count: number; spend: bigint }>();
+  for (const act of validated) {
+    if (!act.creatorId) continue;
+    const label = act.creator?.handle
+      ? `@${act.creator.handle}`
+      : act.creator?.displayName || act.creatorId.slice(0, 10);
+    const cur = byCreator.get(act.creatorId) ?? { label, count: 0, spend: 0n };
+    cur.count += 1;
+    cur.spend += act.billableMinor;
+    byCreator.set(act.creatorId, cur);
+  }
+  const topCreators = Array.from(byCreator.values())
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 5);
+
+  // A/B variant comparison
+  const declaredVariants = Array.isArray(campaign.abVariants)
+    ? (campaign.abVariants as { id?: string; label?: string }[])
+    : [];
+  const variantLabelMap = new Map(
+    declaredVariants.filter((v) => v?.id).map((v) => [v.id!, v.label || v.id!]),
+  );
+  const byVariant = new Map<string, { label: string; count: number; spend: bigint }>();
+  for (const act of validated) {
+    if (!act.abVariantId) continue;
+    const cur = byVariant.get(act.abVariantId) ?? {
+      label: variantLabelMap.get(act.abVariantId) || act.abVariantId,
+      count: 0,
+      spend: 0n,
+    };
+    cur.count += 1;
+    cur.spend += act.billableMinor;
+    byVariant.set(act.abVariantId, cur);
+  }
+
+  // Social channels breakdown
+  const byChannel = new Map<string, { visits: number; sessions: number }>();
+  for (const row of growthRows) {
+    const ch = row.socialChannel || "DIRECT";
+    const cur = byChannel.get(ch) ?? { visits: 0, sessions: 0 };
+    if (row.type === "VISIT") cur.visits += row._count._all;
+    if (row.type === "ATTRIBUTED_SESSION") cur.sessions += row._count._all;
+    byChannel.set(ch, cur);
+  }
+  const topChannels = Array.from(byChannel.entries())
+    .sort((a, b) => b[1].visits + b[1].sessions - (a[1].visits + a[1].sessions))
+    .slice(0, 5);
+
+  const isFr = locale === "fr";
+  const lines: PdfLine[] = [];
+  if (isDevelopment() || campaign.isDemo) {
+    lines.push({
+      text: isFr
+        ? "ENVIRONNEMENT DE DEVELOPPEMENT / SIMULATION - DONNEES NON CONTRACTUELLES"
+        : "DEVELOPMENT SIMULATION REPORT - NON-CONTRACTUAL DEMONSTRATION DATA",
+      size: 10,
+      bold: true,
+    });
+  }
+
+  lines.push(
+    { text: campaign.name.slice(0, 72), size: 15, bold: true, gapBefore: 6 },
+    {
+      text: `${isFr ? "Annonceur" : "Advertiser"}: ${campaign.advertiser.billingEntityName || campaign.advertiser.displayName} | ${isFr ? "Statut" : "Status"}: ${campaign.state} | ${isFr ? "Objectif" : "Objective"}: ${campaign.objective}`,
+      size: 9,
+    },
+    {
+      text: `${isFr ? "Periode" : "Window"}: ${campaign.startAt.toISOString().slice(0, 10)} -> ${campaign.endAt.toISOString().slice(0, 10)} | ID: ${campaign.id}`,
+      size: 9,
+    },
+    {
+      text: isFr
+        ? "1. Synthese Financiere & Performance (EUR exact)"
+        : "1. Financial & Delivery Summary (Exact EUR)",
+      size: 11,
+      bold: true,
+      gapBefore: 12,
+    },
+    {
+      text: `${isFr ? "Budget total" : "Total Budget"}: ${formatMinorEur(campaign.budgetMinor)} | ${isFr ? "Sequestre restant" : "Escrow Remaining"}: ${formatMinorEur(remainingMinor)} (${consumedPct}% ${isFr ? "consomme" : "consumed"})`,
+      size: 9,
+    },
+    {
+      text: `${isFr ? "Depense validee" : "Validated Spend"}: ${formatMinorEur(totalSpendMinor)} | ${isFr ? "Cout unitaire" : "Unit Cost"}: ${formatMinorEur(campaign.unitCostMinor)} | CPA: ${formatMinorEur(cpaMinor)} | eCPC: ${formatMinorEur(ecpcMinor)}`,
+      size: 9,
+    },
+    {
+      text: `${isFr ? "Activites validees" : "Validated Actions"}: ${validated.length} | ${isFr ? "En attente" : "Pending"}: ${pendingCount} | ${isFr ? "Rejetees" : "Rejected"}: ${rejectedCount}`,
+      size: 9,
+    },
+    {
+      text: `${isFr ? "Trafic trace" : "Tracked Funnel"}: ${visits} ${isFr ? "clic(s)/visite(s)" : "visit(s)"} | ${sessions} ${isFr ? "session(s) attribuee(s)" : "attributed session(s)"} | ${kitShares} ${isFr ? "partage(s) kit" : "kit share(s)"}`,
+      size: 9,
+    },
+    {
+      text: isFr ? "2. Top Createurs Performants" : "2. Top Performing Creators",
+      size: 11,
+      bold: true,
+      gapBefore: 10,
+    },
+  );
+
+  if (topCreators.length === 0) {
+    lines.push({
+      text: isFr
+        ? "Aucune livraison createur validee pour le moment."
+        : "No validated creator deliveries recorded yet.",
+      size: 9,
+    });
+  } else {
+    for (const c of topCreators) {
+      lines.push({
+        text: `- ${c.label}: ${c.count} ${isFr ? "action(s) validee(s)" : "validated action(s)"} (${formatMinorEur(c.spend)})`,
+        size: 9,
+      });
+    }
+  }
+
+  lines.push({
+    text: isFr ? "3. Canaux Sociaux & Variantes A/B" : "3. Social Channels & A/B Variants",
+    size: 11,
+    bold: true,
+    gapBefore: 10,
+  });
+
+  if (topChannels.length === 0) {
+    lines.push({
+      text: isFr ? "Aucun trafic social enregistre." : "No social channel traffic recorded yet.",
+      size: 9,
+    });
+  } else {
+    for (const [ch, stats] of topChannels) {
+      lines.push({
+        text: `- ${ch}: ${stats.visits} ${isFr ? "visite(s)" : "visit(s)"}, ${stats.sessions} ${isFr ? "session(s)" : "session(s)"}`,
+        size: 9,
+      });
+    }
+  }
+
+  if (byVariant.size > 0) {
+    for (const [vid, stats] of byVariant.entries()) {
+      lines.push({
+        text: `- A/B [${vid}] ${stats.label.slice(0, 34)}: ${stats.count} ${isFr ? "validee(s)" : "validated"} (${formatMinorEur(stats.spend)})`,
+        size: 9,
+      });
+    }
+  }
+
+  if (promoCodes.length > 0) {
+    lines.push({
+      text: isFr ? "4. Codes Promo Createurs" : "4. Creator Promo Codes",
+      size: 11,
+      bold: true,
+      gapBefore: 10,
+    });
+    for (const p of promoCodes) {
+      const cap = p.maxUses ? `/${p.maxUses}` : "";
+      const exp = p.expiresAt ? ` | exp ${p.expiresAt.toISOString().slice(0, 10)}` : "";
+      lines.push({
+        text: `- ${p.code}: ${p.usesCount}${cap} ${isFr ? "utilisation(s)" : "use(s)"}${exp} (${p.active ? "ACTIVE" : "INACTIVE"})`,
+        size: 9,
+      });
+    }
+  }
+
+  lines.push({
+    text: isFr
+      ? "Audit Ruvora : montants derives du grand livre en ajout seul (EUR). Aucune garantie de ROI."
+      : "Ruvora Audit Note: figures derived from append-only EUR subledger. No guaranteed ROI or outcome.",
+    size: 8,
+    gapBefore: 12,
+  });
+
+  const safeSlug =
+    campaign.name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")
+      .slice(0, 32) || campaign.id.slice(0, 12);
+
+  return {
+    filename: `ruvora-report-${safeSlug}.pdf`,
+    buffer: buildPdfDocument(
+      `${isFr ? "Rapport Executif Campagne" : "Campaign Executive Report"} - ${campaign.name.slice(0, 40)}`,
+      lines,
+    ),
+  };
+}

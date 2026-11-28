@@ -18,6 +18,7 @@ import { notifyUser } from "./notifications";
 import { getCreatorReliability } from "./risk";
 import { resolveAdvertiserWorkspace } from "./workspaces";
 import { resolveSmartDestination } from "../lib/smart-routing";
+import { recomputeNotifiedThresholdsAfterTopUp } from "../lib/budget-alerts";
 const positiveMinor = minor.refine((v) => v > 0n, "Amount must be positive.");
 export const idempotencyKey = z.string().regex(/^[a-zA-Z0-9:_-]{8,100}$/);
 export const reason = z.string().trim().min(10).max(500);
@@ -328,7 +329,7 @@ export async function fundCampaign(
         await tx.ledgerEntry.aggregate({
           where: {
             accountId: `campaign:${campaignId}`,
-            transaction: { kind: { in: ["DEMO_DEPOSIT", "CAMPAIGN_FUND"] } },
+            transaction: { kind: { in: ["DEMO_DEPOSIT", "CAMPAIGN_FUND", "CAMPAIGN_TOP_UP"] } },
             amountMinor: { gt: 0n },
           },
           _sum: { amountMinor: true },
@@ -387,6 +388,7 @@ export async function fundCampaign(
         action: "CAMPAIGN_FUNDED",
         targetId: campaignId,
         details: jsonValue({
+          workspaceOwnerId: ownerId,
           source: value.source,
           amountMinor: value.amountMinor,
           transactionId: transaction.id,
@@ -394,6 +396,168 @@ export async function fundCampaign(
       },
     });
     return { transaction, isDemo: simulated };
+  });
+}
+
+/**
+ * 1-click additive escrow top-up for ACTIVE or PAUSED campaigns before endAt.
+ * Transfers exact bigint EUR minor units via append-only CAMPAIGN_TOP_UP journal,
+ * expands Campaign.budgetMinor additively, refreshes crossed budget alert markers,
+ * and mints strictly 0 RU.
+ */
+export async function topUpCampaign(
+  user: User,
+  campaignId: string,
+  input: unknown,
+  workspaceId?: string,
+) {
+  const ctx = await resolveAdvertiserWorkspace(user, workspaceId, "BILLING");
+  const ownerId = ctx.ownerId;
+  const value = z
+    .object({
+      amountMinor: positiveMinor,
+      idempotencyKey,
+      source: z.enum(["AVAILABLE", "DEVELOPMENT"]).default("AVAILABLE"),
+    })
+    .strict()
+    .parse(input);
+  const development = value.source === "DEVELOPMENT";
+  if (development) {
+    assert(
+      isDevelopment() && process.env.ALLOW_DEMO_FUNDING === "true",
+      "PAYMENTS_UNAVAILABLE",
+      "Development funding is disabled. Reserve confirmed available funds instead.",
+      503,
+    );
+  }
+  return atomic(async (tx) => {
+    await assertEligible(tx, ownerId);
+    const campaign = await tx.campaign.findUnique({ where: { id: campaignId } });
+    assert(
+      campaign && campaign.advertiserId === ownerId,
+      "CAMPAIGN_NOT_FOUND",
+      "Campaign not found.",
+      404,
+    );
+    const now = new Date();
+    assert(
+      (campaign.state === "ACTIVE" || campaign.state === "PAUSED") && campaign.endAt > now,
+      "CAMPAIGN_TOP_UP_INVALID_STATE",
+      "Only active or paused campaigns before their end date can receive an escrow top-up.",
+      409,
+    );
+
+    const key = `campaign-topup:${ownerId}:${value.idempotencyKey}`;
+    const existing = await tx.ledgerTransaction.findUnique({
+      where: { idempotencyKey: key },
+      include: { entries: true },
+    });
+    if (existing) {
+      assert(
+        existing.referenceId === campaignId &&
+          existing.entries.some(
+            (entry) =>
+              entry.accountId === `campaign:${campaignId}` &&
+              entry.amountMinor === value.amountMinor,
+          ),
+        "IDEMPOTENCY_CONFLICT",
+        "This idempotency key was already used for a different top-up.",
+        409,
+      );
+      const remainingMinor = await balance(tx, `campaign:${campaignId}`);
+      return {
+        transaction: existing,
+        campaign,
+        remainingMinor,
+        isDemo: existing.isDemo,
+        idempotentReplay: true,
+      };
+    }
+
+    const availableId = `advertiser:${ownerId}`;
+    await account(tx, availableId, "ADVERTISER_AVAILABLE", { userId: ownerId });
+    await account(tx, `campaign:${campaignId}`, "CAMPAIGN_ESCROW", { campaignId });
+
+    if (development) {
+      await account(tx, "platform:cash-clearing", "CASH_CLEARING");
+      await postLedger(tx, {
+        key: `${key}:deposit`,
+        kind: "DEMO_DEPOSIT",
+        referenceId: campaignId,
+        description: "Development advertiser top-up funding; no real payment collected",
+        isDemo: true,
+        entries: [
+          { accountId: "platform:cash-clearing", amountMinor: -value.amountMinor },
+          { accountId: availableId, amountMinor: value.amountMinor },
+        ],
+      });
+    }
+
+    const simulated =
+      development ||
+      campaign.isDemo ||
+      (await tx.ledgerEntry.count({
+        where: { accountId: availableId, transaction: { isDemo: true } },
+      })) > 0;
+    assert(
+      isDevelopment() || !simulated,
+      "DEMO_PRODUCTION_BLOCKED",
+      "Simulated funds cannot finance staging or production campaigns.",
+      403,
+    );
+
+    const transaction = await postLedger(tx, {
+      key,
+      kind: "CAMPAIGN_TOP_UP",
+      referenceId: campaignId,
+      description: "Additive escrow top-up for active campaign media",
+      isDemo: simulated,
+      entries: [
+        { accountId: availableId, amountMinor: -value.amountMinor },
+        { accountId: `campaign:${campaignId}`, amountMinor: value.amountMinor },
+      ],
+    });
+
+    const newBudgetMinor = campaign.budgetMinor + value.amountMinor;
+    const remainingMinor = await balance(tx, `campaign:${campaignId}`);
+    const nextThresholds = recomputeNotifiedThresholdsAfterTopUp(
+      newBudgetMinor,
+      remainingMinor,
+      campaign.budgetThresholdsNotified,
+    );
+
+    const updated = await tx.campaign.update({
+      where: { id: campaignId },
+      data: {
+        budgetMinor: newBudgetMinor,
+        budgetThresholdsNotified: nextThresholds,
+        ...(simulated ? { isDemo: true } : {}),
+      },
+    });
+
+    await tx.auditLog.create({
+      data: {
+        actorId: user.id,
+        action: "CAMPAIGN_TOPPED_UP",
+        targetId: campaignId,
+        details: jsonValue({
+          workspaceOwnerId: ownerId,
+          source: value.source,
+          amountMinor: value.amountMinor,
+          previousBudgetMinor: campaign.budgetMinor,
+          newBudgetMinor,
+          transactionId: transaction.id,
+        }),
+      },
+    });
+
+    return {
+      transaction,
+      campaign: updated,
+      remainingMinor,
+      isDemo: simulated,
+      idempotentReplay: false,
+    };
   });
 }
 export async function submitCampaign(user: User, campaignId: string, workspaceId?: string) {
@@ -807,7 +971,14 @@ export async function listCampaigns(
         user?.roles.includes("CREATOR")
           ? db.promoCode.findMany({
               where: { creatorId: user.id, campaignId: { in: campaignIds }, active: true },
-              select: { campaignId: true, code: true, discountLabel: true, usesCount: true },
+              select: {
+                campaignId: true,
+                code: true,
+                discountLabel: true,
+                usesCount: true,
+                maxUses: true,
+                expiresAt: true,
+              },
             })
           : Promise.resolve([]),
       ])
