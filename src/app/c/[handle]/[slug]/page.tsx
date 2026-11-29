@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getPublicCollection } from "@/server/collections";
 import { AppError } from "@/server/errors";
+import { buildCollectionJsonLd, publicSiteOrigin, serializeJsonLd } from "@/lib/seo";
 import { PublicCollectionView } from "@/components/pass09-collections";
 
 export const dynamic = "force-dynamic";
@@ -50,11 +51,26 @@ export default async function PublicCollectionPage({
 }) {
   const { handle, slug } = await params;
   const data = await loadCollection(handle, slug);
-  const origin = process.env.PUBLIC_SITE_URL || process.env.APP_URL || "http://localhost:3000";
+  const origin = publicSiteOrigin();
+  const jsonLd = buildCollectionJsonLd({
+    origin,
+    handle: data.creator.handle,
+    creatorName: data.creator.displayName,
+    slug: data.collection.slug,
+    title: data.collection.title,
+    description: data.collection.description,
+    items: data.items.map((item) => ({ name: item.name, campaignId: item.campaignId })),
+  });
   return (
-    <PublicCollectionView
-      data={data}
-      canonicalUrl={`${origin}/c/${data.creator.handle}/${data.collection.slug}`}
-    />
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
+      />
+      <PublicCollectionView
+        data={data}
+        canonicalUrl={`${origin}/c/${data.creator.handle}/${data.collection.slug}`}
+      />
+    </>
   );
 }

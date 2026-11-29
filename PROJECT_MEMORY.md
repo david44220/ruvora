@@ -105,6 +105,24 @@ Ruvora is an independent creator economy platform unifying **public Ruvora Links
   - **1-Click Active Campaign Escrow Top-Up & Automated `50% / 80% / 95%` Budget Alerts:** Transactional append-only `CAMPAIGN_TOP_UP` ledger transfer (`POST /api/campaigns/[id]/top-up`, `BILLING` RBAC, idempotent, additive `budgetMinor`, strictly **0 RU minted**) plus automated `BUDGET_THRESHOLD` alerts sent once per crossed threshold to the advertiser + workspace `CAMPAIGN_MANAGER`/`BILLING` members (re-armed automatically if topped up).
   - **Client-Ready Executive Campaign Report PDF 1.4 (`GET /api/campaigns/[id]/report-pdf`):** Workspace-scoped zero-dependency printable PDF 1.4 aggregating exact EUR spend/escrow, CPA/eCPC, top creators, A/B variants, social channels, and promo code redemptions.
   - **Structured UGC Discussion Threads (`UgcMessage`), Advanced Promo Code Rules (`maxUses` / `expiresAt`) & Agency Workspace Audit Log (`GET /api/advertiser/team/audit`):** Creator ↔ Advertiser/Agency messaging on every `UgcDeliverable` (`UGC_MESSAGE` notifications gated by `ugcUpdates`, strictly **0 EUR / 0 RU**, GDPR Art. 17/20 covered), server-enforced promo code caps & expiration dates (`PROMO_CODE_LIMIT_REACHED`, `PROMO_CODE_EXPIRED`), and filterable workspace-isolated Agency Audit Log panel.
+- **Pass 11 (`feature/pass-11-growth-intelligence-ops-pro` — Social Growth, Creator Intelligence, Grouped UX & Ops Hardening, Migration #15):**
+  - **Option 1 — Social Promotion & Organic Acquisition:**
+    - **Audience Drops / Confirmed-Subscriber Broadcasts (`AudienceBroadcast`):** Dry-run preview (`dryRun: true`) + live enqueue into encrypted `MailOutbox` (`AUDIENCE_BROADCAST` EN/FR template) strictly for `CONFIRMED` double opt-in subscribers, with HMAC-signed 1-click unsubscribe links (`/api/public/audience/unsubscribe?token=...`), 24h anti-spam cooldown per creator, mandatory partner disclosure, strictly **0 EUR / 0 RU**, and GDPR Art. 17/20 coverage.
+    - **Organic SEO & Rich Snippets:** Dynamic `src/app/robots.ts`, `src/app/sitemap.ts` (public profiles, active offers, collections, events), and Schema.org JSON-LD (`ProfilePage`, `Offer`, `CollectionPage`, `Event`) on `/[handle]`, `/offers/[id]`, `/c/[handle]/[slug]`, and `/events/[slug]`.
+    - **Embeddable Pack & Offer Widgets:** Public responsive `/embed/c/[handle]/[slug]` and `/embed/offer/[handle]/[campaignId]` routes isolated under `/embed/*` CSP `frame-ancestors *` (without `X-Frame-Options: DENY`), plus 1-click copyable `<iframe>` snippets in Studio & Packs.
+    - **Sponsored Event Social Promotion Kit:** Dedicated Event Kit inside `/app/promote?tab=studio` with live event selector, EN/FR post scripts, signed event attribution links, and QR-enabled `/share-card/event/[slug]?creator=<handle>&format=story|square|banner` (ETag `v: 11`, conditional `304 Not Modified`).
+  - **Option 2 — Conversion Intelligence & Creator Productivity:**
+    - **Post-Tag (`subId`) Tracked Attribution Links & Performance:** Forward migration #15 adds `ShareLink.subId` (SQL CHECK constraint `^[a-z0-9][a-z0-9_-]{1,39}$`), `POST /api/shares` `subId` creation, `getSubIdAnalytics` post-by-post click/validation/conversion/RU breakdown, and interactive Post-Tag Builder in `/app/promote?tab=stats`.
+    - **Smart Match Affinity Score (`0–100%`) + Transparent Reasons:** Deterministic `evaluateCampaignMatch` in `src/server/campaign-eligibility.ts` exposing up to 4 localized reasons (`VERIFIED_AUDIENCE`, `MATCHING_PLATFORM`, `HEALTHY_BUDGET`, `STRONG_CHANNEL_HISTORY`, etc.) on `OpportunitiesScreen` and `PromoteStudioTab`.
+    - **1-Click Full Creator Media Kit `.zip` (`GET /api/promote/media-kit-zip`):** Zero-dependency PKZIP STORE builder (`src/lib/zip.ts` with IEEE 802.3 CRC-32) bundling Story `9:16` PNG + 3 Carousel `4:5` PNGs + EN/FR Scripts `.txt` + Campaign Brief `.pdf` (strictly 0 EUR / 0 RU, `outputFileTracingIncludes` wired for standalone Docker builds).
+  - **Option 3 — Grouped Navigation, Bundle Code-Splitting & Admin Ops Center:**
+    - **4-Group Structured Sidebar + Live Counter Badges:** `AppShell` organizes routes into `Core`, `Promote & Earn`, `Advertiser & Agency`, and `Account & Security` with live `navBadges` from `getDashboard` (`pendingInvitations`, `pendingDeliverables`, `pendingAdminReviews`) and full Luxury Warm Futurism active/hover styling.
+    - **Modular Split & `next/dynamic` Code-Splitting:** Split the 1,539-line `src/components/pass06-promote.tsx` monolith into lazy-loaded `src/components/promote/{types.ts,PromoteStudioTab.tsx,PromotePacksTab.tsx,PromoteAudienceTab.tsx,PromoteStatsTab.tsx}` plus `next/dynamic` workspace screen splitting in `src/components/dashboard.tsx`.
+    - **Admin Operational Health Center (`AdminOpsHealthPanel`):** `src/server/ops-health.ts` + `GET /api/admin/ops-health` + `POST /api/admin/mail-outbox/[id]/retry` (gated by `requireFreshMfa`), live PostgreSQL zero-sum ledger check (`SUM(amountMinor) == 0`), `MailOutbox` & `WebhookEvent` queue monitors (`PENDING`/`RETRY`/`DEAD_LETTER`), and approvals expiring `< 24h` (never exposing ciphertexts or secrets).
+  - **Option 4 — Pre-Production Hardening:**
+    - **Pre-Flight CLI (`pnpm ops:preflight`):** Validates production env invariants (`SECURITY_ENCRYPTION_KEY`, `APP_URL`, `DATABASE_URL`, provider keys, demo flags off), live PostgreSQL migration count, and zero-sum ledger integrity (`src/lib/preflight.ts`, `scripts/ops-preflight.ts`).
+    - **Provider Contract Tests (`tests/unit/provider-contracts.test.ts`):** Deterministic unit/contract verification for Stripe Checkout/HMAC signatures, Resend EN/FR email templates (including `AUDIENCE_BROADCAST` + unsubscribe links), and pre-flight validation gates.
+    - **Multi-Stage Docker Build & Container Smoke Verification:** Verified `docker build --target migration` and `docker build --target runner` (`node:24-bookworm-slim`) + live container boot (`/api/health` 200 OK, `/robots.txt` 200 OK).
 
 ---
 
@@ -120,6 +138,7 @@ pnpm db:migrate
 pnpm db:seed              # Seeds demo accounts (admin@ruvora.test, demo-admin-reviewer@ruvora.test, mira@ruvora.test, studio@ruvora.test, etc.)
 pnpm dev                  # Starts Next.js dev server on http://localhost:3000
 pnpm worker:once          # Processes mail/webhook outboxes & due weekly digests under advisory lock, expires approvals, prunes rate limits
+pnpm ops:preflight        # Runs pre-flight env/DB/zero-sum ledger verification (add --strict in production)
 ```
 
 ### Production admin provisioning (never run with demo flags)
@@ -129,25 +148,27 @@ ALLOW_ADMIN_BOOTSTRAP=true BOOTSTRAP_ADMIN_EMAIL=... BOOTSTRAP_ADMIN_PASSWORD=..
 ALLOW_ADMIN_PROVISION=true PROVISION_ADMIN_EMAIL=... PROVISION_ADMIN_PASSWORD=... pnpm admin:provision
 ```
 
-### Verified checks on `feature/pass-10-studio-ux-advertiser-pro` (2026-11-28)
+### Verified checks on `feature/pass-11-growth-intelligence-ops-pro` (2026-11-29)
 
-- `node scripts/verify-migrations.mjs` — **PASS** (`cleanMigrations: 14`, `upgradeMigrations: 14`, `exactEconomicHistoryPreserved: true`, digest `177998782335bd207fe074e7438d16b486c2120fbd64b10f755d0cc2b5eb9458`)
+- `node scripts/verify-migrations.mjs` — **PASS** (`cleanMigrations: 15`, `upgradeMigrations: 15`, `exactEconomicHistoryPreserved: true`, digest `4b7fa3d7583e686e7e4edb4e545dd5bd571594fece0d0bd498a2a2385477acd5`)
 - `pnpm format:check` — **PASS**
 - `pnpm lint` (`eslint . --max-warnings 0`) — **PASS (0 warnings, 0 errors)**
 - `pnpm typecheck` (`prisma generate && next typegen && tsc --noEmit`) — **PASS**
 - `pnpm audit --prod --audit-level=high` — **PASS (0 production vulnerabilities)**
-- `APP_URL=http://localhost:3000 pnpm test` (Vitest unit) — **20/20 files, 323/323 tests PASS**
-- `DATABASE_URL="$TEST_DATABASE_URL" pnpm test:integration` (isolated PostgreSQL 18.4 `ruvora_test`) — **13/13 files, 105/105 tests PASS**
-- `pnpm build` (Next.js 16.4.6 Turbopack standalone + `/api/campaigns/[id]/report-pdf` + `06-viral-studio-pro.css`) — **PASS**
+- `APP_URL=http://localhost:3000 pnpm test` (Vitest unit + provider contracts) — **22/22 files, 340/340 tests PASS**
+- `DATABASE_URL="$TEST_DATABASE_URL" pnpm test:integration` (isolated PostgreSQL 18.4 `ruvora_test`) — **14/14 files, 109/109 tests PASS**
+- `pnpm ops:preflight` — **PASS** (`database_connectivity`: 15 applied migrations, `ledger_zero_sum`: `netSum=0`, `unbalanced=0`)
+- `DATABASE_URL=postgresql://build:build@127.0.0.1:5432/build pnpm build` (Next.js 16.4.6 Turbopack standalone + `/robots.txt`, `/sitemap.xml`, `/api/promote/media-kit-zip`, `/embed/c/*`, `/embed/offer/*`) — **PASS**
+- Multi-stage Docker build & container smoke (`docker build --target migration` + `docker build --target runner` + live container boot `/api/health` 200 OK & `/robots.txt` 200 OK) — **PASS**
 - `pnpm worker:once` (advisory-locked outbox + weekly digest processing) — **PASS**
-- Playwright E2E (`tests/e2e/*.spec.ts`, including `pass10-studio-advertiser-pro.spec.ts`) — **25/25 tests PASS** (0 retries, strict `0px` horizontal overflow across `360px–1920px`, including French `/app/promote` at `390×844`)
-- Live French browser verification & visual QA (9 screenshots) — `/api/ready` HTTP 200 (`migrationsApplied: 14`), 4-tab lazy `/app/promote` (`Studio & Scripts`, `Packs & Vitrine`, `Audience & Planning`, `Liens & Stats`), `⌘K` Command Palette, `/share-card/*` conditional `ETag` (`304 Not Modified`), Advertiser 1-Click Escrow Top-Up (`CAMPAIGN_TOP_UP`, 0 RU), Executive Campaign Report PDF 1.4, Creator ↔ Advertiser UGC Discussion Threads, Creator Promo Code Rules (`maxUses` / `expiresAt`), and filterable Agency Workspace Audit Log.
+- Playwright E2E (`tests/e2e/*.spec.ts`, including `pass11-growth-intelligence-ops.spec.ts`) — **26/26 tests PASS** (0 retries, 0 browser console errors, strict `0px` horizontal overflow across `360px–1920px` including French `/app/promote?tab=stats` at `390×844`)
+- Live French browser verification & visual QA (9 screenshots inspected via `view_file`) — 4-group sidebar with live counter badges, Smart Match `0–100%` reasons, 1-click Media Kit `.zip` + Event Social Promotion Kit (with QR `9:16` Story card), Audience Drop dry-run preview, Post-Tag (`subId`) builder & performance table, Embed Offer Widget (`frame-ancestors *`), Admin Ops Health Center (live zero-sum ledger balance + `MailOutbox` & `WebhookEvent` queues), and `390×844` mobile layout (`0px` overflow).
 
 ---
 
 ## 7. Remaining Launch Gates (Do Not Claim Production Readiness Before Completion)
 
-1. **External live provider credentials & contract tests:** Configure and contract-test live `STRIPE_SECRET_KEY` / Stripe Connect payouts / chargeback webhooks, live `RESEND_API_KEY` + verified sender domain (`EMAIL_FROM`), S3-compatible object storage for evidence attachments, and externally audited audience/conversion integrations where required.
-2. **Target infrastructure & containers:** Execute Docker image build/boot (`runner` and `migration` targets), Abacus/cloud deployment smoke tests, HTTPS/reverse-proxy cookie/origin validation, scheduled `pnpm worker:once` monitoring/alerting, and database backup + restore drills.
+1. **External live provider credentials & end-to-end live sandbox/production verification:** Configure and test with live external keys `STRIPE_SECRET_KEY` / Stripe Connect payouts / chargeback webhooks, live `RESEND_API_KEY` + verified sender domain (`EMAIL_FROM`), S3-compatible object storage for evidence attachments, and externally audited audience/conversion integrations where required (contract tests and `pnpm ops:preflight` are implemented locally; live vendor credentials remain a deployment gate).
+2. **Target cloud infrastructure & operational drills:** Execute target cloud/Abacus deployment smoke tests, HTTPS/reverse-proxy cookie/origin validation, scheduled `pnpm worker:once` monitoring/alerting, and database backup + restore drills (local Docker `migration` + `runner` image build/boot is verified).
 3. **Compliance, legal & security assurance:** Complete jurisdictional tax/VAT/invoicing legal review, real KYC/KYB verification vendor onboarding, age/geo controls, privacy/retention documentation, load testing, and an independent third-party penetration test.
 4. **Testing rules:** Keep new tests strictly under `tests/**/*.test.ts`; run integration suites sequentially against an explicit `*_test` database; never capture screenshots/traces while TOTP secrets or recovery codes are rendered; never reset TOTP replay counters to pass tests.

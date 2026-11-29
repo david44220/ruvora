@@ -68,6 +68,7 @@ async function ensureEntry(
     eventId?: string;
     source: "CREATOR_PROFILE" | "CREATOR_LINK" | "REFERRAL" | "EVENT" | "CAMPAIGN" | "SHARE_LINK";
     socialChannel?: SocialChannel;
+    subId?: string | null;
     isDemo: boolean;
   },
 ) {
@@ -78,6 +79,15 @@ async function ensureEntry(
     403,
   );
   const channel: SocialChannel = value.socialChannel ?? "DIRECT";
+  const subId = value.subId ? value.subId.trim().toLowerCase() : null;
+  if (subId !== null) {
+    assert(
+      /^[a-z0-9][a-z0-9_-]{1,39}$/.test(subId),
+      "INVALID_SUB_ID",
+      "Post tag (subId) must be 2-40 lowercase alphanumeric, hyphen, or underscore characters.",
+      400,
+    );
+  }
   const baseParts = [
     value.source,
     value.ownerId,
@@ -86,8 +96,8 @@ async function ensureEntry(
     value.campaignId ?? "",
     value.eventId ?? "",
   ];
-  const canonicalKey =
-    channel === "DIRECT" ? baseParts.join(":") : [...baseParts, channel].join(":");
+  const withChannel = channel === "DIRECT" && !subId ? baseParts : [...baseParts, channel];
+  const canonicalKey = subId ? [...withChannel, `sub:${subId}`].join(":") : withChannel.join(":");
   // Public profile/metadata reads reuse the immutable origin without an upsert.
   // Concurrent first publishers converge on the canonical key; serializable
   // conflicts retry the whole eligibility check before reading the winner.
@@ -95,19 +105,35 @@ async function ensureEntry(
   if (!entry) {
     await tx.shareLink.createMany({
       data: {
-        ...value,
+        ownerId: value.ownerId,
+        creatorId: value.creatorId,
+        referrerId: value.referrerId,
+        campaignId: value.campaignId,
+        eventId: value.eventId,
+        source: value.source,
         socialChannel: channel,
+        subId,
         canonicalKey,
         slug: randomBytes(18).toString("base64url"),
+        isDemo: value.isDemo,
       },
       skipDuplicates: true,
     });
     entry = await tx.shareLink.findUniqueOrThrow({ where: { canonicalKey } });
   }
   assert(entry.active, "SHARE_LINK_INACTIVE", "This share link is unavailable.", 404);
-  return { slug: entry.slug, url: `/go/${entry.slug}`, socialChannel: entry.socialChannel };
+  return {
+    slug: entry.slug,
+    url: `/go/${entry.slug}`,
+    socialChannel: entry.socialChannel,
+    subId: entry.subId,
+  };
 }
-export async function getProfileEntry(handle: string, socialChannel: SocialChannel = "DIRECT") {
+export async function getProfileEntry(
+  handle: string,
+  socialChannel: SocialChannel = "DIRECT",
+  subId?: string | null,
+) {
   return atomic(async (tx) => {
     const creator = await tx.user.findUnique({ where: { handle } });
     assert(creator, "PROFILE_NOT_FOUND", "Profile not found.", 404);
@@ -117,6 +143,7 @@ export async function getProfileEntry(handle: string, socialChannel: SocialChann
       creatorId: creator.id,
       source: "CREATOR_PROFILE",
       socialChannel,
+      subId,
       isDemo: creator.isDemo,
     });
   });
@@ -125,6 +152,7 @@ export async function getCreatorCampaignEntry(
   handle: string,
   campaignId: string,
   socialChannel: SocialChannel = "DIRECT",
+  subId?: string | null,
 ) {
   return atomic(async (tx) => {
     const campaign = await tx.campaign.findUnique({ where: { id: campaignId } });
@@ -146,11 +174,17 @@ export async function getCreatorCampaignEntry(
       eventId: campaign.eventId ?? undefined,
       source: "CREATOR_LINK",
       socialChannel,
+      subId,
       isDemo: creator.isDemo || campaign.isDemo,
     });
   });
 }
-export async function getCreatorEventEntry(handle: string, eventId: string) {
+export async function getCreatorEventEntry(
+  handle: string,
+  eventId: string,
+  socialChannel: SocialChannel = "DIRECT",
+  subId?: string | null,
+) {
   return atomic(async (tx) => {
     const event = await tx.event.findUnique({ where: { id: eventId } });
     const creator = await tx.user.findUnique({ where: { handle } });
@@ -167,6 +201,8 @@ export async function getCreatorEventEntry(handle: string, eventId: string) {
       creatorId: creator.id,
       eventId,
       source: "CREATOR_LINK",
+      socialChannel,
+      subId,
       isDemo: creator.isDemo || event.isDemo,
     });
   });
@@ -177,10 +213,20 @@ export async function createShareLink(user: User, input: unknown) {
       surface: z.enum(["PROFILE", "EVENT", "CAMPAIGN", "REFERRAL"]),
       targetId: z.string().min(1).max(100).optional(),
       socialChannel: socialChannelSchema.optional(),
+      subId: z.string().trim().max(40).optional(),
     })
     .strict()
     .parse(input);
   const socialChannel: SocialChannel = value.socialChannel ?? "DIRECT";
+  const subId = value.subId && value.subId.length > 0 ? value.subId.toLowerCase() : null;
+  if (subId !== null) {
+    assert(
+      /^[a-z0-9][a-z0-9_-]{1,39}$/.test(subId),
+      "INVALID_SUB_ID",
+      "Post tag (subId) must be 2-40 lowercase alphanumeric, hyphen, or underscore characters.",
+      400,
+    );
+  }
   if (value.surface === "PROFILE") {
     assert(
       !value.targetId || value.targetId === user.id,
@@ -189,7 +235,7 @@ export async function createShareLink(user: User, input: unknown) {
       403,
     );
     assert(user.handle, "PROFILE_NOT_FOUND", "Create a public profile first.");
-    return getProfileEntry(user.handle, socialChannel);
+    return getProfileEntry(user.handle, socialChannel, subId);
   }
   return atomic(async (tx) => {
     const actor = await tx.user.findUniqueOrThrow({ where: { id: user.id } });
@@ -211,6 +257,7 @@ export async function createShareLink(user: User, input: unknown) {
         referrerId: actor.id,
         source: "REFERRAL",
         socialChannel,
+        subId,
         isDemo: actor.isDemo,
       });
     assert(value.targetId, "TARGET_REQUIRED", "Choose a share destination.");
@@ -228,6 +275,7 @@ export async function createShareLink(user: User, input: unknown) {
         eventId: event.id,
         source: "EVENT",
         socialChannel,
+        subId,
         isDemo: actor.isDemo || event.isDemo,
       });
       const share = await tx.shareLink.findUniqueOrThrow({ where: { slug: result.slug } });
@@ -260,6 +308,7 @@ export async function createShareLink(user: User, input: unknown) {
       eventId: campaign.eventId ?? undefined,
       source: "CAMPAIGN",
       socialChannel,
+      subId,
       isDemo: actor.isDemo || campaign.isDemo,
     });
   });

@@ -26,7 +26,8 @@
     "admin:provision": "tsx scripts/provision-admin.ts",
     "worker:once": "tsx scripts/process-outboxes.ts",
     "dev:configure": "node scripts/configure-development.mjs",
-    "mail:inspect": "tsx scripts/inspect-dev-mail.ts"
+    "mail:inspect": "tsx scripts/inspect-dev-mail.ts",
+    "ops:preflight": "tsx scripts/ops-preflight.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",

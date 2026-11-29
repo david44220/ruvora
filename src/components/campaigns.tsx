@@ -1083,6 +1083,31 @@ function Opportunity({ campaign }: { campaign: Campaign }) {
       <p className="panel-description">
         {t(`objective${campaign.objective}` as MessageKey) || campaign.objective}
       </p>
+      {typeof campaign.relevanceScore === "number" && (
+        <div className="smart-match-strip" style={{ marginBottom: 10 }}>
+          <span className="tag tag-verified">
+            {t("p11SmartMatchLabel")} {campaign.relevanceScore}%
+          </span>
+          {(campaign.matchReasons ?? []).map((reason) => {
+            const labelMap: Record<string, MessageKey> = {
+              MATCH_CATEGORY: "p11MatchReasonCategory",
+              MATCH_COUNTRY: "p11MatchReasonCountry",
+              MATCH_CITY: "p11MatchReasonCity",
+              MATCH_PLATFORM: "p11MatchReasonPlatform",
+              MATCH_LANGUAGE: "p11MatchReasonLanguage",
+              MATCH_VERIFIED_AUDIENCE: "p11MatchReasonAudience",
+              MATCH_BUDGET_HEALTHY: "p11MatchReasonBudget",
+              MATCH_CHANNEL_HISTORY: "p11MatchReasonHistory",
+            };
+            const key = labelMap[reason];
+            return key ? (
+              <span key={reason} className="tag">
+                {t(key)}
+              </span>
+            ) : null;
+          })}
+        </div>
+      )}
       {typeof campaign.budgetRemainingPct === "number" && (
         <div className="budget-meter">
           <div className="budget-meter-label">

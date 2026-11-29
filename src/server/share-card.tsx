@@ -7,7 +7,12 @@ import { db } from "./db";
 import { messages } from "../i18n/messages";
 import { isDevelopment } from "./environment";
 import { encodeQr } from "../lib/qr";
-import { getCreatorCampaignEntry, getProfileEntry, getReferralEntry } from "./attribution";
+import {
+  getCreatorCampaignEntry,
+  getCreatorEventEntry,
+  getProfileEntry,
+  getReferralEntry,
+} from "./attribution";
 import { AppError } from "./errors";
 
 const art = readFile(join(process.cwd(), "public/assets/share/ruvora-orb-card.png")).then(
@@ -18,6 +23,7 @@ export interface ShareCardOptions {
   format?: string | null;
   campaignId?: string | null;
   collectionSlug?: string | null;
+  creatorHandle?: string | null;
   slide?: string | null;
   download?: boolean;
   ifNoneMatch?: string | null;
@@ -355,7 +361,25 @@ export async function renderShareCard(
     title = localized[locale]?.title || event.title;
     subtitle = localized[locale]?.description || event.description;
     eyebrow = t.eventTag;
+    badge = event.state;
     demo = event.isDemo;
+    const creatorParam = options.creatorHandle?.replace(/^@/, "").trim().toLowerCase();
+    if (creatorParam && ["ACTIVE", "SCHEDULED"].includes(event.state)) {
+      try {
+        const entry = await getCreatorEventEntry(
+          creatorParam,
+          event.id,
+          dim.mode === "story" ? "INSTAGRAM_STORY" : "DIRECT",
+        );
+        qrTargetUrl = `${safeOrigin()}${entry.url}`;
+        handleLine = `@${creatorParam}`;
+      } catch (error) {
+        if (!(error instanceof AppError)) throw error;
+        qrTargetUrl = `${safeOrigin()}/events/${event.slug}`;
+      }
+    } else {
+      qrTargetUrl = `${safeOrigin()}/events/${event.slug}`;
+    }
   } else {
     return new Response(null, { status: 404 });
   }
@@ -363,7 +387,7 @@ export async function renderShareCard(
   const etagFingerprint = createHash("sha256")
     .update(
       JSON.stringify({
-        v: 10,
+        v: 11,
         kind,
         slug,
         locale,

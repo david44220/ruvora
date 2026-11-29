@@ -170,6 +170,7 @@ model User {
   audienceSubscribers          AudienceSubscriber[]
   savedCampaigns               SavedCampaign[]
   ugcMessages                  UgcMessage[]
+  audienceBroadcasts           AudienceBroadcast[]
 }
 
 model Session {
@@ -245,6 +246,7 @@ model Campaign {
   postPlans               CreatorPostPlan[]
   collectionItems         CreatorCollectionItem[]
   savedBy                 SavedCampaign[]
+  audienceBroadcasts      AudienceBroadcast[]
 
   @@index([state, startAt, endAt])
   @@index([advertiserId, createdAt])
@@ -541,6 +543,7 @@ model ShareLink {
   eventId       String?
   source        AttributionSource
   socialChannel String               @default("DIRECT")
+  subId         String?
   bridgeEnabled Boolean              @default(false)
   active        Boolean              @default(true)
   isDemo        Boolean              @default(false)
@@ -555,6 +558,7 @@ model ShareLink {
 
   @@index([creatorId, source])
   @@index([creatorId, socialChannel])
+  @@index([creatorId, subId])
 }
 
 model AttributionContext {
@@ -1116,18 +1120,19 @@ model CreatorPostPlan {
 }
 
 model CreatorCollection {
-  id          String                  @id @default(cuid())
-  creatorId   String
-  slug        String
-  title       String
-  description String                  @default("")
-  theme       String                  @default("obsidian")
-  published   Boolean                 @default(true)
-  viewsCount  Int                     @default(0)
-  createdAt   DateTime                @default(now())
-  updatedAt   DateTime                @updatedAt
-  creator     User                    @relation(fields: [creatorId], references: [id], onDelete: Cascade)
-  items       CreatorCollectionItem[]
+  id                 String                  @id @default(cuid())
+  creatorId          String
+  slug               String
+  title              String
+  description        String                  @default("")
+  theme              String                  @default("obsidian")
+  published          Boolean                 @default(true)
+  viewsCount         Int                     @default(0)
+  createdAt          DateTime                @default(now())
+  updatedAt          DateTime                @updatedAt
+  creator            User                    @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  items              CreatorCollectionItem[]
+  audienceBroadcasts AudienceBroadcast[]
 
   @@unique([creatorId, slug])
   @@index([creatorId, published])
@@ -1165,6 +1170,26 @@ model AudienceSubscriber {
 
   @@unique([creatorId, emailDigest])
   @@index([creatorId, status, createdAt])
+}
+
+model AudienceBroadcast {
+  id             String             @id @default(cuid())
+  creatorId      String
+  campaignId     String?
+  collectionId   String?
+  subject        String
+  message        String
+  locale         String             @default("fr")
+  recipientCount Int                @default(0)
+  queuedCount    Int                @default(0)
+  targetUrl      String
+  promoCode      String?
+  createdAt      DateTime           @default(now())
+  creator        User               @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  campaign       Campaign?          @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  collection     CreatorCollection? @relation(fields: [collectionId], references: [id], onDelete: SetNull)
+
+  @@index([creatorId, createdAt])
 }
 
 model SavedCampaign {

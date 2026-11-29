@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getPublicProfile } from "@/server/profiles";
 import { AppError } from "@/server/errors";
+import { buildProfileJsonLd, publicSiteOrigin, serializeJsonLd } from "@/lib/seo";
 import { PublicProfile, type PublicProfileData } from "@/components/public-pages";
 export const dynamic = "force-dynamic";
 const loadProfile = cache(async (value: string) => {
@@ -51,10 +52,25 @@ export default async function Profile({ params }: { params: Promise<{ handle: st
   const serialized = JSON.parse(
     JSON.stringify(data, (_, v) => (typeof v === "bigint" ? v.toString() : v)),
   ) as PublicProfileData;
+  const origin = publicSiteOrigin();
+  const sameAs = Array.isArray(serialized.profile.socialLinks)
+    ? serialized.profile.socialLinks.map((s) => s.url).filter(Boolean)
+    : [];
+  const jsonLd = buildProfileJsonLd({
+    origin,
+    handle: data.profile.handle || "",
+    displayName: data.profile.displayName,
+    bio: data.profile.bio,
+    category: data.profile.category,
+    sameAs,
+  });
   return (
-    <PublicProfile
-      data={serialized}
-      canonicalUrl={`${process.env.PUBLIC_SITE_URL || process.env.APP_URL || "http://localhost:3000"}/@${data.profile.handle}`}
-    />
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
+      />
+      <PublicProfile data={serialized} canonicalUrl={`${origin}/@${data.profile.handle}`} />
+    </>
   );
 }

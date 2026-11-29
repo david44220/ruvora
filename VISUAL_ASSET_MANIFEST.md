@@ -90,3 +90,7 @@ No new AI artwork was generated. All new dynamic PNG derivatives reuse the canon
 ## Pass 10 conditional HTTP ETag caching & lazy Studio rendering
 
 No new AI artwork was generated. `/share-card/[kind]/[slug]` (`src/server/share-card.tsx` & `src/app/share-card/[kind]/[slug]/route.ts`) computes a deterministic SHA-256 weak `ETag` (`W/"sc-..."`) from the resolved card data prior to PNG rasterization and immediately short-circuits matching `If-None-Match` requests with `304 Not Modified` (plus `Vary: Accept-Encoding`). Combined with the 4-tab lazy rendering in `/app/promote`, inactive PNG cards are never fetched until their tab is opened.
+
+## Pass 11 event creator QR cards & 1-click Media Kit ZIP archive
+
+No new AI artwork was generated. `/share-card/event/[slug]` now accepts an optional `?creator=<handle>` parameter across `story` (`1080×1920`), `square` (`1080×1080`), and `banner` (`1200×630`) formats, reusing the canonical `public/assets/share/ruvora-orb-card.png` derivative alongside a local ISO/IEC 18004 QR code pointing to the creator's signed `/go/[slug]` event entry (preserving deterministic weak `ETag` `304` caching). `/api/promote/media-kit-zip` bundles the dynamically rendered `9:16` Story PNG, 3 `4:5` Carousel PNG slides, deterministic EN/FR scripts (`.txt`), and Campaign Brief PDF 1.4 using a zero-dependency PKZIP STORE builder (`src/lib/zip.ts`).

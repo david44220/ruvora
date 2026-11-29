@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { messages } from "@/i18n/messages";
 import { AppError } from "@/server/errors";
 import { getPublicCampaignOffer } from "@/server/offers";
+import { buildOfferJsonLd, publicSiteOrigin, serializeJsonLd } from "@/lib/seo";
 import { PublicOfferSheet } from "@/components/pass08-viral";
 
 export const dynamic = "force-dynamic";
@@ -51,5 +52,22 @@ export async function generateMetadata({
 export default async function PublicOfferPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const offer = await loadOffer(id);
-  return <PublicOfferSheet offer={offer} />;
+  const jsonLd = buildOfferJsonLd({
+    origin: publicSiteOrigin(),
+    id: offer.id,
+    name: offer.name,
+    description: offer.creativeBrief?.headline || offer.description,
+    advertiserName: offer.advertiserName,
+    objective: offer.objective,
+    validThrough: offer.endAt,
+  });
+  return (
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
+      />
+      <PublicOfferSheet offer={offer} />
+    </>
+  );
 }

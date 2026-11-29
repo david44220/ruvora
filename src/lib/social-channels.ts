@@ -284,6 +284,27 @@ export function buildSocialPostTemplate(input: SocialTemplateInput): {
   return { hook: firstHook, caption: lines.join("\n\n"), disclosure, hashtags: hashtagLine };
 }
 
+export function buildEventSocialTemplate(input: {
+  locale: "en" | "fr";
+  title: string;
+  description?: string;
+  url: string;
+  startAt?: string;
+  endAt?: string;
+}): { caption: string; disclosure: string } {
+  const fr = input.locale === "fr";
+  const disclosure = fr ? "#ruvora #evenement #collaboration" : "#ruvora #event #sponsored";
+  const lead = fr
+    ? `Rejoins l'événement Ruvora « ${input.title} » !`
+    : `Join the Ruvora event "${input.title}"!`;
+  const summary = input.description ? input.description.slice(0, 180) : "";
+  const note = fr
+    ? "Classement par Points d'Événement sur activités vérifiées (règles transparentes, aucun gain garanti)."
+    : "Leaderboard powered by Event Points on verified activity (transparent rules, no guaranteed earnings).";
+  const lines = [lead, summary, note, `🔗 ${input.url}`, disclosure].filter(Boolean);
+  return { caption: lines.join("\n\n"), disclosure };
+}
+
 export function buildExternalShareIntents(url: string, text: string) {
   const encodedUrl = encodeURIComponent(url);
   const encodedText = encodeURIComponent(text);
