@@ -1,4 +1,5 @@
 "use client";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 
 import { usePathname, useRouter } from "next/navigation";
@@ -42,19 +43,15 @@ import {
   Status,
 } from "./ui";
 import { ProfileForm } from "./auth";
-import { AdvertiserScreen, OpportunitiesScreen } from "./campaigns";
 import { AppContext, useDashboard } from "./app-context";
 import {
   ActivityDisputePanel,
   EmbeddableWidgetCard,
   WalletPayoutsAndStatementPanel,
 } from "./pass05-creator";
-import { PromoteHubScreen } from "./pass06-promote";
 import { MediaKitAndLinksPanel, MobileBottomNav, PwaInstallBanner } from "./pwa-mobile";
 import { NotificationPrefsPanel } from "./pass08-retention";
-import { CreatorAnalytics, ReferralsScreen } from "./growth";
-import { EventStudio } from "./event-studio";
-import { SecurityScreen } from "./security";
+import { CreatorAnalytics } from "./growth";
 import { ProfileModulesEditor } from "./profile-modules";
 import { NotificationsBell } from "./notifications-bell";
 import { CommandPalette } from "./pass10-command-palette";
@@ -64,6 +61,40 @@ import {
   ReliabilityAndQuests,
   WalletCyclePanel,
 } from "./pass04-creator";
+
+const PromoteHubScreen = dynamic(() => import("./pass06-promote").then((m) => m.PromoteHubScreen), {
+  loading: () => <Loading />,
+});
+const AdvertiserScreen = dynamic(() => import("./campaigns").then((m) => m.AdvertiserScreen), {
+  loading: () => <Loading />,
+});
+const OpportunitiesScreen = dynamic(
+  () => import("./campaigns").then((m) => m.OpportunitiesScreen),
+  { loading: () => <Loading /> },
+);
+const EventStudio = dynamic(() => import("./event-studio").then((m) => m.EventStudio), {
+  loading: () => <Loading />,
+});
+const SecurityScreen = dynamic(() => import("./security").then((m) => m.SecurityScreen), {
+  loading: () => <Loading />,
+});
+const ReferralsScreen = dynamic(() => import("./growth").then((m) => m.ReferralsScreen), {
+  loading: () => <Loading />,
+});
+
+interface NavItem {
+  href: string;
+  key: MessageKey;
+  icon: ReactNode;
+  visible: boolean;
+  badge?: number;
+}
+
+interface NavGroup {
+  labelKey: MessageKey;
+  items: NavItem[];
+}
+
 export function AppShell({
   children,
   user,
@@ -78,27 +109,79 @@ export function AppShell({
   const router = useRouter();
   const [menu, setMenu] = useState(false);
   const resource = useResource<Dashboard>("/dashboard");
-  const nav: [string, MessageKey, ReactNode, boolean][] = [
-    ["/app", "overview", <LayoutDashboard key="o" />, true],
-    ["/app/promote", "p6NavPromote", <Megaphone key="pr" />, true],
-    ["/app/creator", "creatorStudio", <Fingerprint key="c" />, user.roles.includes("CREATOR")],
-    ["/app/advertiser", "campaignManager", <Aperture key="a" />, user.roles.includes("ADVERTISER")],
-    ["/app/opportunities", "opportunities", <Compass key="p" />, true],
-    ["/app/events", "navEvents", <Trophy key="e" />, true],
-    [
-      "/app/event-studio",
-      "p2EventStudio",
-      <Trophy key="es" />,
-      user.roles.includes("CREATOR") || user.roles.includes("ADVERTISER"),
-    ],
-    ["/app/referrals", "p2Referrals", <Users key="rf" />, true],
-    ["/app/security", "p2AccountSecurity", <Shield key="sc" />, true],
-    ["/app/wallet", "rewards", <Wallet key="w" />, true],
-    ["/app/activity", "activity", <ActivityIcon key="r" />, true],
-    ["/app/settings", "settings", <Settings key="s" />, true],
-    ["/admin", "admin", <Shield key="d" />, user.roles.includes("ADMIN")],
+  const badges = resource.data?.navBadges;
+
+  const navGroups: NavGroup[] = [
+    {
+      labelKey: "p11NavGroupCore",
+      items: [
+        { href: "/app", key: "overview", icon: <LayoutDashboard key="o" />, visible: true },
+        {
+          href: "/app/opportunities",
+          key: "opportunities",
+          icon: <Compass key="p" />,
+          visible: true,
+          badge: badges?.pendingInvitations ?? 0,
+        },
+        { href: "/app/events", key: "navEvents", icon: <Trophy key="e" />, visible: true },
+      ],
+    },
+    {
+      labelKey: "p11NavGroupPromote",
+      items: [
+        { href: "/app/promote", key: "p6NavPromote", icon: <Megaphone key="pr" />, visible: true },
+        {
+          href: "/app/creator",
+          key: "creatorStudio",
+          icon: <Fingerprint key="c" />,
+          visible: user.roles.includes("CREATOR"),
+        },
+        { href: "/app/referrals", key: "p2Referrals", icon: <Users key="rf" />, visible: true },
+        { href: "/app/wallet", key: "rewards", icon: <Wallet key="w" />, visible: true },
+        { href: "/app/activity", key: "activity", icon: <ActivityIcon key="r" />, visible: true },
+      ],
+    },
+    {
+      labelKey: "p11NavGroupAdvertiser",
+      items: [
+        {
+          href: "/app/advertiser",
+          key: "campaignManager",
+          icon: <Aperture key="a" />,
+          visible: user.roles.includes("ADVERTISER"),
+        },
+        {
+          href: "/app/event-studio",
+          key: "p2EventStudio",
+          icon: <Trophy key="es" />,
+          visible: user.roles.includes("CREATOR") || user.roles.includes("ADVERTISER"),
+        },
+      ],
+    },
+    {
+      labelKey: "p11NavGroupAccount",
+      items: [
+        {
+          href: "/app/security",
+          key: "p2AccountSecurity",
+          icon: <Shield key="sc" />,
+          visible: true,
+        },
+        { href: "/app/settings", key: "settings", icon: <Settings key="s" />, visible: true },
+        {
+          href: "/admin",
+          key: "admin",
+          icon: <Shield key="d" />,
+          visible: user.roles.includes("ADMIN"),
+          badge: badges?.pendingAdminReviews ?? 0,
+        },
+      ],
+    },
   ];
-  const current = nav.find(([url]) => pathname === url)?.[1] || "overview";
+
+  const allNavItems = navGroups.flatMap((g) => g.items);
+  const current = allNavItems.find((item) => pathname === item.href)?.key || "overview";
+
   async function logout() {
     await api("/auth/logout", {});
     router.push("/login");
@@ -109,21 +192,30 @@ export function AppShell({
       <div className="app-layout">
         <aside className={`sidebar ${menu ? "sidebar-open" : ""}`}>
           <Brand />
-          <p className="sidebar-label">{t("dashboardEyebrow")}</p>
           <nav className="side-nav" aria-label={t("menu")}>
-            {nav
-              .filter((item) => item[3])
-              .map(([href, key, icon]) => (
-                <Link
-                  className={pathname === href ? "active" : ""}
-                  key={href}
-                  href={href}
-                  onClick={() => setMenu(false)}
-                >
-                  {icon}
-                  {t(key)}
-                </Link>
-              ))}
+            {navGroups.map((group) => {
+              const visibleItems = group.items.filter((item) => item.visible);
+              if (visibleItems.length === 0) return null;
+              return (
+                <div key={group.labelKey} className="side-nav-group">
+                  <p className="sidebar-group-label">{t(group.labelKey)}</p>
+                  {visibleItems.map((item) => (
+                    <Link
+                      className={pathname === item.href ? "active" : ""}
+                      key={item.href}
+                      href={item.href}
+                      onClick={() => setMenu(false)}
+                    >
+                      {item.icon}
+                      <span className="side-nav-text">{t(item.key)}</span>
+                      {typeof item.badge === "number" && item.badge > 0 && (
+                        <span className="side-nav-badge">{item.badge}</span>
+                      )}
+                    </Link>
+                  ))}
+                </div>
+              );
+            })}
           </nav>
           <div className="sidebar-bottom">
             <button onClick={logout}>

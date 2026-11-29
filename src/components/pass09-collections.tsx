@@ -625,6 +625,29 @@ export function CollectionsManagerPanel({
                 )}
                 {handle && (
                   <>
+                    <button
+                      type="button"
+                      className="button button-small button-secondary"
+                      onClick={() => {
+                        const origin =
+                          typeof window !== "undefined"
+                            ? window.location.origin
+                            : "https://ruvora.app";
+                        const snippet = `<iframe src="${origin}/embed/c/${encodeURIComponent(handle)}/${encodeURIComponent(col.slug)}" width="100%" height="360" style="border:0;border-radius:16px;overflow:hidden" loading="lazy" title="${col.title.replace(/"/g, "")}"></iframe>`;
+                        void navigator.clipboard.writeText(snippet).then(() => {
+                          setCopiedId(`embed:${col.id}`);
+                          setTimeout(
+                            () => setCopiedId((cur) => (cur === `embed:${col.id}` ? null : cur)),
+                            2000,
+                          );
+                        });
+                      }}
+                    >
+                      {copiedId === `embed:${col.id}` ? <Check size={13} /> : <Copy size={13} />}
+                      {t(
+                        copiedId === `embed:${col.id}` ? "p11EmbedPackCopied" : "p11EmbedPackCopy",
+                      )}
+                    </button>
                     <a
                       href={`/share-card/collection/${encodeURIComponent(handle)}?collection=${encodeURIComponent(col.slug)}&format=banner&lang=${locale}&download=1`}
                       className="button button-small button-secondary"

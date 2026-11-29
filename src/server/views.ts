@@ -90,6 +90,18 @@ export async function getDashboard(user: User) {
     remainingMinor: balanceMap.get(`campaign:${campaign.id}`) ?? 0n,
     validatedCount: validatedMap.get(campaign.id) ?? 0,
   }));
+  const [pendingInvitations, pendingAdminReviews] = await Promise.all([
+    user.roles.includes("CREATOR")
+      ? db.campaignInvitation.count({ where: { creatorId: user.id, state: "PENDING" } })
+      : Promise.resolve(0),
+    user.roles.includes("ADMIN")
+      ? Promise.all([
+          db.campaign.count({ where: { state: "PENDING_REVIEW" } }),
+          db.activity.count({ where: { state: "PENDING_VALIDATION" } }),
+          db.payoutRequest.count({ where: { state: "REQUESTED" } }),
+        ]).then(([c, a, p]) => c + a + p)
+      : Promise.resolve(0),
+  ]);
   return {
     user: publicUser(user),
     isDemo:
@@ -117,6 +129,11 @@ export async function getDashboard(user: User) {
     },
     reliability,
     unreadNotifications,
+    navBadges: {
+      pendingInvitations,
+      pendingAdminReviews,
+      unreadNotifications,
+    },
     walletMeta: {
       microPayoutThresholdMinor: "500",
       payoutsConnected: false,

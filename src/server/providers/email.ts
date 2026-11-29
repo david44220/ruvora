@@ -59,6 +59,32 @@ export class ResendEmailProvider implements EmailProvider {
       text = isFr
         ? `Bonjour,\n\nConfirmez votre inscription en double opt-in pour recevoir les sélections partenaires de ${creatorName} (@${creatorHandle}) sur Ruvora :\n${confirmUrl}\n\nVous pourrez vous désinscrire en 1 clic à tout moment :\n${unsubscribeUrl}\n\nSi vous n'êtes pas à l'origine de cette demande, ignorez simplement cet e-mail.`
         : `Hello,\n\nConfirm your double opt-in subscription to receive partner picks from ${creatorName} (@${creatorHandle}) on Ruvora:\n${confirmUrl}\n\nYou can unsubscribe in 1 click anytime:\n${unsubscribeUrl}\n\nIf you did not request this subscription, you can safely ignore this email.`;
+    } else if (message.template === "AUDIENCE_BROADCAST") {
+      const creatorName = message.variables.creatorName ?? "Ruvora";
+      const creatorHandle = message.variables.creatorHandle ?? "";
+      const customSubject = message.variables.subject?.trim();
+      const customMessage = message.variables.message ?? "";
+      const targetUrl = message.variables.targetUrl ?? "";
+      const promoCode = message.variables.promoCode ?? "";
+      const unsubscribeUrl = message.variables.unsubscribeUrl ?? "";
+      const disclosure =
+        message.variables.disclosure ||
+        (isFr
+          ? "#collaboration #lienpartenaire — Offre partenaire partagée via Ruvora."
+          : "#ad #partnerlink — Partner offer shared via Ruvora.");
+      subject =
+        customSubject ||
+        (isFr
+          ? `Nouvelle sélection partenaire de ${creatorName} (@${creatorHandle})`
+          : `New partner pick from ${creatorName} (@${creatorHandle})`);
+      const promoLine = promoCode
+        ? isFr
+          ? `\nCode promo personnel : ${promoCode}`
+          : `\nPersonal promo code: ${promoCode}`
+        : "";
+      text = isFr
+        ? `${creatorName} (@${creatorHandle}) partage une nouvelle sélection :\n\n${customMessage}${promoLine}\n\nDécouvrir l'offre : ${targetUrl}\n\n${disclosure}\nSe désinscrire en 1 clic : ${unsubscribeUrl}`
+        : `${creatorName} (@${creatorHandle}) shared a new pick with you:\n\n${customMessage}${promoLine}\n\nExplore the offer: ${targetUrl}\n\n${disclosure}\nUnsubscribe in 1 click: ${unsubscribeUrl}`;
     } else {
       subject =
         message.template === "password_reset" || message.template === "RESET_PASSWORD"

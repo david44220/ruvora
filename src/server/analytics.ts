@@ -377,6 +377,7 @@ export async function getGrowthAnalytics(admin: User) {
     }),
   ]);
   const topCreators = candidates.map((creator) => ({
+    id: creator.id,
     handle: creator.handle,
     displayName: creator.displayName,
     visits:

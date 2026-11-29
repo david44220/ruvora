@@ -47,6 +47,21 @@ export function isVanityShareSlug(value: string): boolean {
 export function isShareSlug(value: string): boolean {
   return /^[A-Za-z0-9_-]{24}$/.test(value) || isVanityShareSlug(value);
 }
+
+export function normalizeShareSubId(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const cleaned = raw
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, "-")
+    .replace(/^[-_]+|[-_]+$/g, "");
+  if (!cleaned) return null;
+  return /^[a-z0-9][a-z0-9_-]{1,39}$/.test(cleaned) ? cleaned : null;
+}
+
+export function isShareSubId(value: string): boolean {
+  return /^[a-z0-9][a-z0-9_-]{1,39}$/.test(value);
+}
 export function isShareRecoveryCode(value: string): value is ShareRecoveryCode {
   return (recoveryCodes as readonly string[]).includes(value);
 }

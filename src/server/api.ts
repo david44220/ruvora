@@ -159,11 +159,14 @@ import {
   confirmAudienceSubscription,
   deleteAudienceSubscriber,
   exportCreatorAudienceCsv,
+  listCreatorAudienceBroadcasts,
   listCreatorAudienceSubscribers,
+  sendCreatorAudienceBroadcast,
   subscribeToCreatorAudience,
   unsubscribeAudience,
 } from "./audience-capture";
 import { listSavedCampaigns, toggleSavedCampaign } from "./saved-campaigns";
+import { getAdminOpsHealth, retryFailedMailOutbox } from "./ops-health";
 export async function readJson(request: Request): Promise<unknown> {
   assert(
     request.headers.get("content-type")?.split(";")[0] === "application/json",
@@ -465,6 +468,14 @@ export async function handleApi(request: NextRequest, path: string[]) {
         if (!isDevelopment()) await requireAdminMfaSession(user, sessionToken);
         return response(await getGrowthAnalytics(user), requestId);
       }
+      if (route === "admin/ops-health") {
+        const user = await requireUser();
+        if (!isDevelopment()) await requireAdminMfaSession(user, sessionToken);
+        return response(await getAdminOpsHealth(user), requestId);
+      }
+      if (route === "promote/audience/broadcasts") {
+        return response(await listCreatorAudienceBroadcasts(await requireUser()), requestId);
+      }
       if (route === "events") return response(await listEvents(), requestId);
       if (path[0] === "events" && path.length === 2)
         return response(await getEvent(path[1]!, await getCurrentUser()), requestId);
@@ -587,6 +598,13 @@ export async function handleApi(request: NextRequest, path: string[]) {
         return response(await refundAdvertiserDeposit(user, input), requestId);
       if (path[0] === "admin" && path[1] === "webhooks" && path.length === 4 && path[3] === "retry")
         return response(await retryWebhook(user, sessionToken, path[2]!, input), requestId);
+      if (
+        path[0] === "admin" &&
+        path[1] === "mail-outbox" &&
+        path.length === 4 &&
+        path[3] === "retry"
+      )
+        return response(await retryFailedMailOutbox(user, sessionToken, path[2]!), requestId);
       if (route === "shares") return response(await createShareLink(user, input), requestId, 201);
       if (route === "share-links/customize") {
         await limitRate("share-customize", user.id, 30, 900);
@@ -615,6 +633,8 @@ export async function handleApi(request: NextRequest, path: string[]) {
         path[3] === "delete"
       )
         return response(await deleteCreatorCollection(user, path[2]!), requestId);
+      if (route === "promote/audience/broadcasts")
+        return response(await sendCreatorAudienceBroadcast(user, input), requestId, 201);
       if (
         path[0] === "promote" &&
         path[1] === "audience" &&

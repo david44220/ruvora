@@ -790,3 +790,209 @@
     padding: 6px 9px;
   }
 }
+
+/* ==========================================================================
+   Pass 11: Grouped Sidebar, Smart Match, Audience Drops, subId, Embeds & Ops
+   ========================================================================== */
+
+.sidebar {
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(237, 189, 137, 0.22) transparent;
+}
+.sidebar > .brand {
+  margin-bottom: 24px;
+}
+.side-nav {
+  gap: 2px;
+}
+.side-nav-group {
+  display: grid;
+  gap: 3px;
+  margin-bottom: 12px;
+}
+.side-nav-group:last-child {
+  margin-bottom: 0;
+}
+.sidebar-group-label {
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #8f806d;
+  padding: 6px 13px 3px;
+  margin: 0;
+}
+.side-nav-group > a {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 40px;
+  border: 1px solid transparent;
+  padding: 8px 13px;
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: #b4a591;
+  border-radius: 8px;
+  transition:
+    color 0.2s,
+    background 0.2s,
+    border-color 0.2s;
+}
+.side-nav-group > a svg {
+  width: 17px;
+  height: 17px;
+  stroke-width: 1.5;
+  flex-shrink: 0;
+  color: #9e8d77;
+}
+.side-nav-group > a:hover {
+  color: #f0dec4;
+  background: rgba(201, 156, 93, 0.08);
+  border-color: rgba(201, 156, 93, 0.16);
+}
+.side-nav-group > a.active {
+  background: linear-gradient(100deg, rgba(186, 133, 65, 0.2), rgba(143, 100, 39, 0.09));
+  color: #f0ca96;
+  border-color: rgba(191, 148, 86, 0.34);
+  font-weight: 500;
+}
+.side-nav-group > a.active svg {
+  color: #e8bc7e;
+}
+.side-nav-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.side-nav-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  background: rgba(237, 189, 137, 0.18);
+  color: var(--accent, #edbd89);
+  border: 1px solid rgba(237, 189, 137, 0.35);
+  flex-shrink: 0;
+}
+
+.smart-match-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0 12px;
+  align-items: center;
+}
+
+.broadcast-preview-box {
+  margin-top: 16px;
+  padding: 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(237, 189, 137, 0.25);
+  background: rgba(237, 189, 137, 0.05);
+  display: grid;
+  gap: 8px;
+}
+.broadcast-preview-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.embed-pack-list {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+}
+.embed-pack-list .promo-inline-pill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.embed-pack-list .promo-inline-pill > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.admin-ops-health-panel .ops-queue-card {
+  padding: 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(240, 220, 193, 0.13);
+  background: rgba(255, 248, 238, 0.02);
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+.admin-ops-health-panel .ops-queue-card h3,
+.admin-ops-health-panel .ops-queue-card h4 {
+  margin: 0;
+}
+.admin-ops-health-panel .ops-queue-card td,
+.admin-ops-health-panel .ops-queue-card code {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.app-content,
+.app-content > *,
+.panel,
+.form-grid,
+.subid-builder-panel,
+.audience-broadcast-panel,
+.promote-event-kit,
+.admin-ops-health-panel .ops-queue-card {
+  min-width: 0;
+  max-width: 100%;
+}
+.field input,
+.field select,
+.field textarea {
+  min-width: 0;
+  max-width: 100%;
+}
+.table-scroll {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.subid-builder-panel .form-stack,
+.subid-builder-panel .form-stack > *,
+.audience-broadcast-panel .form-stack,
+.audience-broadcast-panel .form-stack > *,
+.broadcast-preview-box,
+.broadcast-preview-box > *,
+.promote-link-bar,
+.promote-link-display {
+  min-width: 0;
+  max-width: 100%;
+}
+.promote-link-display code,
+.broadcast-preview-box code {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+@media (max-width: 760px) {
+  .form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .side-nav-group > a {
+    min-height: 44px;
+    font-size: 14px;
+  }
+}

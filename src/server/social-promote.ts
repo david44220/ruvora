@@ -244,6 +244,92 @@ export async function getChannelAnalytics(userId: string) {
     .sort((a, b) => b.validatedActions - a.validatedActions || b.visits - a.visits);
 }
 
+/**
+ * Post-level attribution breakdown grouped by owner ShareLink.subId.
+ * Strictly server-derived from ShareLink, GrowthEvent, AttributionContext, and Activity.
+ */
+export async function getSubIdAnalytics(userId: string) {
+  const taggedLinks = await db.shareLink.findMany({
+    where: { ownerId: userId, active: true, subId: { not: null } },
+    orderBy: { createdAt: "desc" },
+    take: 60,
+    include: {
+      campaign: { select: { id: true, name: true } },
+      event: { select: { id: true, title: true } },
+    },
+  });
+  if (taggedLinks.length === 0) return [];
+  const linkIds = taggedLinks.map((l) => l.id);
+
+  const [growthRows, activities] = await Promise.all([
+    db.growthEvent.groupBy({
+      by: ["shareLinkId", "type"],
+      where: { shareLinkId: { in: linkIds } },
+      _count: { _all: true },
+    }),
+    db.activity.findMany({
+      where: {
+        creatorId: userId,
+        state: "VALIDATED",
+        attribution: { shareLinkId: { in: linkIds } },
+      },
+      select: {
+        attribution: { select: { shareLinkId: true } },
+        rewards: {
+          where: { userId, category: "CREATOR", state: { in: ["VALIDATED", "CONSUMED"] } },
+          select: { amountMicros: true },
+        },
+      },
+    }),
+  ]);
+
+  const clicksMap = new Map<string, number>();
+  const sessionsMap = new Map<string, number>();
+  for (const row of growthRows) {
+    if (!row.shareLinkId) continue;
+    if (row.type === "SHARE_VISIT" || row.type === "PROFILE_VIEW") {
+      clicksMap.set(row.shareLinkId, (clicksMap.get(row.shareLinkId) ?? 0) + row._count._all);
+    } else if (row.type === "ATTRIBUTED_SESSION") {
+      sessionsMap.set(row.shareLinkId, (sessionsMap.get(row.shareLinkId) ?? 0) + row._count._all);
+    }
+  }
+  const validatedMap = new Map<string, number>();
+  const ruMap = new Map<string, bigint>();
+  for (const act of activities) {
+    const linkId = act.attribution?.shareLinkId;
+    if (!linkId) continue;
+    validatedMap.set(linkId, (validatedMap.get(linkId) ?? 0) + 1);
+    let micros = ruMap.get(linkId) ?? 0n;
+    for (const r of act.rewards) micros += r.amountMicros;
+    ruMap.set(linkId, micros);
+  }
+
+  return taggedLinks
+    .map((l) => {
+      const clicks = clicksMap.get(l.id) ?? 0;
+      const sessions = sessionsMap.get(l.id) ?? 0;
+      const validatedActions = validatedMap.get(l.id) ?? 0;
+      const creatorRuMicros = (ruMap.get(l.id) ?? 0n).toString();
+      return {
+        id: l.id,
+        subId: l.subId!,
+        slug: l.slug,
+        url: `/go/${l.slug}`,
+        source: l.source,
+        socialChannel: l.socialChannel,
+        campaignId: l.campaignId,
+        campaignName: l.campaign?.name ?? l.event?.title ?? null,
+        clicks,
+        sessions,
+        validatedActions,
+        conversionRatePct: clicks > 0 ? Math.round((validatedActions / clicks) * 1000) / 10 : 0,
+        creatorRuMicros,
+        createdAt: l.createdAt.toISOString(),
+      };
+    })
+    .sort((a, b) => b.validatedActions - a.validatedActions || b.clicks - a.clicks);
+}
+
 export async function getPromoteHub(user: User) {
   const fresh = await db.user.findUniqueOrThrow({ where: { id: user.id } });
   const rules = await activeRules(db).catch(() => null);
@@ -282,11 +368,14 @@ export async function getPromoteHub(user: User) {
     promoCodes,
     showcaseRows,
     channelAnalytics,
+    subIdAnalytics,
     referralFunnel,
     retention,
     postPlansResult,
     collectionsResult,
     audienceResult,
+    broadcastsResult,
+    promotableEventsRaw,
   ] = await Promise.all([
     listCampaigns(fresh, { forCreator: fresh.roles.includes("CREATOR") }),
     db.shareLink.findMany({
@@ -295,6 +384,7 @@ export async function getPromoteHub(user: User) {
       take: 60,
       include: {
         campaign: { select: { id: true, name: true } },
+        event: { select: { id: true, title: true } },
         _count: { select: { growthEvents: true } },
       },
     }),
@@ -319,18 +409,48 @@ export async function getPromoteHub(user: User) {
       },
     }),
     getChannelAnalytics(fresh.id),
+    getSubIdAnalytics(fresh.id),
     getReferralFunnel(fresh),
     import("./retention").then((m) => m.getCreatorRetentionSummary(fresh.id)),
     import("./retention").then((m) => m.listPostPlans(fresh)),
     import("./collections").then((m) => m.listCreatorCollections(fresh)),
     import("./audience-capture").then((m) => m.listCreatorAudienceSubscribers(fresh)),
+    import("./audience-capture").then((m) => m.listCreatorAudienceBroadcasts(fresh)),
+    db.event.findMany({
+      where: {
+        visibility: "PUBLIC",
+        state: { in: ["ACTIVE", "SCHEDULED"] },
+        endAt: { gt: new Date() },
+        ...(isDevelopment() ? {} : { isDemo: false }),
+      },
+      orderBy: { createdAt: "desc" },
+      take: 10,
+      select: {
+        id: true,
+        slug: true,
+        title: true,
+        description: true,
+        state: true,
+        startAt: true,
+        endAt: true,
+        isDemo: true,
+        localizedContent: true,
+      },
+    }),
   ]);
 
   const promoByCampaign = new Map(promoCodes.map((p) => [p.campaignId, p]));
   const showcaseByCampaign = new Map(showcaseRows.map((s) => [s.campaignId, s]));
 
+  const now = new Date();
   const campaigns = campaignList.campaigns
-    .filter((c) => c.state === "ACTIVE" && (!("advertiserId" in c) || c.advertiserId !== fresh.id))
+    .filter(
+      (c) =>
+        c.state === "ACTIVE" &&
+        new Date(c.startAt) <= now &&
+        new Date(c.endAt) > now &&
+        (!("advertiserId" in c) || c.advertiserId !== fresh.id),
+    )
     .slice(0, 20)
     .map((c) => ({
       id: c.id,
@@ -341,6 +461,9 @@ export async function getPromoteHub(user: User) {
       creativeBrief: c.creativeBrief,
       canParticipate: c.canParticipate,
       isDemo: c.isDemo,
+      relevanceScore: c.relevanceScore,
+      matchReasons: c.matchReasons ?? [],
+      budgetRemainingPct: c.budgetRemainingPct,
       promoCode: promoByCampaign.get(c.id) ?? null,
       showcaseItem: showcaseByCampaign.get(c.id)
         ? {
@@ -351,6 +474,36 @@ export async function getPromoteHub(user: User) {
         : null,
     }));
 
+  const events = await Promise.all(
+    promotableEventsRaw.map(async (ev) => {
+      let shareUrl = `/events/${ev.slug}`;
+      if (canParticipate) {
+        try {
+          const entry = await createShareLink(fresh, {
+            surface: "EVENT",
+            targetId: ev.id,
+            socialChannel: "DIRECT",
+          });
+          shareUrl = entry.url;
+        } catch (error) {
+          if (!(error instanceof AppError)) throw error;
+        }
+      }
+      return {
+        id: ev.id,
+        slug: ev.slug,
+        title: ev.title,
+        description: ev.description,
+        state: ev.state,
+        startAt: ev.startAt.toISOString(),
+        endAt: ev.endAt.toISOString(),
+        isDemo: ev.isDemo,
+        localizedContent: ev.localizedContent,
+        shareUrl,
+      };
+    }),
+  );
+
   return {
     user: publicUser(fresh),
     isCreatorEligible,
@@ -359,17 +512,19 @@ export async function getPromoteHub(user: User) {
     profileEntry,
     referralEntry,
     campaigns,
+    events,
     shareLinks: shareLinks.map((l) => ({
       id: l.id,
       slug: l.slug,
       customSlug: l.customSlug,
+      subId: l.subId,
       url: `/go/${l.slug}`,
       customUrl: l.customSlug ? `/go/${l.customSlug}` : null,
       bridgeEnabled: l.bridgeEnabled,
       source: l.source,
       socialChannel: l.socialChannel,
       campaignId: l.campaignId,
-      campaignName: l.campaign?.name ?? null,
+      campaignName: l.campaign?.name ?? l.event?.title ?? null,
       eventsCount: l._count.growthEvents,
       createdAt: l.createdAt,
     })),
@@ -383,11 +538,13 @@ export async function getPromoteHub(user: User) {
       promoCode: promoByCampaign.get(s.campaignId)?.code ?? null,
     })),
     channelAnalytics,
+    subIdAnalytics,
     referralFunnel,
     retention,
     postPlans: postPlansResult.plans,
     collections: collectionsResult.collections,
     audience: audienceResult,
+    broadcasts: broadcastsResult,
   };
 }
 

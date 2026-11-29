@@ -4,6 +4,7 @@ import { isDevelopment } from "@/server/environment";
 import { getEventEntry } from "@/server/attribution";
 import { AppError } from "@/server/errors";
 import { db } from "@/server/db";
+import { buildEventJsonLd, publicSiteOrigin, serializeJsonLd } from "@/lib/seo";
 import { EventPage } from "@/components/public-pages";
 export const dynamic = "force-dynamic";
 const visibleStates = [
@@ -54,5 +55,27 @@ export default async function Event({ params }: { params: Promise<{ slug: string
   } catch (error) {
     if (!(error instanceof AppError)) throw error;
   }
-  return <EventPage slug={slug} entryUrl={entry?.url} />;
+  const jsonLd =
+    event.visibility === "PUBLIC"
+      ? buildEventJsonLd({
+          origin: publicSiteOrigin(),
+          slug: event.slug,
+          title: event.title,
+          description: event.description,
+          startAt: event.startAt.toISOString(),
+          endAt: event.endAt.toISOString(),
+          state: event.state,
+        })
+      : null;
+  return (
+    <>
+      {jsonLd && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
+        />
+      )}
+      <EventPage slug={slug} entryUrl={entry?.url} />
+    </>
+  );
 }

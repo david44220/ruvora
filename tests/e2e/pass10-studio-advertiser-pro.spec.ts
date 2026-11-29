@@ -52,11 +52,15 @@ test("Pass 10: 4-tab lazy /app/promote Studio, ⌘K Command Palette, Share Card 
 
   // Check 0px mobile overflow across /app/promote tabs at 390x844
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.waitForLoadState("networkidle");
-  const mobileOverflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-  );
-  expect(mobileOverflow, "Horizontal overflow on /app/promote at 390px").toBeLessThanOrEqual(0);
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        ),
+      { message: "Horizontal overflow on /app/promote at 390px", timeout: 5_000 },
+    )
+    .toBeLessThanOrEqual(0);
   await page.setViewportSize({ width: 1280, height: 840 });
 
   // 3. Log out and sign in as demo advertiser Studio -> test Top-Up, Executive Report PDF & Agency Audit Log

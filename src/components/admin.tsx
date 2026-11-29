@@ -16,6 +16,7 @@ import { PageTitle, Stat } from "./workspace-ui";
 import { Loading, Notice, Empty, Status } from "./ui";
 import { Pass02Admin } from "./admin-pass02";
 import { AdminPass05Queues } from "./pass05-security-admin";
+import { AdminOpsHealthPanel } from "./pass11-admin-ops";
 interface AdminData {
   campaigns: Campaign[];
   activities: (Activity & { evidence?: string })[];
@@ -621,6 +622,7 @@ export function AdminScreen() {
           </table>
         </div>
       </section>
+      <AdminOpsHealthPanel />
       <AdminPass05Queues onChanged={() => void result.reload()} />
       <Pass02Admin />
     </>

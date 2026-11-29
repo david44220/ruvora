@@ -100,6 +100,7 @@ export interface Campaign {
   isTemplate?: boolean;
   budgetRemainingPct?: number;
   relevanceScore?: number;
+  matchReasons?: string[];
   creatorPromoCode?: {
     code: string;
     discountLabel: string;
@@ -202,6 +203,11 @@ export interface Dashboard {
   };
   reliability?: ReliabilitySummary;
   unreadNotifications?: number;
+  navBadges?: {
+    pendingInvitations: number;
+    pendingAdminReviews: number;
+    unreadNotifications: number;
+  };
   walletMeta?: {
     microPayoutThresholdMinor: string;
     payoutsConnected: boolean;

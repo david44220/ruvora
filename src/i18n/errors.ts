@@ -522,6 +522,26 @@ const errors: Record<string, [string, string]> = {
     "You can save up to 30 offers in your watchlist.",
     "Vous pouvez sauvegarder jusqu’à 30 offres dans vos favoris.",
   ],
+  AUDIENCE_BROADCAST_COOLDOWN: [
+    "You can send one audience drop every 24 hours to protect subscriber trust.",
+    "Vous pouvez envoyer un Drop d’audience toutes les 24 heures pour préserver la confiance de vos abonnés.",
+  ],
+  NO_CONFIRMED_SUBSCRIBERS: [
+    "At least one confirmed double opt-in subscriber is required before sending a drop.",
+    "Au moins un abonné confirmé en double opt-in est requis avant d’envoyer un Drop.",
+  ],
+  INVALID_SUB_ID: [
+    "Use 2 to 40 lowercase letters, digits, hyphens, or underscores for a post tag (subId).",
+    "Utilisez 2 à 40 lettres minuscules, chiffres, tirets ou underscores pour un tag de post (subId).",
+  ],
+  MAIL_OUTBOX_NOT_FOUND: [
+    "This outbox email record could not be found.",
+    "Cet e-mail de la file d’envoi est introuvable.",
+  ],
+  MAIL_OUTBOX_NOT_RETRYABLE: [
+    "Only failed outbox deliveries can be manually re-queued.",
+    "Seuls les e-mails en échec peuvent être remis en file manuellement.",
+  ],
 };
 export function errorMessage(code: string, locale: Locale) {
   return (

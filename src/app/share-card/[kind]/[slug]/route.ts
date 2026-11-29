@@ -24,6 +24,7 @@ export async function GET(
     format: sp.get("format"),
     campaignId: sp.get("campaign"),
     collectionSlug: sp.get("collection"),
+    creatorHandle: sp.get("creator"),
     slide: sp.get("slide"),
     download: sp.get("download") === "1",
     ifNoneMatch: request.headers.get("if-none-match"),

@@ -11,7 +11,7 @@ import { evaluatePersistedPolicy } from "../domains/policy";
 import {
   campaignRegionAllowed,
   canCreatorPromote,
-  campaignRelevanceScore,
+  evaluateCampaignMatch,
 } from "./campaign-eligibility";
 import { isDevelopment } from "./environment";
 import { notifyUser } from "./notifications";
@@ -152,7 +152,7 @@ async function notifyMatchingCreatorsForCampaign(tx: Tx, campaign: Campaign) {
   let notified = 0;
   for (const creator of candidates) {
     if (!canCreatorPromote(creator, campaign)) continue;
-    const score = campaignRelevanceScore(creator, campaign);
+    const score = evaluateCampaignMatch(creator, campaign).score;
     if (score < 60) continue;
     await notifyUser(tx, {
       userId: creator.id,
@@ -956,7 +956,7 @@ export async function listCampaigns(
   });
   const campaignIds = filtered.map((campaign) => campaign.id);
   const accountIds = campaignIds.map((id) => `campaign:${id}`);
-  const [balances, validatedCounts, creatorPromoCodes] = campaignIds.length
+  const [balances, validatedCounts, creatorPromoCodes, creatorValidatedCount] = campaignIds.length
     ? await Promise.all([
         db.ledgerEntry.groupBy({
           by: ["accountId"],
@@ -981,11 +981,17 @@ export async function listCampaigns(
               },
             })
           : Promise.resolve([]),
+        user?.roles.includes("CREATOR")
+          ? db.activity.count({
+              where: { creatorId: user.id, state: "VALIDATED" },
+            })
+          : Promise.resolve(0),
       ])
-    : [[], [], []];
+    : [[], [], [], 0];
   const balanceMap = new Map(balances.map((row) => [row.accountId, row._sum.amountMinor ?? 0n]));
   const countMap = new Map(validatedCounts.map((row) => [row.campaignId, row._count]));
   const promoMap = new Map(creatorPromoCodes.map((row) => [row.campaignId, row]));
+  const hasValidatedHistory = creatorValidatedCount > 0;
   const now = new Date();
   const mapped = filtered.map((campaign) => {
     const remainingMinor = balanceMap.get(`campaign:${campaign.id}`) ?? 0n;
@@ -993,7 +999,12 @@ export async function listCampaigns(
       campaign.budgetMinor > 0n
         ? Math.max(0, Math.min(100, Number((remainingMinor * 100n) / campaign.budgetMinor)))
         : 0;
-    const relevanceScore = campaignRelevanceScore(user, campaign);
+    const match = evaluateCampaignMatch(user, campaign, {
+      budgetRemainingPct,
+      hasValidatedHistory,
+    });
+    const relevanceScore = match.score;
+    const matchReasons = match.reasons;
     const canParticipate =
       campaign.state === "ACTIVE" &&
       campaign.startAt <= now &&
@@ -1018,6 +1029,7 @@ export async function listCampaigns(
         remainingMinor,
         budgetRemainingPct,
         relevanceScore,
+        matchReasons,
         canParticipate,
         creatorPromoCode,
         validatedCount: countMap.get(campaign.id) ?? 0,
@@ -1051,6 +1063,7 @@ export async function listCampaigns(
       isDemo: campaign.isDemo,
       budgetRemainingPct,
       relevanceScore,
+      matchReasons,
       creatorPromoCode,
       canParticipate,
     };
