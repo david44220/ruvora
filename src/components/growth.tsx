@@ -106,7 +106,8 @@ type GrowthData = {
     publishingCreators: number;
   };
   topCreators: {
-    handle: string;
+    id?: string;
+    handle: string | null;
     displayName: string;
     visits: number;
     registrations: number;
@@ -598,12 +599,16 @@ export function AdminGrowth() {
         <Stat label={t("p2EventShares")} value={s.eventShares} />
       </div>
       <div className="metric-card-list">
-        {rest.topCreators.map((c) => (
-          <article className="panel metric-card" key={c.handle}>
-            <Link className="text-link" href={`/@${c.handle}`}>
-              {c.displayName}
-              <ArrowUpRight size={15} />
-            </Link>
+        {rest.topCreators.map((c, idx) => (
+          <article className="panel metric-card" key={c.id ?? c.handle ?? `creator-${idx}`}>
+            {c.handle ? (
+              <Link className="text-link" href={`/@${c.handle}`}>
+                {c.displayName}
+                <ArrowUpRight size={15} />
+              </Link>
+            ) : (
+              <strong>{c.displayName}</strong>
+            )}
             <dl>
               <div>
                 <dt>{t("p2Views")}</dt>
