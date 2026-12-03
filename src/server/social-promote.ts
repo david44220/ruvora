@@ -474,35 +474,48 @@ export async function getPromoteHub(user: User) {
         : null,
     }));
 
-  const events = await Promise.all(
-    promotableEventsRaw.map(async (ev) => {
-      let shareUrl = `/events/${ev.slug}`;
-      if (canParticipate) {
-        try {
-          const entry = await createShareLink(fresh, {
-            surface: "EVENT",
-            targetId: ev.id,
-            socialChannel: "DIRECT",
-          });
-          shareUrl = entry.url;
-        } catch (error) {
-          if (!(error instanceof AppError)) throw error;
-        }
+  const existingEventShareById = new Map<string, string>();
+  for (const link of shareLinks) {
+    if (
+      link.source === "EVENT" &&
+      link.event?.id &&
+      link.socialChannel === "DIRECT" &&
+      !link.subId
+    ) {
+      existingEventShareById.set(link.event.id, `/go/${link.slug}`);
+    }
+  }
+
+  // Create missing event share links sequentially so PostgreSQL SERIALIZABLE
+  // transactions for the same user never contend against one another.
+  const events = [];
+  for (const ev of promotableEventsRaw) {
+    let shareUrl = existingEventShareById.get(ev.id) ?? `/events/${ev.slug}`;
+    if (canParticipate && !existingEventShareById.has(ev.id)) {
+      try {
+        const entry = await createShareLink(fresh, {
+          surface: "EVENT",
+          targetId: ev.id,
+          socialChannel: "DIRECT",
+        });
+        shareUrl = entry.url;
+      } catch (error) {
+        if (!(error instanceof AppError)) throw error;
       }
-      return {
-        id: ev.id,
-        slug: ev.slug,
-        title: ev.title,
-        description: ev.description,
-        state: ev.state,
-        startAt: ev.startAt.toISOString(),
-        endAt: ev.endAt.toISOString(),
-        isDemo: ev.isDemo,
-        localizedContent: ev.localizedContent,
-        shareUrl,
-      };
-    }),
-  );
+    }
+    events.push({
+      id: ev.id,
+      slug: ev.slug,
+      title: ev.title,
+      description: ev.description,
+      state: ev.state,
+      startAt: ev.startAt.toISOString(),
+      endAt: ev.endAt.toISOString(),
+      isDemo: ev.isDemo,
+      localizedContent: ev.localizedContent,
+      shareUrl,
+    });
+  }
 
   return {
     user: publicUser(fresh),
