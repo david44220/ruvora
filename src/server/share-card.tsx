@@ -82,6 +82,7 @@ export async function renderShareCard(
   let bullets: string[] = [];
   let slideFooterCta = "";
   let demo = false;
+  let avatarKey: string | null = null;
 
   if (
     kind === "profile" ||
@@ -100,6 +101,7 @@ export async function renderShareCard(
         handle: true,
         category: true,
         audienceStatus: true,
+        avatarStorageKey: true,
         suspended: true,
         isDemo: true,
       },
@@ -111,6 +113,7 @@ export async function renderShareCard(
     subtitle = profile.bio || "@" + profile.handle;
     handleLine = `@${profile.handle}`;
     demo = profile.isDemo;
+    avatarKey = profile.avatarStorageKey ?? null;
     if (profile.audienceStatus === "VERIFIED") badge = t.p6CardVerified;
 
     if (kind === "milestone") {
@@ -387,7 +390,7 @@ export async function renderShareCard(
   const etagFingerprint = createHash("sha256")
     .update(
       JSON.stringify({
-        v: 11,
+        v: 12,
         kind,
         slug,
         locale,
@@ -403,6 +406,7 @@ export async function renderShareCard(
         bullets,
         slideFooterCta,
         demo,
+        avatarKey,
         download: Boolean(options.download),
       }),
     )
@@ -430,7 +434,8 @@ export async function renderShareCard(
     }
   }
 
-  const artSrc = await art;
+  const { readAvatarDataUriByKey } = await import("./avatars");
+  const [artSrc, avatarSrc] = await Promise.all([art, readAvatarDataUriByKey(avatarKey)]);
   const safeSlug = slug.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 32) || "card";
   const headers: Record<string, string> = {
     etag,
@@ -987,12 +992,27 @@ export async function renderShareCard(
             width: "100%",
           }}
         >
-          <div style={{ display: "flex", flexDirection: "column", gap: 8, maxWidth: 680 }}>
-            {handleLine ? (
-              <div style={{ display: "flex", fontSize: 24, color: "#edbd89" }}>{handleLine}</div>
+          <div style={{ display: "flex", alignItems: "center", gap: 18, maxWidth: 680 }}>
+            {avatarSrc ? (
+              <img
+                alt=""
+                src={avatarSrc}
+                width={68}
+                height={68}
+                style={{
+                  borderRadius: 999,
+                  border: "2px solid #edbd89",
+                  objectFit: "cover",
+                }}
+              />
             ) : null}
-            <div style={{ display: "flex", fontSize: 17, color: "#9c9388" }}>
-              {demo ? t.development : t.heroDisclaimer}
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              {handleLine ? (
+                <div style={{ display: "flex", fontSize: 24, color: "#edbd89" }}>{handleLine}</div>
+              ) : null}
+              <div style={{ display: "flex", fontSize: 17, color: "#9c9388" }}>
+                {demo ? t.development : t.heroDisclaimer}
+              </div>
             </div>
           </div>
           {qr ? (
@@ -1051,8 +1071,23 @@ export async function renderShareCard(
           width: 740,
         }}
       >
-        <div style={{ fontSize: 28, letterSpacing: 7, color: "#edbd89", display: "flex" }}>
-          RUVORA
+        <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
+          {avatarSrc ? (
+            <img
+              alt=""
+              src={avatarSrc}
+              width={52}
+              height={52}
+              style={{
+                borderRadius: 999,
+                border: "2px solid #edbd89",
+                objectFit: "cover",
+              }}
+            />
+          ) : null}
+          <div style={{ fontSize: 28, letterSpacing: 7, color: "#edbd89", display: "flex" }}>
+            RUVORA
+          </div>
         </div>
         <div style={{ display: "flex", flexDirection: "column" }}>
           <div style={{ display: "flex", fontSize: 19, color: "#edbd89", marginBottom: 18 }}>

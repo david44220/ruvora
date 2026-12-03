@@ -19,7 +19,8 @@ import {
   Play,
 } from "lucide-react";
 import { useLocale } from "@/i18n/provider";
-import { PublicNav, Footer, ButtonLink, Eyebrow, Orb, Brand } from "./ui";
+import type { LandingShowcaseData } from "@/server/explore";
+import { AvatarBadge, PublicNav, Footer, ButtonLink, Eyebrow, Orb, Brand } from "./ui";
 export function ProfilePreview() {
   const { t } = useLocale();
   return (
@@ -80,7 +81,7 @@ export function ProfilePreview() {
 function GlobeMark() {
   return <Link2 size={19} />;
 }
-export default function Landing() {
+export default function Landing({ showcase }: { showcase?: LandingShowcaseData }) {
   const { t } = useLocale();
   return (
     <>
@@ -114,6 +115,10 @@ export default function Landing() {
               <ButtonLink href="/register">{t("getLink")}</ButtonLink>
               <Link className="text-link" href="/explore">
                 {t("explore")}
+                <ArrowUpRight size={17} />
+              </Link>
+              <Link className="text-link" href="/deals">
+                {t("p12LandingBrowseDeals")}
                 <ArrowUpRight size={17} />
               </Link>
             </div>
@@ -151,6 +156,124 @@ export default function Landing() {
             </div>
           </div>
         </div>
+        {showcase && (
+          <section
+            className="wrap section-space landing-live-showcase"
+            data-testid="landing-live-showcase"
+          >
+            <div className="section-head-inline">
+              <div>
+                <Eyebrow>{t("p12LandingLiveEyebrow")}</Eyebrow>
+                <h2>{t("p12LandingLiveTitle")}</h2>
+                <p className="section-copy">{t("p12LandingLiveSubtitle")}</p>
+              </div>
+              <div className="button-row">
+                <ButtonLink href="/deals" secondary small>
+                  {t("p12LandingBrowseDeals")}
+                </ButtonLink>
+                <ButtonLink href="/explore" small>
+                  {t("p7NavExplore")}
+                </ButtonLink>
+              </div>
+            </div>
+
+            <div className="live-stats-strip">
+              <div className="live-stat-card">
+                <strong>{showcase.stats.creatorsCount}</strong>
+                <span>{t("p12LandingStatCreators")}</span>
+              </div>
+              <div className="live-stat-card">
+                <strong>{showcase.stats.offersCount}</strong>
+                <span>{t("p12LandingStatOffers")}</span>
+              </div>
+              <div className="live-stat-card">
+                <strong>{showcase.stats.dealsCount}</strong>
+                <span>{t("p12LandingStatDeals")}</span>
+              </div>
+              <div className="live-stat-card">
+                <strong>{showcase.stats.eventsCount}</strong>
+                <span>{t("p12LandingStatEvents")}</span>
+              </div>
+            </div>
+
+            <div className="dual-entry-grid">
+              <article className="panel dual-entry-card">
+                <Eyebrow>{t("creators")}</Eyebrow>
+                <h3>{t("p12LandingDualCreatorTitle")}</h3>
+                <p className="muted-copy">{t("p12LandingDualCreatorDesc")}</p>
+                <ButtonLink href="/register?role=CREATOR" small>
+                  {t("p12LandingDualCreatorCta")}
+                </ButtonLink>
+              </article>
+              <article className="panel dual-entry-card">
+                <Eyebrow>{t("advertisers")}</Eyebrow>
+                <h3>{t("p12LandingDualBrandTitle")}</h3>
+                <p className="muted-copy">{t("p12LandingDualBrandDesc")}</p>
+                <ButtonLink href="/register?role=ADVERTISER" secondary small>
+                  {t("p12LandingDualBrandCta")}
+                </ButtonLink>
+              </article>
+            </div>
+
+            {(showcase.creators.length > 0 ||
+              showcase.offers.length > 0 ||
+              showcase.events.length > 0) && (
+              <div className="live-cards-grid">
+                {showcase.creators.slice(0, 3).map((creator) => (
+                  <Link
+                    key={creator.handle}
+                    href={`/@${creator.handle}`}
+                    className="panel live-preview-card"
+                  >
+                    <div className="live-preview-head">
+                      <AvatarBadge
+                        avatarUrl={creator.avatarUrl}
+                        name={creator.displayName}
+                        size={40}
+                      />
+                      <div>
+                        <strong>{creator.displayName}</strong>
+                        <span>
+                          @{creator.handle} · {creator.category}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="live-preview-foot">
+                      <span>{creator.followers.toLocaleString()}</span>
+                      <ArrowUpRight size={15} />
+                    </div>
+                  </Link>
+                ))}
+                {showcase.offers.slice(0, 3).map((offer) => {
+                  const objectiveText =
+                    offer.objective === "CLICK"
+                      ? t("objectiveCLICK")
+                      : offer.objective === "QUALIFIED_VIEW"
+                        ? t("objectiveQUALIFIED_VIEW")
+                        : offer.objective === "CONVERSION"
+                          ? t("objectiveCONVERSION")
+                          : offer.objective === "SPONSORED_MISSION"
+                            ? t("objectiveSPONSORED_MISSION")
+                            : offer.objective;
+                  return (
+                    <Link
+                      key={offer.id}
+                      href={`/offers/${offer.id}`}
+                      className="panel live-preview-card"
+                    >
+                      <span className="pill-tag">{objectiveText}</span>
+                      <strong>{offer.name}</strong>
+                      <div className="live-preview-foot">
+                        <span>{offer.advertiserName}</span>
+                        <ArrowUpRight size={15} />
+                      </div>
+                    </Link>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        )}
         <section className="link-story wrap section-space" id="experience">
           <div className="link-story-copy">
             <Eyebrow>{t("linkEyebrow")}</Eyebrow>

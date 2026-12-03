@@ -1,10 +1,13 @@
 export interface PaletteCommand {
   id: string;
-  section: "nav" | "campaign" | "studio";
+  section: "nav" | "campaign" | "studio" | "pack" | "promo" | "subid" | "action";
   label: string;
   subtitle?: string;
   href: string;
   keywords?: string[];
+  actionId?: "TOGGLE_LOCALE" | "COPY_PROMO";
+  copyValue?: string;
+  external?: boolean;
 }
 
 function normalize(value: string): string {

@@ -51,6 +51,9 @@ const broadcastSchema = z
     message: z.string().trim().min(10).max(800),
     locale: z.enum(["en", "fr"]).optional().default("fr"),
     preview: z.boolean().optional().default(false),
+    sendTestToSelf: z.boolean().optional().default(false),
+    sourceFilter: z.enum(["ALL", "PROFILE", "COLLECTION"]).optional().default("ALL"),
+    scheduledFor: z.string().datetime().optional(),
   })
   .strict()
   .refine(
@@ -382,6 +385,12 @@ export async function deleteAudienceSubscriber(user: User, subscriberId: string)
   });
 }
 
+function subscriberSourceWhere(sourceFilter: "ALL" | "PROFILE" | "COLLECTION") {
+  if (sourceFilter === "PROFILE") return { sourceSlug: "profile" };
+  if (sourceFilter === "COLLECTION") return { NOT: { sourceSlug: "profile" } };
+  return {};
+}
+
 /** Lists recent creator audience drops and reports active 24h cooldown state. */
 export async function listCreatorAudienceBroadcasts(user: User) {
   const rows = await db.audienceBroadcast.findMany({
@@ -393,10 +402,11 @@ export async function listCreatorAudienceBroadcasts(user: User) {
       collection: { select: { id: true, title: true, slug: true } },
     },
   });
-  const latest = rows[0];
+  const latestNonCancelled = rows.find((r) => r.status !== "CANCELLED");
   const nextAllowedAt =
-    latest && Date.now() - latest.createdAt.getTime() < BROADCAST_COOLDOWN_MS
-      ? new Date(latest.createdAt.getTime() + BROADCAST_COOLDOWN_MS).toISOString()
+    latestNonCancelled &&
+    Date.now() - latestNonCancelled.createdAt.getTime() < BROADCAST_COOLDOWN_MS
+      ? new Date(latestNonCancelled.createdAt.getTime() + BROADCAST_COOLDOWN_MS).toISOString()
       : null;
   return {
     nextAllowedAt,
@@ -409,6 +419,10 @@ export async function listCreatorAudienceBroadcasts(user: User) {
       subject: row.subject,
       message: row.message,
       locale: row.locale,
+      status: row.status,
+      sourceFilter: row.sourceFilter,
+      scheduledFor: row.scheduledFor?.toISOString() ?? null,
+      sentAt: row.sentAt?.toISOString() ?? null,
       recipientCount: row.recipientCount,
       queuedCount: row.queuedCount,
       targetUrl: row.targetUrl,
@@ -419,9 +433,9 @@ export async function listCreatorAudienceBroadcasts(user: User) {
 }
 
 /**
- * Sends (or dry-run previews) an Offer or Multi-Offer Pack drop to the creator's
- * CONFIRMED double opt-in subscribers via encrypted MailOutbox with 1-click unsubscribe.
- * Strictly 0 EUR / 0 RU at send time; enforces 24h anti-spam cooldown.
+ * Sends, schedules, dry-run previews, or sends a self-test email for an Offer or Multi-Offer Pack
+ * drop to the creator's CONFIRMED double opt-in subscribers via encrypted MailOutbox with 1-click unsubscribe.
+ * Strictly 0 EUR / 0 RU at send time; enforces 24h anti-spam cooldown for live/scheduled drops.
  */
 export async function sendCreatorAudienceBroadcast(user: User, input: unknown) {
   const value = broadcastSchema.parse(input);
@@ -431,6 +445,7 @@ export async function sendCreatorAudienceBroadcast(user: User, input: unknown) {
     where: { id: user.id },
     select: {
       id: true,
+      email: true,
       handle: true,
       displayName: true,
       suspended: true,
@@ -512,10 +527,49 @@ export async function sendCreatorAudienceBroadcast(user: User, input: unknown) {
       : "#ad #partnerlink — Partner offer shared via Ruvora.";
 
   const confirmedRows = await db.audienceSubscriber.findMany({
-    where: { creatorId: creator.id, status: "CONFIRMED" },
+    where: {
+      creatorId: creator.id,
+      status: "CONFIRMED",
+      ...subscriberSourceWhere(value.sourceFilter),
+    },
     orderBy: { confirmedAt: "desc" },
     take: MAX_BROADCAST_RECIPIENTS,
   });
+
+  // Self-test email: queues 1 preview email to the creator's own address without consuming cooldown.
+  if (value.sendTestToSelf) {
+    await limitRate("audience-broadcast-test", creator.id, 10, 3600);
+    await atomic(async (tx) => {
+      await queueSecurityMail(
+        tx,
+        { id: creator.id, email: creator.email, locale: value.locale },
+        "AUDIENCE_BROADCAST",
+        {
+          creatorName: creator.displayName,
+          creatorHandle: creator.handle!,
+          subject: `[TEST] ${value.subject}`,
+          message: value.message,
+          targetUrl,
+          promoCode: promoCode ?? "",
+          disclosure,
+          unsubscribeUrl: `${origin}/@${creator.handle!}`,
+        },
+      );
+    });
+    return {
+      preview: true,
+      testSent: true,
+      recipientCount: confirmedRows.length,
+      targetTitle,
+      targetUrl,
+      promoCode,
+      subject: value.subject,
+      message: value.message,
+      disclosure,
+      locale: value.locale,
+      sourceFilter: value.sourceFilter,
+    };
+  }
 
   if (value.preview) {
     return {
@@ -528,6 +582,7 @@ export async function sendCreatorAudienceBroadcast(user: User, input: unknown) {
       message: value.message,
       disclosure,
       locale: value.locale,
+      sourceFilter: value.sourceFilter,
     };
   }
 
@@ -537,11 +592,27 @@ export async function sendCreatorAudienceBroadcast(user: User, input: unknown) {
     "At least one confirmed subscriber is required before sending a drop.",
     400,
   );
+
+  let scheduledAt: Date | null = null;
+  if (value.scheduledFor) {
+    scheduledAt = new Date(value.scheduledFor);
+    const nowMs = Date.now();
+    const maxFutureMs = nowMs + 30 * 24 * 60 * 60 * 1000;
+    assert(
+      !Number.isNaN(scheduledAt.getTime()) &&
+        scheduledAt.getTime() > nowMs + 60_000 &&
+        scheduledAt.getTime() <= maxFutureMs,
+      "INVALID_SCHEDULE_TIME",
+      "Choose a future time within the next 30 days to schedule an audience drop.",
+      400,
+    );
+  }
+
   await limitRate("audience-broadcast", creator.id, 3, 86400);
 
   return atomic(async (tx) => {
     const recent = await tx.audienceBroadcast.findFirst({
-      where: { creatorId: creator.id },
+      where: { creatorId: creator.id, status: { not: "CANCELLED" } },
       orderBy: { createdAt: "desc" },
       select: { createdAt: true },
     });
@@ -551,6 +622,61 @@ export async function sendCreatorAudienceBroadcast(user: User, input: unknown) {
         "You can send one audience drop every 24 hours.",
         429,
       );
+    }
+
+    if (scheduledAt) {
+      const broadcast = await tx.audienceBroadcast.create({
+        data: {
+          creatorId: creator.id,
+          campaignId,
+          collectionId,
+          subject: value.subject,
+          message: value.message,
+          locale: value.locale,
+          status: "SCHEDULED",
+          sourceFilter: value.sourceFilter,
+          scheduledFor: scheduledAt,
+          recipientCount: confirmedRows.length,
+          queuedCount: 0,
+          targetUrl,
+          promoCode,
+        },
+      });
+      await tx.auditLog.create({
+        data: {
+          actorId: creator.id,
+          action: "AUDIENCE_BROADCAST_SCHEDULED",
+          targetId: broadcast.id,
+          details: {
+            campaignId,
+            collectionId,
+            sourceFilter: value.sourceFilter,
+            scheduledFor: scheduledAt.toISOString(),
+            estimatedRecipients: confirmedRows.length,
+          },
+        },
+      });
+      return {
+        preview: false,
+        scheduled: true,
+        broadcast: {
+          id: broadcast.id,
+          campaignId: broadcast.campaignId,
+          collectionId: broadcast.collectionId,
+          subject: broadcast.subject,
+          message: broadcast.message,
+          locale: broadcast.locale,
+          status: broadcast.status,
+          sourceFilter: broadcast.sourceFilter,
+          scheduledFor: broadcast.scheduledFor?.toISOString() ?? null,
+          sentAt: null,
+          recipientCount: broadcast.recipientCount,
+          queuedCount: 0,
+          targetUrl: broadcast.targetUrl,
+          promoCode: broadcast.promoCode,
+          createdAt: broadcast.createdAt.toISOString(),
+        },
+      };
     }
 
     let queuedCount = 0;
@@ -580,6 +706,7 @@ export async function sendCreatorAudienceBroadcast(user: User, input: unknown) {
       queuedCount += 1;
     }
 
+    const nowSent = new Date();
     const broadcast = await tx.audienceBroadcast.create({
       data: {
         creatorId: creator.id,
@@ -588,6 +715,9 @@ export async function sendCreatorAudienceBroadcast(user: User, input: unknown) {
         subject: value.subject,
         message: value.message,
         locale: value.locale,
+        status: "SENT",
+        sourceFilter: value.sourceFilter,
+        sentAt: nowSent,
         recipientCount: confirmedRows.length,
         queuedCount,
         targetUrl,
@@ -603,6 +733,7 @@ export async function sendCreatorAudienceBroadcast(user: User, input: unknown) {
         details: {
           campaignId,
           collectionId,
+          sourceFilter: value.sourceFilter,
           recipientCount: confirmedRows.length,
           queuedCount,
         },
@@ -618,6 +749,10 @@ export async function sendCreatorAudienceBroadcast(user: User, input: unknown) {
         subject: broadcast.subject,
         message: broadcast.message,
         locale: broadcast.locale,
+        status: broadcast.status,
+        sourceFilter: broadcast.sourceFilter,
+        scheduledFor: null,
+        sentAt: nowSent.toISOString(),
         recipientCount: broadcast.recipientCount,
         queuedCount: broadcast.queuedCount,
         targetUrl: broadcast.targetUrl,
@@ -626,4 +761,131 @@ export async function sendCreatorAudienceBroadcast(user: User, input: unknown) {
       },
     };
   });
+}
+
+/** Cancels a SCHEDULED audience drop before dispatch (owner only). */
+export async function cancelScheduledBroadcast(user: User, broadcastId: string) {
+  const existing = await db.audienceBroadcast.findUnique({ where: { id: broadcastId } });
+  assert(
+    existing && existing.creatorId === user.id,
+    "BROADCAST_NOT_FOUND",
+    "This audience drop could not be found.",
+    404,
+  );
+  assert(
+    existing.status === "SCHEDULED",
+    "BROADCAST_NOT_CANCELLABLE",
+    "Only scheduled audience drops that have not been sent yet can be cancelled.",
+    409,
+  );
+  await db.audienceBroadcast.update({
+    where: { id: existing.id },
+    data: { status: "CANCELLED" },
+  });
+  return { cancelled: true, id: existing.id };
+}
+
+/**
+ * Advisory-locked worker task: dispatches due SCHEDULED audience drops into encrypted MailOutbox.
+ * Strictly 0 EUR / 0 RU.
+ */
+export async function processScheduledBroadcasts(): Promise<{
+  dispatched: number;
+  queuedEmails: number;
+}> {
+  const now = new Date();
+  const due = await db.audienceBroadcast.findMany({
+    where: {
+      status: "SCHEDULED",
+      scheduledFor: { lte: now },
+    },
+    orderBy: { scheduledFor: "asc" },
+    take: 20,
+    include: {
+      creator: {
+        select: { id: true, handle: true, displayName: true, suspended: true },
+      },
+    },
+  });
+  if (due.length === 0) return { dispatched: 0, queuedEmails: 0 };
+
+  let dispatched = 0;
+  let queuedEmails = 0;
+
+  for (const drop of due) {
+    if (!drop.creator.handle || drop.creator.suspended) {
+      await db.audienceBroadcast.update({
+        where: { id: drop.id },
+        data: { status: "CANCELLED" },
+      });
+      continue;
+    }
+
+    const filter =
+      drop.sourceFilter === "PROFILE" || drop.sourceFilter === "COLLECTION"
+        ? drop.sourceFilter
+        : "ALL";
+    const confirmedRows = await db.audienceSubscriber.findMany({
+      where: {
+        creatorId: drop.creatorId,
+        status: "CONFIRMED",
+        ...subscriberSourceWhere(filter),
+      },
+      orderBy: { confirmedAt: "desc" },
+      take: MAX_BROADCAST_RECIPIENTS,
+    });
+
+    const disclosure =
+      drop.locale === "fr"
+        ? "#collaboration #lienpartenaire — Offre partenaire partagée via Ruvora."
+        : "#ad #partnerlink — Partner offer shared via Ruvora.";
+
+    const count = await atomic(async (tx) => {
+      const fresh = await tx.audienceBroadcast.findUnique({ where: { id: drop.id } });
+      if (!fresh || fresh.status !== "SCHEDULED") return 0;
+
+      let queued = 0;
+      for (const sub of confirmedRows) {
+        let email = "";
+        try {
+          email = openSecret(sub.emailCiphertext, "aud:" + sub.id);
+        } catch {
+          continue;
+        }
+        const unsubToken = buildSubscriberUnsubscribeToken(sub.id, drop.creatorId);
+        await queueSecurityMail(
+          tx,
+          { id: drop.creatorId, email, locale: sub.locale === "en" ? "en" : drop.locale },
+          "AUDIENCE_BROADCAST",
+          {
+            creatorName: drop.creator.displayName,
+            creatorHandle: drop.creator.handle!,
+            subject: drop.subject,
+            message: drop.message,
+            targetUrl: drop.targetUrl,
+            promoCode: drop.promoCode ?? "",
+            disclosure,
+            unsubscribeUrl: audienceActionUrl(drop.creator.handle!, "audience_unsub", unsubToken),
+          },
+        );
+        queued += 1;
+      }
+
+      await tx.audienceBroadcast.update({
+        where: { id: drop.id },
+        data: {
+          status: "SENT",
+          sentAt: new Date(),
+          recipientCount: confirmedRows.length,
+          queuedCount: queued,
+        },
+      });
+      return queued;
+    });
+
+    dispatched += 1;
+    queuedEmails += count;
+  }
+
+  return { dispatched, queuedEmails };
 }

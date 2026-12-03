@@ -542,6 +542,42 @@ const errors: Record<string, [string, string]> = {
     "Only failed outbox deliveries can be manually re-queued.",
     "Seuls les e-mails en échec peuvent être remis en file manuellement.",
   ],
+  AVATAR_TOO_LARGE: [
+    "Profile avatar must be at most 2 MB.",
+    "L’avatar du profil ne doit pas dépasser 2 Mo.",
+  ],
+  INVALID_AVATAR_FORMAT: [
+    "Only verified PNG, JPEG, or WebP images are accepted for avatars.",
+    "Seules les images PNG, JPEG ou WebP vérifiées sont acceptées pour l’avatar.",
+  ],
+  BRAND_INQUIRIES_DISABLED: [
+    "This creator is not currently accepting public collaboration inquiries.",
+    "Ce créateur n’accepte pas actuellement de demandes de collaboration publiques.",
+  ],
+  INQUIRY_NOT_FOUND: [
+    "This collaboration inquiry could not be found.",
+    "Cette demande de collaboration est introuvable.",
+  ],
+  BROADCAST_NOT_FOUND: [
+    "This audience drop could not be found.",
+    "Ce Drop d’audience est introuvable.",
+  ],
+  BROADCAST_NOT_CANCELLABLE: [
+    "Only scheduled audience drops that have not been sent yet can be cancelled.",
+    "Seuls les Drops planifiés non encore envoyés peuvent être annulés.",
+  ],
+  INVALID_SCHEDULE_TIME: [
+    "Choose a future time within the next 30 days to schedule an audience drop.",
+    "Choisissez une date future dans les 30 prochains jours pour planifier un Drop.",
+  ],
+  SHARE_LINK_NOT_FOUND: [
+    "This tracked promotion link could not be found.",
+    "Ce lien de promotion tracké est introuvable.",
+  ],
+  GOAL_NOT_READY: [
+    "Complete at least one monthly goal target before claiming the XP milestone.",
+    "Atteignez au moins un objectif mensuel avant de réclamer le jalon XP.",
+  ],
 };
 export function errorMessage(code: string, locale: Locale) {
   return (

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { Eye, Mail, Send } from "lucide-react";
+import { CalendarClock, Eye, Mail, Send, TestTube2, XCircle } from "lucide-react";
 import { useLocale } from "@/i18n/provider";
 import { api } from "@/lib/api";
 import { useAction } from "@/lib/hooks";
@@ -9,6 +9,8 @@ import type { SocialChannel } from "@/lib/social-channels";
 import { Empty, Eyebrow, Notice } from "../ui";
 import { SocialPostPlannerPanel, StreakBadgesMilestonePanel } from "../pass08-retention";
 import { AudienceSubscribersPanel } from "../pass09-collections";
+import { CreatorGoalsCard } from "../pass12-cockpit";
+import { useToast } from "../toast";
 import type { PromoteCampaignItem, PromoteHubData } from "./types";
 
 export interface PromoteAudienceTabProps {
@@ -37,6 +39,7 @@ export default function PromoteAudienceTab({
   onReload,
 }: PromoteAudienceTabProps) {
   const { t, locale } = useLocale();
+  const { showToast } = useToast();
   const broadcastAction = useAction();
 
   const publishedCollections = (hub.collections ?? []).filter((c) => c.published);
@@ -45,48 +48,97 @@ export default function PromoteAudienceTab({
     activeCampaign?.id ?? hub.campaigns[0]?.id ?? "",
   );
   const [collectionId, setCollectionId] = useState<string>(publishedCollections[0]?.id ?? "");
+  const [sourceFilter, setSourceFilter] = useState<"ALL" | "PROFILE" | "COLLECTION">("ALL");
+  const [scheduledFor, setScheduledFor] = useState("");
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
   const [previewData, setPreviewData] = useState<BroadcastPreviewResult | null>(null);
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
 
   const broadcasts = hub.broadcasts?.broadcasts ?? [];
   const nextAllowedAt = hub.broadcasts?.nextAllowedAt ?? null;
   const confirmedCount = hub.audience?.confirmedCount ?? 0;
 
-  function buildPayload(preview: boolean) {
+  function buildPayload(opts: { preview?: boolean; sendTestToSelf?: boolean }) {
+    const scheduledIso =
+      !opts.preview && !opts.sendTestToSelf && scheduledFor.trim()
+        ? new Date(scheduledFor).toISOString()
+        : undefined;
     return {
       ...(targetMode === "campaign" ? { campaignId } : { collectionId }),
       subject: subject.trim(),
       message: message.trim(),
       locale,
-      preview,
+      sourceFilter,
+      ...(opts.preview ? { preview: true } : {}),
+      ...(opts.sendTestToSelf ? { sendTestToSelf: true } : {}),
+      ...(scheduledIso ? { scheduledFor: scheduledIso } : {}),
     };
   }
 
   async function handlePreview() {
     const res = await broadcastAction.run(() =>
-      api<BroadcastPreviewResult>("/promote/audience/broadcasts", buildPayload(true)),
+      api<BroadcastPreviewResult>("/promote/audience/broadcasts", buildPayload({ preview: true })),
     );
     if (res && "preview" in res && res.preview) {
       setPreviewData(res);
     }
   }
 
+  async function handleSendTestSelf() {
+    const res = await broadcastAction.run(
+      () => api("/promote/audience/broadcasts", buildPayload({ sendTestToSelf: true })),
+      t("p12BroadcastTestSent"),
+    );
+    if (res) {
+      showToast(t("p12BroadcastTestSent"), "success");
+    }
+  }
+
   async function handleSend(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const isScheduled = Boolean(scheduledFor.trim());
+    const successMsg = isScheduled
+      ? t("p12BroadcastScheduledNotice")
+      : t("p11BroadcastSentSuccess");
     const res = await broadcastAction.run(
-      () => api("/promote/audience/broadcasts", buildPayload(false)),
-      t("p11BroadcastSentSuccess"),
+      () => api("/promote/audience/broadcasts", buildPayload({})),
+      successMsg,
     );
     if (res) {
       setSubject("");
       setMessage("");
+      setScheduledFor("");
       setPreviewData(null);
+      showToast(successMsg, "success");
       onReload();
     }
   }
 
+  async function handleCancelBroadcast(id: string) {
+    setCancellingId(id);
+    try {
+      const res = await broadcastAction.run(
+        () => api(`/promote/audience/broadcasts/${encodeURIComponent(id)}/cancel`, {}),
+        t("p12BroadcastCancelled"),
+      );
+      if (res) {
+        showToast(t("p12BroadcastCancelled"), "info");
+        onReload();
+      }
+    } finally {
+      setCancellingId(null);
+    }
+  }
+
   const targetReady = targetMode === "campaign" ? Boolean(campaignId) : Boolean(collectionId);
+  const contentReady = targetReady && subject.trim().length >= 4 && message.trim().length >= 10;
+
+  const statusBadge = (status?: string) => {
+    if (status === "SCHEDULED") return t("p12BroadcastStatusScheduled");
+    if (status === "CANCELLED") return t("p12BroadcastStatusCancelled");
+    return t("p12BroadcastStatusSent");
+  };
 
   return (
     <div
@@ -95,11 +147,14 @@ export default function PromoteAudienceTab({
       aria-labelledby="promote-tab-audience"
       className="promote-stack"
     >
+      {/* Monthly Creator Goals (XP-Only) */}
+      <CreatorGoalsCard initialGoal={hub.goal} onUpdated={onReload} />
+
       {/* Double Opt-In Audience Capture & Subscribers CSV */}
       {hub.audience && <AudienceSubscribersPanel audience={hub.audience} onChanged={onReload} />}
 
-      {/* Audience Drops / Broadcast Composer (Confirmed Double Opt-In Only) */}
-      <section className="panel audience-broadcast-panel">
+      {/* Audience Drops V2 (Source Filter, Self-Test Email & Scheduling) */}
+      <section className="panel audience-broadcast-panel" data-testid="audience-drops-v2">
         <div className="panel-header">
           <div>
             <Eyebrow>{t("p11BroadcastEyebrow")}</Eyebrow>
@@ -194,37 +249,69 @@ export default function PromoteAudienceTab({
                 required
               />
             </label>
+
+            <label className="field">
+              {t("p12BroadcastSourceLabel")}
+              <select
+                value={sourceFilter}
+                onChange={(e) => {
+                  setSourceFilter(e.target.value as "ALL" | "PROFILE" | "COLLECTION");
+                  setPreviewData(null);
+                }}
+              >
+                <option value="ALL">{t("p12BroadcastSourceAll")}</option>
+                <option value="PROFILE">{t("p12BroadcastSourceProfile")}</option>
+                <option value="COLLECTION">{t("p12BroadcastSourceCollection")}</option>
+              </select>
+            </label>
+
+            <label className="field">
+              {t("p12BroadcastScheduleLabel")}
+              <input
+                type="datetime-local"
+                value={scheduledFor}
+                onChange={(e) => setScheduledFor(e.target.value)}
+                data-testid="broadcast-schedule-input"
+              />
+            </label>
           </div>
 
           <div className="form-actions">
             <button
               type="button"
               className="button button-small button-secondary"
-              disabled={
-                broadcastAction.busy ||
-                !targetReady ||
-                subject.trim().length < 4 ||
-                message.trim().length < 10
-              }
+              disabled={broadcastAction.busy || !contentReady}
               onClick={() => void handlePreview()}
             >
               <Eye size={14} />
               {t("p11BroadcastPreviewBtn")}
             </button>
             <button
+              type="button"
+              className="button button-small button-secondary"
+              disabled={broadcastAction.busy || !contentReady}
+              onClick={() => void handleSendTestSelf()}
+              data-testid="broadcast-test-self-btn"
+            >
+              <TestTube2 size={14} />
+              {t("p12BroadcastTestSelfBtn")}
+            </button>
+            <button
               type="submit"
               className="button button-small"
               disabled={
                 broadcastAction.busy ||
-                !targetReady ||
+                !contentReady ||
                 confirmedCount === 0 ||
-                Boolean(nextAllowedAt) ||
-                subject.trim().length < 4 ||
-                message.trim().length < 10
+                Boolean(nextAllowedAt)
               }
             >
-              <Send size={14} />
-              {t(broadcastAction.busy ? "p11BroadcastSending" : "p11BroadcastSendBtn")}
+              {scheduledFor.trim() ? <CalendarClock size={14} /> : <Send size={14} />}
+              {broadcastAction.busy
+                ? t("p11BroadcastSending")
+                : scheduledFor.trim()
+                  ? t("p12BroadcastScheduleBtn")
+                  : t("p11BroadcastSendBtn")}
             </button>
           </div>
           {confirmedCount === 0 && <p className="field-hint">{t("p11BroadcastNoSubscribers")}</p>}
@@ -268,9 +355,11 @@ export default function PromoteAudienceTab({
               <thead>
                 <tr>
                   <th>{t("p11BroadcastSubject")}</th>
+                  <th>{t("status")}</th>
                   <th>{t("p10StatsColTarget")}</th>
                   <th>{t("p11BroadcastRecipientsLabel")}</th>
                   <th>{t("date")}</th>
+                  <th />
                 </tr>
               </thead>
               <tbody>
@@ -278,12 +367,37 @@ export default function PromoteAudienceTab({
                   <tr key={b.id}>
                     <td>
                       <strong>{b.subject}</strong>
+                      {b.sourceFilter && b.sourceFilter !== "ALL" && (
+                        <small style={{ display: "block", opacity: 0.72 }}>{b.sourceFilter}</small>
+                      )}
+                    </td>
+                    <td>
+                      <span className={`status status-${(b.status ?? "SENT").toLowerCase()}`}>
+                        {statusBadge(b.status)}
+                      </span>
                     </td>
                     <td>{b.campaignName || b.collectionTitle || "—"}</td>
                     <td className="number">
                       {b.queuedCount} / {b.recipientCount} {t("p11BroadcastQueuedBadge")}
                     </td>
-                    <td>{new Date(b.createdAt).toLocaleString(locale)}</td>
+                    <td>
+                      {b.status === "SCHEDULED" && b.scheduledFor
+                        ? new Date(b.scheduledFor).toLocaleString(locale)
+                        : new Date(b.sentAt || b.createdAt).toLocaleString(locale)}
+                    </td>
+                    <td>
+                      {b.status === "SCHEDULED" && (
+                        <button
+                          type="button"
+                          className="button button-small button-secondary"
+                          disabled={cancellingId === b.id}
+                          onClick={() => void handleCancelBroadcast(b.id)}
+                        >
+                          <XCircle size={13} />
+                          {t("p12BroadcastCancelBtn")}
+                        </button>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>

@@ -140,6 +140,8 @@ model User {
   leaderboardOptIn             Boolean              @default(false)
   audienceCaptureEnabled       Boolean              @default(true)
   audienceCapturePrompt        String               @default("")
+  avatarStorageKey             String?
+  brandInquiriesEnabled        Boolean              @default(true)
   notificationPrefs            Json?
   lastWeeklyDigestAt           DateTime?
   kycStatus                    String               @default("UNVERIFIED")
@@ -171,6 +173,8 @@ model User {
   savedCampaigns               SavedCampaign[]
   ugcMessages                  UgcMessage[]
   audienceBroadcasts           AudienceBroadcast[]
+  brandInquiries               BrandInquiry[]
+  creatorGoals                 CreatorGoal[]
 }
 
 model Session {
@@ -1180,6 +1184,10 @@ model AudienceBroadcast {
   subject        String
   message        String
   locale         String             @default("fr")
+  status         String             @default("SENT")
+  sourceFilter   String             @default("ALL")
+  scheduledFor   DateTime?
+  sentAt         DateTime?
   recipientCount Int                @default(0)
   queuedCount    Int                @default(0)
   targetUrl      String
@@ -1190,6 +1198,7 @@ model AudienceBroadcast {
   collection     CreatorCollection? @relation(fields: [collectionId], references: [id], onDelete: SetNull)
 
   @@index([creatorId, createdAt])
+  @@index([status, scheduledFor])
 }
 
 model SavedCampaign {
@@ -1204,4 +1213,37 @@ model SavedCampaign {
   @@unique([userId, campaignId])
   @@index([userId, createdAt])
   @@index([campaignId])
+}
+
+model BrandInquiry {
+  id                     String   @id @default(cuid())
+  creatorId              String
+  brandName              String
+  contactEmailCiphertext String
+  network                String   @default("Multi")
+  budgetRange            String   @default("CUSTOM")
+  message                String
+  status                 String   @default("NEW")
+  creatorNote            String   @default("")
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+  creator                User     @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+
+  @@index([creatorId, status, createdAt])
+}
+
+model CreatorGoal {
+  id                   String    @id @default(cuid())
+  userId               String
+  periodMonth          String
+  clicksTarget         Int       @default(250)
+  postsTarget          Int       @default(12)
+  subscribersTarget    Int       @default(20)
+  xpMilestoneClaimedAt DateTime?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+  user                 User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, periodMonth])
+  @@index([userId, updatedAt])
 }

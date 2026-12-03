@@ -15,6 +15,7 @@ import {
 } from "./attribution";
 import { publicEvent } from "./events";
 import { listCampaigns } from "./campaigns";
+import { userAvatarUrl } from "./avatars";
 import { safeUrl } from "./validation";
 export { safeUrl } from "./validation";
 
@@ -99,6 +100,7 @@ const profileSchema = z
     leaderboardOptIn: z.boolean().optional(),
     audienceCaptureEnabled: z.boolean().optional(),
     audienceCapturePrompt: z.string().trim().max(120).optional(),
+    brandInquiriesEnabled: z.boolean().optional(),
     billingEntityName: z.string().trim().max(120).optional(),
     vatNumber: z.string().trim().max(40).optional(),
     profileTheme: z.enum(["obsidian", "champagne", "emerald-dusk", "amber-glow"]).optional(),
@@ -175,6 +177,9 @@ export async function saveProfile(user: User, input: unknown) {
         ...(value.audienceCapturePrompt !== undefined
           ? { audienceCapturePrompt: value.audienceCapturePrompt }
           : {}),
+        ...(value.brandInquiriesEnabled !== undefined
+          ? { brandInquiriesEnabled: value.brandInquiriesEnabled }
+          : {}),
         ...(value.billingEntityName !== undefined
           ? { billingEntityName: value.billingEntityName || null }
           : {}),
@@ -230,6 +235,8 @@ export async function getPublicProfile(handle: string) {
       autoMonetize: true,
       audienceCaptureEnabled: true,
       audienceCapturePrompt: true,
+      avatarStorageKey: true,
+      brandInquiriesEnabled: true,
       socialLinks: true,
       customLinks: true,
       followers: true,
@@ -437,6 +444,8 @@ export async function getPublicProfile(handle: string) {
     trackedEvents,
     profile: {
       ...user,
+      avatarStorageKey: undefined,
+      avatarUrl: userAvatarUrl(user.handle, user.avatarStorageKey),
       customLinks: activeCustomLinks,
       xp: retention.totalXp,
       level: retention.level,

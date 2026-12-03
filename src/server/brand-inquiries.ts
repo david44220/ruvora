@@ -1,0 +1,161 @@
+import { randomUUID } from "node:crypto";
+import type { User } from "@prisma/client";
+import { z } from "zod";
+import { db } from "./db";
+import { assert } from "./errors";
+import { limitRate } from "./auth";
+import { isDevelopment } from "./environment";
+import { openSecret, sealSecret, validateEncryptionKey } from "./security/crypto";
+import { notifyUser } from "./notifications";
+
+export const BUDGET_RANGES = ["UNDER_500", "500_2000", "2000_5000", "OVER_5000", "CUSTOM"] as const;
+
+const submitInquirySchema = z
+  .object({
+    brandName: z.string().trim().min(2).max(100),
+    contactEmail: z
+      .email()
+      .max(254)
+      .transform((v) => v.toLowerCase().trim()),
+    network: z.string().trim().min(2).max(60).default("Multi"),
+    budgetRange: z.enum(BUDGET_RANGES).optional().default("CUSTOM"),
+    message: z.string().trim().min(15).max(1200),
+  })
+  .strict();
+
+const updateInquirySchema = z
+  .object({
+    status: z.enum(["NEW", "REPLIED", "ARCHIVED"]),
+    creatorNote: z.string().trim().max(500).optional(),
+  })
+  .strict();
+
+function inquiryAad(creatorId: string, inquiryId: string): string {
+  return `brand-inquiry-email:${creatorId}:${inquiryId}`;
+}
+
+/**
+ * Public opt-in sponsorship / collaboration inquiry submitted to a creator's inbox.
+ * Contact email is encrypted at rest with AES-256-GCM. Strictly 0 EUR / 0 RU.
+ */
+export async function submitBrandInquiry(rawHandle: string, input: unknown, ip: string) {
+  const handle = rawHandle.replace(/^@/, "").trim().toLowerCase();
+  const value = submitInquirySchema.parse(input);
+  await limitRate("brand-inquiry-ip", ip, 10, 3600);
+  validateEncryptionKey();
+
+  const creator = await db.user.findUnique({
+    where: { handle },
+    select: {
+      id: true,
+      handle: true,
+      displayName: true,
+      suspended: true,
+      isDemo: true,
+      brandInquiriesEnabled: true,
+    },
+  });
+  assert(
+    creator && !creator.suspended && (isDevelopment() || !creator.isDemo),
+    "PROFILE_NOT_FOUND",
+    "Creator profile not found.",
+    404,
+  );
+  assert(
+    creator.brandInquiriesEnabled,
+    "BRAND_INQUIRIES_DISABLED",
+    "This creator is not currently accepting public collaboration inquiries.",
+    403,
+  );
+
+  await limitRate("brand-inquiry-creator", creator.id, 25, 86400);
+
+  const id = randomUUID();
+  const contactEmailCiphertext = sealSecret(value.contactEmail, inquiryAad(creator.id, id));
+
+  const created = await db.brandInquiry.create({
+    data: {
+      id,
+      creatorId: creator.id,
+      brandName: value.brandName,
+      contactEmailCiphertext,
+      network: value.network,
+      budgetRange: value.budgetRange,
+      message: value.message,
+      status: "NEW",
+    },
+  });
+
+  await notifyUser(db, {
+    userId: creator.id,
+    kind: "BRAND_INQUIRY",
+    titleKey: "p12InquiryInboxTitle",
+    bodyParams: { brand: value.brandName, network: value.network },
+    href: "/app/creator",
+  }).catch(() => {});
+
+  return {
+    id: created.id,
+    status: created.status,
+    createdAt: created.createdAt.toISOString(),
+  };
+}
+
+/** Lists inbound brand partnership inquiries owned by the authenticated creator. */
+export async function listCreatorBrandInquiries(user: User) {
+  const rows = await db.brandInquiry.findMany({
+    where: { creatorId: user.id },
+    orderBy: [{ createdAt: "desc" }],
+    take: 50,
+  });
+
+  return {
+    inquiries: rows.map((row) => {
+      let contactEmail = "";
+      try {
+        contactEmail = openSecret(row.contactEmailCiphertext, inquiryAad(user.id, row.id));
+      } catch {
+        contactEmail = "";
+      }
+      return {
+        id: row.id,
+        brandName: row.brandName,
+        contactEmail,
+        network: row.network,
+        budgetRange: row.budgetRange,
+        message: row.message,
+        status: row.status,
+        creatorNote: row.creatorNote,
+        createdAt: row.createdAt.toISOString(),
+        updatedAt: row.updatedAt.toISOString(),
+      };
+    }),
+  };
+}
+
+/** Updates inquiry workflow status (NEW -> REPLIED -> ARCHIVED) for the creator owner. */
+export async function updateBrandInquiryStatus(user: User, inquiryId: string, input: unknown) {
+  const value = updateInquirySchema.parse(input);
+  const existing = await db.brandInquiry.findUnique({ where: { id: inquiryId } });
+  assert(
+    existing && existing.creatorId === user.id,
+    "INQUIRY_NOT_FOUND",
+    "This collaboration inquiry could not be found.",
+    404,
+  );
+
+  const updated = await db.brandInquiry.update({
+    where: { id: inquiryId },
+    data: {
+      status: value.status,
+      ...(value.creatorNote !== undefined ? { creatorNote: value.creatorNote } : {}),
+    },
+  });
+
+  return {
+    id: updated.id,
+    status: updated.status,
+    creatorNote: updated.creatorNote,
+    updatedAt: updated.updatedAt.toISOString(),
+  };
+}

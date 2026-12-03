@@ -6,6 +6,7 @@ import { expireApprovals } from "../src/server/security/approvals";
 import { pruneExpiredRateLimits } from "../src/server/auth";
 import { processWebhookInbox } from "../src/server/webhooks";
 import { queueDueWeeklyDigests } from "../src/server/retention";
+import { processScheduledBroadcasts } from "../src/server/audience-capture";
 import { validateRuntimeEnvironment } from "../src/server/environment";
 import { AppError } from "../src/server/errors";
 import { db, withAdvisoryLock } from "../src/server/db";
@@ -14,6 +15,7 @@ const WORKER_ADVISORY_LOCK_KEY = 42026005;
 
 type WorkerOperations = {
   digests?: () => Promise<{ queued: number }>;
+  scheduledBroadcasts?: () => Promise<{ dispatched: number; queuedEmails: number }>;
   mail: () => Promise<{ processed: { id: string; status: string }[] }>;
   webhooks: () => Promise<{
     processed: { eventId: string; status: string; errorCode?: string }[];
@@ -29,6 +31,7 @@ type WorkerOperations = {
 export async function processOutboxes(
   operations: WorkerOperations = {
     digests: queueDueWeeklyDigests,
+    scheduledBroadcasts: processScheduledBroadcasts,
     mail: processMailOutbox,
     webhooks: processWebhookInbox,
     expire: expireApprovals,
@@ -39,6 +42,9 @@ export async function processOutboxes(
   validateRuntimeEnvironment();
   const runBody = async () => {
     const digests = operations.digests ? await operations.digests() : undefined;
+    const broadcasts = operations.scheduledBroadcasts
+      ? await operations.scheduledBroadcasts()
+      : undefined;
     const mail = await operations.mail();
     const webhooks = await operations.webhooks();
     const approvals = await operations.expire();
@@ -47,6 +53,12 @@ export async function processOutboxes(
     // out of stdout even when a service later adds fields to its return value.
     return {
       ...(digests !== undefined ? { weeklyDigestsQueued: digests.queued } : {}),
+      ...(broadcasts !== undefined
+        ? {
+            scheduledBroadcastsDispatched: broadcasts.dispatched,
+            scheduledBroadcastEmailsQueued: broadcasts.queuedEmails,
+          }
+        : {}),
       mail: {
         count: mail.processed.length,
         processed: mail.processed

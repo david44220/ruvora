@@ -2,12 +2,15 @@
 
 import Link from "next/link";
 import { useRef, useState, type FormEvent } from "react";
-import { ArrowRight, Plus, Trash2 } from "lucide-react";
+import { ArrowRight, Plus, Trash2, Upload } from "lucide-react";
 import { useLocale } from "@/i18n/provider";
-import { api } from "@/lib/api";
+import { errorMessage } from "@/i18n/errors";
+import { api, ApiError } from "@/lib/api";
 import { useAction, useResource } from "@/lib/hooks";
 import { type Role, type User } from "@/lib/types";
-import { Notice } from "./ui";
+import { AvatarBadge, Notice } from "./ui";
+import { SocialOgPreviewCard } from "./pass12-visibility";
+import { useToast } from "./toast";
 
 type SocialRow = { key: number; platform: string; url: string; followers: string };
 type LinkRow = {
@@ -34,7 +37,11 @@ function toLocalDatetimeInput(iso?: string | null): string {
 /** Keep all persisted rows; removing one is always an explicit user action. */
 export function ProfileForm({ user, onSaved }: { user: User; onSaved?: (user: User) => void }) {
   const { t, locale } = useLocale();
+  const { showToast } = useToast();
   const action = useAction();
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(user.avatarUrl ?? null);
+  const [avatarBusy, setAvatarBusy] = useState(false);
+  const [avatarError, setAvatarError] = useState<string | null>(null);
   const linkClicks = useResource<{ totalClicks: number; byLinkId: Record<string, number> }>(
     "/profiles/link-clicks",
   );
@@ -62,6 +69,51 @@ export function ProfileForm({ user, onSaved }: { user: User; onSaved?: (user: Us
         }))
       : [{ key: 0, title: "", url: "", pinned: false, startsAt: "", endsAt: "" }],
   );
+
+  async function onAvatarFileChange(file: File | undefined) {
+    if (!file) return;
+    const allowed = ["image/png", "image/jpeg", "image/webp"];
+    if (!allowed.includes(file.type) || file.size > 2 * 1024 * 1024) {
+      setAvatarError(t("p12AvatarInvalidFile"));
+      return;
+    }
+    setAvatarBusy(true);
+    setAvatarError(null);
+    try {
+      const dataBase64 = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ""));
+        reader.onerror = () => reject(new Error("READ_FAILED"));
+        reader.readAsDataURL(file);
+      });
+      const res = await api<{ avatarUrl: string | null }>("/profile/avatar", {
+        mimeType: file.type,
+        dataBase64,
+      });
+      setAvatarUrl(res.avatarUrl);
+      showToast(t("p12AvatarSaved"), "success");
+      onSaved?.({ ...user, avatarUrl: res.avatarUrl });
+    } catch (ex) {
+      setAvatarError(errorMessage(ex instanceof ApiError ? ex.code : "REQUEST_FAILED", locale));
+    } finally {
+      setAvatarBusy(false);
+    }
+  }
+
+  async function onRemoveAvatar() {
+    setAvatarBusy(true);
+    setAvatarError(null);
+    try {
+      await api("/profile/avatar/delete", {});
+      setAvatarUrl(null);
+      showToast(t("p12AvatarRemoved"), "info");
+      onSaved?.({ ...user, avatarUrl: null });
+    } catch (ex) {
+      setAvatarError(errorMessage(ex instanceof ApiError ? ex.code : "REQUEST_FAILED", locale));
+    } finally {
+      setAvatarBusy(false);
+    }
+  }
 
   function updateSocial(key: number, update: Partial<Omit<SocialRow, "key">>) {
     setSocials((rows) => rows.map((row) => (row.key === key ? { ...row, ...update } : row)));
@@ -94,6 +146,7 @@ export function ProfileForm({ user, onSaved }: { user: User; onSaved?: (user: Us
           leaderboardOptIn: fields.get("leaderboardOptIn") === "on",
           audienceCaptureEnabled: fields.get("audienceCaptureEnabled") === "on",
           audienceCapturePrompt: String(fields.get("audienceCapturePrompt") || "").trim(),
+          brandInquiriesEnabled: fields.get("brandInquiriesEnabled") === "on",
           billingEntityName: String(fields.get("billingEntityName") || "").trim(),
           vatNumber: String(fields.get("vatNumber") || "").trim(),
           locale,
@@ -135,12 +188,45 @@ export function ProfileForm({ user, onSaved }: { user: User; onSaved?: (user: Us
           })),
         );
       }
+      showToast(t("saved"), "success");
       onSaved?.(result.user);
     }
   }
 
   return (
     <form onSubmit={submit} className="form-stack settings-form">
+      <div className="avatar-upload-box" data-testid="profile-avatar-uploader">
+        <AvatarBadge avatarUrl={avatarUrl} name={user.displayName} size={64} />
+        <div className="avatar-upload-copy">
+          <strong>{t("p12AvatarTitle")}</strong>
+          <span className="field-hint">{t("p12AvatarHint")}</span>
+          <div className="button-row">
+            <label className="button button-small button-secondary avatar-upload-trigger">
+              <Upload size={14} />
+              {avatarBusy ? t("p12AvatarUploading") : t("p12AvatarUploadBtn")}
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                className="sr-only"
+                disabled={avatarBusy}
+                onChange={(e) => void onAvatarFileChange(e.target.files?.[0])}
+              />
+            </label>
+            {avatarUrl && (
+              <button
+                type="button"
+                className="button button-small button-secondary"
+                disabled={avatarBusy}
+                onClick={() => void onRemoveAvatar()}
+              >
+                <Trash2 size={14} />
+                {t("p12AvatarRemoveBtn")}
+              </button>
+            )}
+          </div>
+          {avatarError && <Notice message={avatarError} error />}
+        </div>
+      </div>
       <div className="form-grid">
         <label className="field">
           {t("name")}
@@ -257,6 +343,16 @@ export function ProfileForm({ user, onSaved }: { user: User; onSaved?: (user: Us
             maxLength={120}
             aria-label={t("p9AudiencePromptLabel")}
           />
+        </div>
+        <div className="field full-width">
+          <label className="checkbox-field">
+            <input
+              name="brandInquiriesEnabled"
+              type="checkbox"
+              defaultChecked={user.brandInquiriesEnabled !== false}
+            />
+            {t("p12InquiryToggleLabel")}
+          </label>
         </div>
         <label className="field">
           {t("p5BillingEntity")}
@@ -503,6 +599,15 @@ export function ProfileForm({ user, onSaved }: { user: User; onSaved?: (user: Us
           <ArrowRight size={17} />
         </button>
       </div>
+      {user.handle && (
+        <SocialOgPreviewCard
+          url={`https://ruvora.app/@${user.handle}`}
+          title={`${user.displayName} (@${user.handle}) · Ruvora`}
+          description={user.bio || t("p2SiteDescription")}
+          imageUrl={`/share-card/profile/${encodeURIComponent(user.handle)}?format=banner&lang=${locale}`}
+          storyImageUrl={`/share-card/profile/${encodeURIComponent(user.handle)}?format=story&lang=${locale}`}
+        />
+      )}
     </form>
   );
 }

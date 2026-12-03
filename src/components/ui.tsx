@@ -50,6 +50,9 @@ export function PublicNav() {
           <Link onClick={() => setOpen(false)} href="/explore">
             {t("p7NavExplore")}
           </Link>
+          <Link onClick={() => setOpen(false)} href="/deals">
+            {t("p12NavDeals")}
+          </Link>
           <Link onClick={() => setOpen(false)} href="/#creators">
             {t("navCreators")}
           </Link>
@@ -146,6 +149,61 @@ export function Loading() {
     </div>
   );
 }
+export function Skeleton({ rows = 3 }: { rows?: number }) {
+  const { t } = useLocale();
+  return (
+    <div className="skeleton-panel" role="status" aria-label={t("loading")}>
+      <div className="skeleton-line skeleton-title" />
+      <div className="skeleton-grid">
+        {Array.from({ length: rows }).map((_, i) => (
+          <div key={i} className="skeleton-card">
+            <div className="skeleton-line skeleton-sm" />
+            <div className="skeleton-line skeleton-md" />
+            <div className="skeleton-line skeleton-lg" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+export function AvatarBadge({
+  avatarUrl,
+  name,
+  size = 44,
+  className = "",
+}: {
+  avatarUrl?: string | null;
+  name: string;
+  size?: number;
+  className?: string;
+}) {
+  const initials = (name || "R")
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() || "")
+    .join("");
+  return (
+    <span
+      className={`avatar-badge ${className}`}
+      style={{ width: size, height: size, fontSize: Math.max(12, Math.round(size * 0.36)) }}
+    >
+      {avatarUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element -- dynamic Sharp WebP avatar served from /api/avatars/[handle]
+        <img
+          src={avatarUrl}
+          alt={name}
+          width={size}
+          height={size}
+          className="avatar-badge-img"
+          loading="lazy"
+        />
+      ) : (
+        <span aria-hidden="true">{initials || "R"}</span>
+      )}
+    </span>
+  );
+}
 export function Notice({ message, error = false }: { message: string; error?: boolean }) {
   return (
     <div className={`notice ${error ? "notice-error" : ""}`} role={error ? "alert" : "status"}>
@@ -172,6 +230,7 @@ export function Footer() {
         <p>{t("footerNote")}</p>
       </div>
       <div className="footer-links">
+        <Link href="/deals">{t("p12NavDeals")}</Link>
         <Link href="/privacy">{t("privacy")}</Link>
         <Link href="/terms">{t("terms")}</Link>
         <LanguageSwitch />

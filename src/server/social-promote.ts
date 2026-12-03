@@ -474,35 +474,48 @@ export async function getPromoteHub(user: User) {
         : null,
     }));
 
-  const events = await Promise.all(
-    promotableEventsRaw.map(async (ev) => {
-      let shareUrl = `/events/${ev.slug}`;
-      if (canParticipate) {
-        try {
-          const entry = await createShareLink(fresh, {
-            surface: "EVENT",
-            targetId: ev.id,
-            socialChannel: "DIRECT",
-          });
-          shareUrl = entry.url;
-        } catch (error) {
-          if (!(error instanceof AppError)) throw error;
-        }
+  const existingEventShareById = new Map<string, string>();
+  for (const link of shareLinks) {
+    if (
+      link.source === "EVENT" &&
+      link.event?.id &&
+      link.socialChannel === "DIRECT" &&
+      !link.subId
+    ) {
+      existingEventShareById.set(link.event.id, `/go/${link.slug}`);
+    }
+  }
+
+  // Create missing event share links sequentially so PostgreSQL SERIALIZABLE
+  // transactions for the same user never contend against one another.
+  const events = [];
+  for (const ev of promotableEventsRaw) {
+    let shareUrl = existingEventShareById.get(ev.id) ?? `/events/${ev.slug}`;
+    if (canParticipate && !existingEventShareById.has(ev.id)) {
+      try {
+        const entry = await createShareLink(fresh, {
+          surface: "EVENT",
+          targetId: ev.id,
+          socialChannel: "DIRECT",
+        });
+        shareUrl = entry.url;
+      } catch (error) {
+        if (!(error instanceof AppError)) throw error;
       }
-      return {
-        id: ev.id,
-        slug: ev.slug,
-        title: ev.title,
-        description: ev.description,
-        state: ev.state,
-        startAt: ev.startAt.toISOString(),
-        endAt: ev.endAt.toISOString(),
-        isDemo: ev.isDemo,
-        localizedContent: ev.localizedContent,
-        shareUrl,
-      };
-    }),
-  );
+    }
+    events.push({
+      id: ev.id,
+      slug: ev.slug,
+      title: ev.title,
+      description: ev.description,
+      state: ev.state,
+      startAt: ev.startAt.toISOString(),
+      endAt: ev.endAt.toISOString(),
+      isDemo: ev.isDemo,
+      localizedContent: ev.localizedContent,
+      shareUrl,
+    });
+  }
 
   return {
     user: publicUser(fresh),
@@ -545,7 +558,137 @@ export async function getPromoteHub(user: User) {
     collections: collectionsResult.collections,
     audience: audienceResult,
     broadcasts: broadcastsResult,
+    goal: await import("./goals").then((m) => m.getCreatorGoalProgress(fresh.id)),
   };
+}
+
+const batchSubIdSchema = z
+  .object({
+    surface: z.enum(["PROFILE", "CAMPAIGN"]),
+    targetId: z.string().min(4).max(80).optional(),
+    socialChannel: socialChannelEnum.default("TIKTOK"),
+    subIds: z.array(z.string().trim().min(2).max(40)).min(1).max(6),
+  })
+  .strict();
+
+/**
+ * Generates up to 6 post-tagged (subId) /go/ links in one batch for a multi-post campaign launch.
+ * Strictly 0 EUR / 0 RU.
+ */
+export async function createBatchSubIdLinks(user: User, input: unknown) {
+  const value = batchSubIdSchema.parse(input);
+  const uniqueTags = Array.from(
+    new Set(
+      value.subIds
+        .map((raw) =>
+          raw
+            .trim()
+            .toLowerCase()
+            .replace(/[^a-z0-9_-]+/g, "-")
+            .replace(/^[-_]+|[-_]+$/g, ""),
+        )
+        .filter((t) => t.length >= 2 && t.length <= 40),
+    ),
+  ).slice(0, 6);
+  assert(
+    uniqueTags.length >= 1,
+    "INVALID_SUB_ID",
+    "Provide at least one valid post tag (2-40 lowercase alphanumeric characters).",
+    400,
+  );
+
+  const created: { id: string; slug: string; url: string; subId: string; socialChannel: string }[] =
+    [];
+  for (const tag of uniqueTags) {
+    const link = await createShareLink(user, {
+      surface: value.surface,
+      ...(value.targetId ? { targetId: value.targetId } : {}),
+      socialChannel: value.socialChannel,
+      subId: tag,
+    });
+    const row = await db.shareLink.findUnique({
+      where: { slug: link.slug },
+      select: { id: true },
+    });
+    created.push({
+      id: row?.id ?? link.slug,
+      slug: link.slug,
+      url: link.url,
+      subId: link.subId ?? tag,
+      socialChannel: link.socialChannel,
+    });
+  }
+  return { items: created, links: created };
+}
+
+/** Deactivates (archives) an owned ShareLink so stale links stop cluttering the studio table. */
+export async function archiveShareLink(user: User, shareLinkId: string) {
+  const existing = await db.shareLink.findUnique({ where: { id: shareLinkId } });
+  assert(
+    existing && existing.ownerId === user.id,
+    "SHARE_LINK_NOT_FOUND",
+    "This tracked promotion link could not be found.",
+    404,
+  );
+  await db.shareLink.update({
+    where: { id: existing.id },
+    data: { active: false },
+  });
+  return { archived: true, id: existing.id };
+}
+
+function escapePromoCsv(val: string | number | bigint): string {
+  const str = String(val).replace(/\r?\n/g, " ");
+  const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+  return /[",]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+}
+
+/** Builds a formula-safe RFC 4180 CSV export of creator Post-Tag (subId) & social channel analytics. */
+export async function exportSubIdAnalyticsCsv(user: User): Promise<string> {
+  const [subIds, channels] = await Promise.all([
+    getSubIdAnalytics(user.id),
+    getChannelAnalytics(user.id),
+  ]);
+  const lines: string[] = [
+    "type,key,channel,offer,url,clicks,sessions,validated_actions,conversion_rate_pct,creator_ru_micros",
+  ];
+  for (const row of subIds) {
+    lines.push(
+      [
+        "subId",
+        row.subId,
+        row.socialChannel,
+        row.campaignName || row.source,
+        row.url,
+        row.clicks,
+        row.clicks,
+        row.validatedActions,
+        row.conversionRatePct,
+        row.creatorRuMicros,
+      ]
+        .map(escapePromoCsv)
+        .join(","),
+    );
+  }
+  for (const row of channels) {
+    lines.push(
+      [
+        "channel",
+        row.channel,
+        row.channel,
+        "ALL",
+        "",
+        row.visits,
+        row.sessions,
+        row.validatedActions,
+        row.conversionRatePct,
+        row.creatorRuMicros,
+      ]
+        .map(escapePromoCsv)
+        .join(","),
+    );
+  }
+  return `${lines.join("\r\n")}\r\n`;
 }
 
 const quickStartSchema = z

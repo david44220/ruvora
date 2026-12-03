@@ -24,23 +24,23 @@ import {
   channelLabel,
   type SocialChannel,
 } from "@/lib/social-channels";
-import { Empty, Eyebrow, Loading, Notice } from "./ui";
+import { Empty, Eyebrow, Loading, Notice, Skeleton } from "./ui";
 import { PageTitle, Stat } from "./workspace-ui";
 import type { PromoteHubData, PromoteTab, ReferralFunnelData } from "./promote/types";
 
 export type { ReferralFunnelData };
 
 const PromoteStudioTab = dynamic(() => import("./promote/PromoteStudioTab"), {
-  loading: () => <Loading />,
+  loading: () => <Skeleton rows={3} />,
 });
 const PromotePacksTab = dynamic(() => import("./promote/PromotePacksTab"), {
-  loading: () => <Loading />,
+  loading: () => <Skeleton rows={3} />,
 });
 const PromoteAudienceTab = dynamic(() => import("./promote/PromoteAudienceTab"), {
-  loading: () => <Loading />,
+  loading: () => <Skeleton rows={3} />,
 });
 const PromoteStatsTab = dynamic(() => import("./promote/PromoteStatsTab"), {
-  loading: () => <Loading />,
+  loading: () => <Skeleton rows={3} />,
 });
 
 function parsePromoteTab(raw: string | null): PromoteTab | null {

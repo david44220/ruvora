@@ -1,5 +1,6 @@
 "use client";
-import { useRef, useState, type FormEvent } from "react";
+import dynamic from "next/dynamic";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   Plus,
   ArrowUpRight,
@@ -23,21 +24,32 @@ import { api, minorMoney, ruNumber } from "@/lib/api";
 import { useAction, useResource } from "@/lib/hooks";
 import { type Campaign, type Dashboard } from "@/lib/types";
 import { CAMPAIGN_TEMPLATES, type CampaignTemplatePreset } from "@/lib/campaign-templates";
-import { Notice, Status, Empty, Loading } from "./ui";
+import { Notice, Status, Empty, Loading, Skeleton } from "./ui";
 import { PageTitle, Stat } from "./workspace-ui";
-import { AdvertiserAnalytics, TrackedShare } from "./growth";
+import { TrackedShare } from "./growth";
 import type { ManagedEvent } from "./event-studio";
 import { useDashboard } from "./app-context";
-import { AdvertiserIntegrationsHub, WorkspaceTeamPanel } from "./pass04-advertiser";
 import { PromoQrBox } from "./pass04-creator";
 import { CreatorInvitationsAndUgcPanel } from "./pass05-creator";
-import {
-  CreatorDirectoryPanel,
-  MonthlyInvoicePdfBar,
-  UgcDeliverablesInboxPanel,
-  WorkspaceSwitcherBar,
-} from "./pass05-advertiser";
-import { CampaignTopUpBox, WorkspaceAuditLogPanel } from "./pass10-advertiser-pro";
+import { WorkspaceSwitcherBar } from "./pass05-advertiser";
+import { CampaignTopUpBox } from "./pass10-advertiser-pro";
+
+const AdvertiserCampaignsTab = dynamic(
+  () => import("./advertiser/AdvertiserCampaignsTab").then((m) => m.AdvertiserCampaignsTab),
+  { loading: () => <Skeleton rows={3} /> },
+);
+const AdvertiserCreatorsTab = dynamic(
+  () => import("./advertiser/AdvertiserCreatorsTab").then((m) => m.AdvertiserCreatorsTab),
+  { loading: () => <Skeleton rows={2} /> },
+);
+const AdvertiserAnalyticsTab = dynamic(
+  () => import("./advertiser/AdvertiserAnalyticsTab").then((m) => m.AdvertiserAnalyticsTab),
+  { loading: () => <Skeleton rows={2} /> },
+);
+const AdvertiserOpsTab = dynamic(
+  () => import("./advertiser/AdvertiserOpsTab").then((m) => m.AdvertiserOpsTab),
+  { loading: () => <Skeleton rows={3} /> },
+);
 
 const TARGET_PLATFORMS = ["Instagram", "TikTok", "YouTube", "Twitch", "X", "Discord"] as const;
 
@@ -706,7 +718,7 @@ export function CampaignForm({
     </section>
   );
 }
-function CampaignCard({
+export function CampaignCard({
   campaign,
   fundingEnabled,
   workspaceId,
@@ -894,6 +906,15 @@ function CampaignCard({
     </article>
   );
 }
+type AdvertiserTabKey = "campaigns" | "creators" | "analytics" | "ops";
+const ADVERTISER_TABS: readonly AdvertiserTabKey[] = ["campaigns", "creators", "analytics", "ops"];
+
+function parseAdvertiserTab(raw: string | null): AdvertiserTabKey {
+  return raw && (ADVERTISER_TABS as readonly string[]).includes(raw)
+    ? (raw as AdvertiserTabKey)
+    : "campaigns";
+}
+
 export function AdvertiserScreen({
   data,
   reload,
@@ -904,6 +925,29 @@ export function AdvertiserScreen({
   const { t, locale } = useLocale();
   const [creating, setCreating] = useState(false);
   const [selectedWorkspaceId, setSelectedWorkspaceId] = useState<string>(data.user.id);
+  const [activeTab, setActiveTab] = useState<AdvertiserTabKey>(() => {
+    if (typeof window === "undefined") return "campaigns";
+    return parseAdvertiserTab(new URLSearchParams(window.location.search).get("tab"));
+  });
+
+  useEffect(() => {
+    function onCustomTab(e: Event) {
+      const detail = (e as CustomEvent<{ tab?: string }>).detail;
+      if (detail?.tab) setActiveTab(parseAdvertiserTab(detail.tab));
+    }
+    window.addEventListener("ruvora:advertiser-tab", onCustomTab);
+    return () => window.removeEventListener("ruvora:advertiser-tab", onCustomTab);
+  }, []);
+
+  function switchTab(next: AdvertiserTabKey) {
+    setActiveTab(next);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      url.searchParams.set("tab", next);
+      window.history.replaceState(null, "", url.pathname + url.search);
+    }
+  }
+
   const isDelegated = selectedWorkspaceId !== data.user.id;
   const delegatedCampaigns = useResource<{ campaigns: Campaign[] }>(
     `/campaigns?workspaceId=${encodeURIComponent(selectedWorkspaceId)}`,
@@ -919,10 +963,24 @@ export function AdvertiserScreen({
   const ru = data.rewardUnits
     .filter((r) => r.category === "ADVERTISER" && r.state === "VALIDATED")
     .reduce((sum, r) => sum + BigInt(r._sum.amountMicros), 0n);
+
+  const tabMeta: { key: AdvertiserTabKey; labelKey: MessageKey }[] = [
+    { key: "campaigns", labelKey: "p12AdvTabCampaigns" },
+    { key: "creators", labelKey: "p12AdvTabCreators" },
+    { key: "analytics", labelKey: "p12AdvTabAnalytics" },
+    { key: "ops", labelKey: "p12AdvTabOps" },
+  ];
+
   return (
     <>
       <PageTitle title={t("campaignManager")} description={t("advertiserIntro")}>
-        <button className="button button-small" onClick={() => setCreating(!creating)}>
+        <button
+          className="button button-small"
+          onClick={() => {
+            if (activeTab !== "campaigns") switchTab("campaigns");
+            setCreating((v) => !v);
+          }}
+        >
           {t(creating ? "close" : "createCampaign")}
           <Plus size={16} />
         </button>
@@ -952,37 +1010,48 @@ export function AdvertiserScreen({
           icon={<Check />}
         />
       </div>
-      <AdvertiserAnalytics />
-      <MonthlyInvoicePdfBar workspaceId={selectedWorkspaceId} />
-      {creating && (
-        <CampaignForm
+
+      <nav
+        className="promote-tabs advertiser-tabs"
+        role="tablist"
+        aria-label={t("campaignManager")}
+        data-testid="advertiser-tabs"
+      >
+        {tabMeta.map((tab) => (
+          <button
+            key={tab.key}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === tab.key}
+            className={`promote-tab ${activeTab === tab.key ? "is-active" : ""}`}
+            onClick={() => switchTab(tab.key)}
+            data-testid={`adv-tab-${tab.key}`}
+          >
+            {t(tab.labelKey)}
+          </button>
+        ))}
+      </nav>
+
+      {activeTab === "campaigns" && (
+        <AdvertiserCampaignsTab
+          campaigns={displayedCampaigns}
+          creating={creating}
+          fundingEnabled={data.fundingEnabled}
           workspaceId={selectedWorkspaceId}
           onCreated={() => {
             setCreating(false);
             void refreshAll();
           }}
+          reload={refreshAll}
         />
       )}
-      {!displayedCampaigns.length ? (
-        <Empty>{t("noRecords")}</Empty>
-      ) : (
-        <div className="campaign-grid">
-          {displayedCampaigns.map((c) => (
-            <CampaignCard
-              key={c.id}
-              campaign={c}
-              fundingEnabled={data.fundingEnabled}
-              workspaceId={selectedWorkspaceId}
-              reload={refreshAll}
-            />
-          ))}
-        </div>
+      {activeTab === "creators" && (
+        <AdvertiserCreatorsTab campaigns={displayedCampaigns} workspaceId={selectedWorkspaceId} />
       )}
-      <CreatorDirectoryPanel campaigns={displayedCampaigns} workspaceId={selectedWorkspaceId} />
-      <UgcDeliverablesInboxPanel workspaceId={selectedWorkspaceId} />
-      <AdvertiserIntegrationsHub campaigns={displayedCampaigns} workspaceId={selectedWorkspaceId} />
-      <WorkspaceTeamPanel />
-      <WorkspaceAuditLogPanel workspaceId={selectedWorkspaceId} />
+      {activeTab === "analytics" && <AdvertiserAnalyticsTab workspaceId={selectedWorkspaceId} />}
+      {activeTab === "ops" && (
+        <AdvertiserOpsTab campaigns={displayedCampaigns} workspaceId={selectedWorkspaceId} />
+      )}
     </>
   );
 }
