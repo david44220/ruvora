@@ -90,10 +90,32 @@ export async function getDashboard(user: User) {
     remainingMinor: balanceMap.get(`campaign:${campaign.id}`) ?? 0n,
     validatedCount: validatedMap.get(campaign.id) ?? 0,
   }));
-  const [pendingInvitations, pendingAdminReviews] = await Promise.all([
+  const now = new Date();
+  const fourteenDaysAgo = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - 13, 0, 0, 0, 0),
+  );
+  const [
+    pendingInvitations,
+    pendingBrandInquiries,
+    pendingAdminReviews,
+    pendingUgcReview,
+    trackedLinksCount,
+    collectionsCount,
+    postPlansCount,
+    nextPostPlan,
+    recentGrowth,
+    recentSessions,
+    recentValidated,
+    savedLowBudgetCount,
+    palettePacks,
+    palettePromos,
+    paletteSubIds,
+    monthlyGoal,
+  ] = await Promise.all([
     user.roles.includes("CREATOR")
       ? db.campaignInvitation.count({ where: { creatorId: user.id, state: "PENDING" } })
       : Promise.resolve(0),
+    db.brandInquiry.count({ where: { creatorId: user.id, status: "NEW" } }),
     user.roles.includes("ADMIN")
       ? Promise.all([
           db.campaign.count({ where: { state: "PENDING_REVIEW" } }),
@@ -101,7 +123,98 @@ export async function getDashboard(user: User) {
           db.payoutRequest.count({ where: { state: "REQUESTED" } }),
         ]).then(([c, a, p]) => c + a + p)
       : Promise.resolve(0),
+    db.ugcDeliverable.count({
+      where: {
+        OR: [{ creatorId: user.id }, { campaign: { advertiserId: user.id } }],
+        state: { in: ["APPLIED", "DRAFT_SUBMITTED"] },
+      },
+    }),
+    db.shareLink.count({ where: { ownerId: user.id, active: true } }),
+    db.creatorCollection.count({ where: { creatorId: user.id, published: true } }),
+    db.creatorPostPlan.count({ where: { userId: user.id } }),
+    db.creatorPostPlan.findFirst({
+      where: { userId: user.id, status: "PLANNED", scheduledFor: { gte: now } },
+      orderBy: { scheduledFor: "asc" },
+      select: { id: true, title: true, scheduledFor: true, socialChannel: true },
+    }),
+    db.growthEvent.findMany({
+      where: {
+        creatorId: user.id,
+        type: { in: ["PROFILE_VIEW", "EVENT_SHARE"] },
+        occurredAt: { gte: fourteenDaysAgo },
+      },
+      select: { occurredAt: true },
+    }),
+    db.attributionContext.findMany({
+      where: { creatorId: user.id, firstTouchAt: { gte: fourteenDaysAgo } },
+      select: { firstTouchAt: true },
+    }),
+    db.activity.findMany({
+      where: {
+        OR: [{ userId: user.id }, { creatorId: user.id }],
+        state: "VALIDATED",
+        validatedAt: { gte: fourteenDaysAgo },
+      },
+      select: { validatedAt: true },
+    }),
+    db.savedCampaign.count({
+      where: { userId: user.id, lowCapacityNotifiedAt: { not: null } },
+    }),
+    db.creatorCollection.findMany({
+      where: { creatorId: user.id, published: true },
+      orderBy: { updatedAt: "desc" },
+      take: 8,
+      select: { id: true, slug: true, title: true },
+    }),
+    db.promoCode.findMany({
+      where: { creatorId: user.id, active: true },
+      orderBy: { createdAt: "desc" },
+      take: 8,
+      include: { campaign: { select: { name: true } } },
+    }),
+    db.shareLink.findMany({
+      where: { ownerId: user.id, active: true, subId: { not: null } },
+      orderBy: { createdAt: "desc" },
+      take: 8,
+      select: { id: true, subId: true, slug: true, customSlug: true, socialChannel: true },
+    }),
+    import("./goals").then((m) => m.getCreatorGoalProgress(user.id, now)),
   ]);
+
+  // Build 14-day UTC sparkline series
+  const sparkMap = new Map<string, { clicks: number; sessions: number; validated: number }>();
+  const dayKeys: string[] = [];
+  for (let i = 13; i >= 0; i--) {
+    const d = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - i, 0, 0, 0, 0),
+    );
+    const key = d.toISOString().slice(0, 10);
+    dayKeys.push(key);
+    sparkMap.set(key, { clicks: 0, sessions: 0, validated: 0 });
+  }
+  for (const ev of recentGrowth) {
+    const entry = sparkMap.get(ev.occurredAt.toISOString().slice(0, 10));
+    if (entry) entry.clicks += 1;
+  }
+  for (const ctx of recentSessions) {
+    const entry = sparkMap.get(ctx.firstTouchAt.toISOString().slice(0, 10));
+    if (entry) entry.sessions += 1;
+  }
+  for (const act of recentValidated) {
+    if (!act.validatedAt) continue;
+    const entry = sparkMap.get(act.validatedAt.toISOString().slice(0, 10));
+    if (entry) entry.validated += 1;
+  }
+
+  const checklistFlags = {
+    hasProfileAndAvatar: Boolean(user.handle && user.onboarded),
+    hasVerifiedAudience: user.audienceStatus === "VERIFIED",
+    hasTrackedLink: trackedLinksCount > 0,
+    hasCollectionPack: collectionsCount > 0,
+    hasPostPlan: postPlansCount > 0,
+  };
+  const completedCount = Object.values(checklistFlags).filter(Boolean).length;
+
   return {
     user: publicUser(user),
     isDemo:
@@ -131,8 +244,58 @@ export async function getDashboard(user: User) {
     unreadNotifications,
     navBadges: {
       pendingInvitations,
+      pendingBrandInquiries,
       pendingAdminReviews,
       unreadNotifications,
+    },
+    cockpit: {
+      checklist: {
+        ...checklistFlags,
+        completedCount,
+        totalCount: 5,
+      },
+      sparkline14d: dayKeys.map((date) => ({
+        date,
+        ...sparkMap.get(date)!,
+      })),
+      priorities: {
+        pendingInvitations,
+        newBrandInquiries: pendingBrandInquiries,
+        pendingUgcReview,
+        lowBudgetSavedOffers: savedLowBudgetCount,
+        nextPostPlan: nextPostPlan
+          ? {
+              id: nextPostPlan.id,
+              title: nextPostPlan.title,
+              scheduledFor: nextPostPlan.scheduledFor.toISOString(),
+              socialChannel: nextPostPlan.socialChannel,
+            }
+          : null,
+      },
+      goal: monthlyGoal,
+    },
+    paletteMeta: {
+      packs: user.handle
+        ? palettePacks.map((p) => ({
+            id: p.id,
+            slug: p.slug,
+            title: p.title,
+            url: `/c/${user.handle}/${p.slug}`,
+          }))
+        : [],
+      promoCodes: palettePromos.map((p) => ({
+        code: p.code,
+        campaignId: p.campaignId,
+        campaignName: p.campaign.name,
+      })),
+      subIds: paletteSubIds
+        .filter((s): s is typeof s & { subId: string } => Boolean(s.subId))
+        .map((s) => ({
+          id: s.id,
+          subId: s.subId,
+          url: `/go/${s.customSlug || s.slug}`,
+          socialChannel: s.socialChannel,
+        })),
     },
     walletMeta: {
       microPayoutThresholdMinor: "500",

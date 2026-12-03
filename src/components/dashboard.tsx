@@ -32,6 +32,7 @@ import { api, minorMoney, ruNumber } from "@/lib/api";
 import { useResource } from "@/lib/hooks";
 import { type User, type Dashboard, type RuvoraEvent } from "@/lib/types";
 import {
+  AvatarBadge,
   Brand,
   LanguageSwitch,
   Eyebrow,
@@ -39,6 +40,7 @@ import {
   ButtonLink,
   Notice,
   Loading,
+  Skeleton,
   Empty,
   Status,
 } from "./ui";
@@ -55,6 +57,7 @@ import { CreatorAnalytics } from "./growth";
 import { ProfileModulesEditor } from "./profile-modules";
 import { NotificationsBell } from "./notifications-bell";
 import { CommandPalette } from "./pass10-command-palette";
+import { BrandInquiriesInboxPanel, OverviewCockpit } from "./pass12-cockpit";
 import {
   AudienceVerificationCard,
   CreatorPromoCodesPanel,
@@ -63,23 +66,23 @@ import {
 } from "./pass04-creator";
 
 const PromoteHubScreen = dynamic(() => import("./pass06-promote").then((m) => m.PromoteHubScreen), {
-  loading: () => <Loading />,
+  loading: () => <Skeleton rows={3} />,
 });
 const AdvertiserScreen = dynamic(() => import("./campaigns").then((m) => m.AdvertiserScreen), {
-  loading: () => <Loading />,
+  loading: () => <Skeleton rows={3} />,
 });
 const OpportunitiesScreen = dynamic(
   () => import("./campaigns").then((m) => m.OpportunitiesScreen),
-  { loading: () => <Loading /> },
+  { loading: () => <Skeleton rows={3} /> },
 );
 const EventStudio = dynamic(() => import("./event-studio").then((m) => m.EventStudio), {
-  loading: () => <Loading />,
+  loading: () => <Skeleton rows={2} />,
 });
 const SecurityScreen = dynamic(() => import("./security").then((m) => m.SecurityScreen), {
-  loading: () => <Loading />,
+  loading: () => <Skeleton rows={2} />,
 });
 const ReferralsScreen = dynamic(() => import("./growth").then((m) => m.ReferralsScreen), {
-  loading: () => <Loading />,
+  loading: () => <Skeleton rows={2} />,
 });
 
 interface NavItem {
@@ -135,6 +138,7 @@ export function AppShell({
           key: "creatorStudio",
           icon: <Fingerprint key="c" />,
           visible: user.roles.includes("CREATOR"),
+          badge: badges?.pendingBrandInquiries ?? 0,
         },
         { href: "/app/referrals", key: "p2Referrals", icon: <Users key="rf" />, visible: true },
         { href: "/app/wallet", key: "rewards", icon: <Wallet key="w" />, visible: true },
@@ -187,6 +191,7 @@ export function AppShell({
     router.push("/login");
     router.refresh();
   }
+  const activeUser = resource.data?.user ?? user;
   return (
     <AppContext.Provider value={{ data: resource.data, reload: resource.reload }}>
       <div className="app-layout">
@@ -223,10 +228,14 @@ export function AppShell({
               {t("logout")}
             </button>
             <div className="sidebar-profile">
-              <span className="avatar">{user.displayName.substring(0, 2).toLowerCase()}</span>
+              <AvatarBadge
+                avatarUrl={activeUser.avatarUrl}
+                name={activeUser.displayName}
+                size={38}
+              />
               <div>
-                <strong>{user.displayName}</strong>
-                <small>@{user.handle}</small>
+                <strong>{activeUser.displayName}</strong>
+                <small>@{activeUser.handle}</small>
               </div>
             </div>
           </div>
@@ -243,13 +252,17 @@ export function AppShell({
             </button>
             <span>{t(current)}</span>
             <div className="topbar-actions">
-              <CommandPalette user={user} campaigns={resource.data?.campaigns ?? []} />
+              <CommandPalette
+                user={activeUser}
+                campaigns={resource.data?.campaigns ?? []}
+                paletteMeta={resource.data?.paletteMeta}
+              />
               <NotificationsBell
                 initialUnread={resource.data?.unreadNotifications ?? 0}
                 onChanged={() => void resource.reload()}
               />
-              {user.handle && (
-                <Link className="topbar-profile-link" href={`/@${user.handle}`}>
+              {activeUser.handle && (
+                <Link className="topbar-profile-link" href={`/@${activeUser.handle}`}>
                   {t("openProfile")}
                   <ArrowUpRight size={15} />
                 </Link>
@@ -297,6 +310,7 @@ function OverviewScreen({ data, reload }: { data: Dashboard; reload: () => Promi
         description={t("dashboardIntro")}
       />
       <Stats data={data} />
+      {data.cockpit && <OverviewCockpit cockpit={data.cockpit} onReload={() => void reload()} />}
       <div className="dashboard-grid">
         <div className="dashboard-feature">
           <Orb size={350} loading="eager" />
@@ -314,7 +328,7 @@ function OverviewScreen({ data, reload }: { data: Dashboard; reload: () => Promi
         </div>
         <div className="quick-profile">
           <div className="quick-profile-top">
-            <span className="avatar">{data.user.displayName.substring(0, 2).toLowerCase()}</span>
+            <AvatarBadge avatarUrl={data.user.avatarUrl} name={data.user.displayName} size={44} />
             <div>
               <h3>{data.user.displayName}</h3>
               <p className="handle">@{data.user.handle}</p>
@@ -394,6 +408,7 @@ function CreatorScreen({ data, reload }: { data: Dashboard; reload: () => Promis
           icon={<CircleDollarSign />}
         />
       </div>
+      <BrandInquiriesInboxPanel onChanged={() => void reload()} />
       <AudienceVerificationCard data={data} reload={reload} />
       <MediaKitAndLinksPanel handle={data.user.handle} customLinks={data.user.customLinks ?? []} />
       <CreatorPromoCodesPanel handle={data.user.handle} />

@@ -106,6 +106,10 @@ export interface BroadcastItem {
   subject: string;
   message: string;
   locale: string;
+  status?: string;
+  sourceFilter?: string;
+  scheduledFor?: string | null;
+  sentAt?: string | null;
   recipientCount: number;
   queuedCount: number;
   targetUrl: string;
@@ -154,6 +158,7 @@ export interface PromoteHubData {
   collections?: CreatorCollectionSummary[];
   audience?: AudienceSummaryData;
   broadcasts?: AudienceBroadcastSummary;
+  goal?: import("@/lib/types").CreatorGoalProgress;
 }
 
 export const MATCH_REASON_LABELS: Record<string, MessageKey> = {

@@ -20,13 +20,26 @@ import { useLocale } from "@/i18n/provider";
 import { api, minorMoney } from "@/lib/api";
 import { useResource, useAction } from "@/lib/hooks";
 import { type RuvoraEvent, type EventDetail } from "@/lib/types";
-import { PublicNav, Footer, Orb, Brand, Eyebrow, Notice, Loading, Empty, ButtonLink } from "./ui";
+import {
+  AvatarBadge,
+  PublicNav,
+  Footer,
+  Orb,
+  Brand,
+  Eyebrow,
+  Notice,
+  Loading,
+  Empty,
+  ButtonLink,
+} from "./ui";
 import { TrackedShare } from "./growth";
 import { defaultProfileModules } from "./profile-modules";
 import type { ProfileModule } from "@/lib/types";
 import type { MessageKey } from "@/i18n/messages";
 import { EventCard } from "./workspace-ui";
 import { PublicAudienceCaptureCard } from "./pass09-collections";
+import { PublicBrandInquiryBox, ShareQrModalButton } from "./pass12-visibility";
+import { useToast } from "./toast";
 export interface PublicProfileData {
   entry?: { slug: string; url: string } | null;
   referralEntry?: { slug: string; url: string } | null;
@@ -72,6 +85,8 @@ export interface PublicProfileData {
     category: string;
     city?: string | null;
     profileTheme?: string | null;
+    avatarUrl?: string | null;
+    brandInquiriesEnabled?: boolean;
     audienceStatus?: string;
     audienceVerifiedPlatform?: string | null;
     audienceCaptureEnabled?: boolean;
@@ -95,8 +110,12 @@ export function PublicProfile({
   canonicalUrl: string;
 }) {
   const { t, locale } = useLocale();
+  const { showToast } = useToast();
   const p = data.profile;
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<"all" | "links" | "offers" | "packs" | "events">(
+    "all",
+  );
   const tracked = useRef(false);
   useEffect(() => {
     if (tracked.current || !data.entry) return;
@@ -133,6 +152,14 @@ export function PublicProfile({
     bucket.push(item);
     showcaseGroups.set(item.collectionName, bucket);
   }
+  const filteredModules = modules.filter((module) => {
+    if (!module.visible) return false;
+    if (activeTab === "all") return true;
+    if (activeTab === "links") return module.type === "LINKS" || module.type === "SOCIALS";
+    if (activeTab === "offers") return module.type === "OPPORTUNITY";
+    if (activeTab === "events") return module.type === "EVENT";
+    return false;
+  });
   return (
     <>
       <PublicNav />
@@ -150,8 +177,13 @@ export function PublicProfile({
               <span className="tag">{t("linkBrand")}</span>
             </div>
             <div className="public-profile-content">
-              <div className="avatar avatar-large">
-                {p.displayName.substring(0, 2).toLowerCase()}
+              <div className="avatar avatar-large avatar-with-image">
+                <AvatarBadge
+                  avatarUrl={p.avatarUrl}
+                  name={p.displayName}
+                  size={84}
+                  className="avatar-hero-fill"
+                />
                 <span>
                   <Sparkles size={14} />
                 </span>
@@ -194,220 +226,252 @@ export function PublicProfile({
                   {t("p7MediaKitBtn")}
                   <ArrowUpRight size={13} />
                 </a>
+                <ShareQrModalButton path={`/@${p.handle}`} title={p.displayName} compact />
               </div>
               <p className="field-hint">
                 {isVerified
                   ? `${t("p4AudienceVerifiedBadge")}${p.audienceVerifiedPlatform ? ` · ${p.audienceVerifiedPlatform}` : ""}`
                   : t("selfDeclared")}
               </p>
-              {modules
-                .filter((module) => module.visible)
-                .map((module) => (
-                  <section
-                    key={module.type}
-                    className={"public-module public-module-" + module.type.toLowerCase()}
+              <div
+                className="profile-filter-tabs"
+                role="tablist"
+                aria-label={p.displayName}
+                data-testid="public-profile-tabs"
+              >
+                {(
+                  [
+                    { id: "all", key: "p12ProfileTabAll" },
+                    { id: "links", key: "p12ProfileTabLinks" },
+                    { id: "offers", key: "p12ProfileTabOffers" },
+                    { id: "packs", key: "p12ProfileTabPacks" },
+                    { id: "events", key: "p12ProfileTabEvents" },
+                  ] as const
+                ).map((tabItem) => (
+                  <button
+                    key={tabItem.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === tabItem.id}
+                    className={`pill-btn ${activeTab === tabItem.id ? "is-active" : ""}`}
+                    onClick={() => setActiveTab(tabItem.id)}
                   >
-                    {module.type === "SOCIALS" && (
-                      <div className="social-icons">
-                        {p.socialLinks.map((social, i) => (
+                    {t(tabItem.key)}
+                  </button>
+                ))}
+              </div>
+              {filteredModules.map((module) => (
+                <section
+                  key={module.type}
+                  className={"public-module public-module-" + module.type.toLowerCase()}
+                >
+                  {module.type === "SOCIALS" && (
+                    <div className="social-icons">
+                      {p.socialLinks.map((social, i) => (
+                        <a
+                          key={i}
+                          href={social.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={social.platform}
+                          className="text-link"
+                        >
+                          {social.platform}
+                          <ArrowUpRight size={13} />
+                        </a>
+                      ))}
+                    </div>
+                  )}
+                  {module.type === "LINKS" &&
+                    (p.customLinks.length ? (
+                      p.customLinks.map((link, i) => {
+                        const linkId = link.id || `legacy_${i}`;
+                        return (
                           <a
-                            key={i}
-                            href={social.url}
+                            className={`profile-link ${link.pinned ? "profile-link-pinned" : ""}`}
+                            key={linkId}
+                            href={link.url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            aria-label={social.platform}
-                            className="text-link"
+                            onClick={() => trackCustomLinkClick(linkId)}
                           >
-                            {social.platform}
-                            <ArrowUpRight size={13} />
-                          </a>
-                        ))}
-                      </div>
-                    )}
-                    {module.type === "LINKS" &&
-                      (p.customLinks.length ? (
-                        p.customLinks.map((link, i) => {
-                          const linkId = link.id || `legacy_${i}`;
-                          return (
-                            <a
-                              className={`profile-link ${link.pinned ? "profile-link-pinned" : ""}`}
-                              key={linkId}
-                              href={link.url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              onClick={() => trackCustomLinkClick(linkId)}
-                            >
-                              <span>
-                                <span className="link-icon">
-                                  {link.pinned ? <Pin size={18} /> : <Link2 size={19} />}
-                                </span>
-                                {link.title}
-                                {link.pinned && (
-                                  <small className="tag">{t("p7LinkPinnedBadge")}</small>
-                                )}
+                            <span>
+                              <span className="link-icon">
+                                {link.pinned ? <Pin size={18} /> : <Link2 size={19} />}
                               </span>
-                              <ArrowUpRight size={19} />
-                            </a>
-                          );
-                        })
-                      ) : (
-                        <p className="panel-description">{t("noLinks")}</p>
-                      ))}
-                    {module.type === "OPPORTUNITY" && data.entry && (
-                      <div className="featured-opportunities">
-                        {showcaseItems.length > 0 && (
-                          <div className="public-showcase-wrap">
-                            <Eyebrow>{t("p6PublicShowcaseEyebrow")}</Eyebrow>
-                            {[...showcaseGroups.entries()].map(([collection, items]) => (
-                              <div key={collection} className="public-showcase-group">
-                                <h3 className="public-showcase-heading">{collection}</h3>
-                                {items.map((item) => (
-                                  <article className="profile-opportunity" key={item.id}>
-                                    <div className="profile-badge-row">
-                                      <span className="tag">{t("p6PublicPartnerTag")}</span>
-                                      <span className="tag">
-                                        {t(("objective" + item.objective) as MessageKey)}
-                                      </span>
-                                    </div>
-                                    <h3>{item.name}</h3>
-                                    {item.creatorNote ? (
-                                      <p className="public-creator-note">
-                                        <strong>{t("p6PublicCreatorNoteLabel")}:</strong>{" "}
-                                        {item.creatorNote}
-                                      </p>
-                                    ) : (
-                                      <p>{item.description || t("p2OpportunityIntro")}</p>
-                                    )}
-                                    {item.promoCode && (
-                                      <button
-                                        type="button"
-                                        className="promo-inline-pill"
-                                        onClick={() => {
-                                          void navigator.clipboard.writeText(item.promoCode!);
-                                          setCopiedCode(item.promoCode!);
-                                        }}
-                                      >
-                                        <span>
-                                          {t("p4PromoCodeLabel")}: <strong>{item.promoCode}</strong>
-                                        </span>
-                                        <Copy size={13} />
-                                        {copiedCode === item.promoCode && (
-                                          <small>{t("p4PromoCopied")}</small>
-                                        )}
-                                      </button>
-                                    )}
-                                    <Link href={item.url} className="button button-small">
-                                      {t("p2ExploreOpportunity")}
-                                      <ArrowUpRight size={16} />
-                                    </Link>
-                                    {item.disclosureNote && <small>{item.disclosureNote}</small>}
-                                    {item.isDemo && <small>{t("development")}</small>}
-                                  </article>
-                                ))}
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                        {extraOpportunities.length > 0 && (
-                          <>
-                            <Eyebrow>{t("p2Opportunity")}</Eyebrow>
-                            {extraOpportunities.map((c) => (
-                              <article className="profile-opportunity" key={c.id}>
-                                <div className="profile-badge-row">
-                                  <span className="tag">{t("p6PublicPartnerTag")}</span>
-                                  <span className="tag">
-                                    {t(("objective" + c.objective) as MessageKey)}
-                                  </span>
-                                </div>
-                                <h3>{c.name}</h3>
-                                <p>{c.description || t("p2OpportunityIntro")}</p>
-                                {c.promoCode && (
-                                  <button
-                                    type="button"
-                                    className="promo-inline-pill"
-                                    onClick={() => {
-                                      void navigator.clipboard.writeText(c.promoCode!);
-                                      setCopiedCode(c.promoCode!);
-                                    }}
-                                  >
-                                    <span>
-                                      {t("p4PromoCodeLabel")}: <strong>{c.promoCode}</strong>
+                              {link.title}
+                              {link.pinned && (
+                                <small className="tag">{t("p7LinkPinnedBadge")}</small>
+                              )}
+                            </span>
+                            <ArrowUpRight size={19} />
+                          </a>
+                        );
+                      })
+                    ) : (
+                      <p className="panel-description">{t("noLinks")}</p>
+                    ))}
+                  {module.type === "OPPORTUNITY" && data.entry && (
+                    <div className="featured-opportunities">
+                      {showcaseItems.length > 0 && (
+                        <div className="public-showcase-wrap">
+                          <Eyebrow>{t("p6PublicShowcaseEyebrow")}</Eyebrow>
+                          {[...showcaseGroups.entries()].map(([collection, items]) => (
+                            <div key={collection} className="public-showcase-group">
+                              <h3 className="public-showcase-heading">{collection}</h3>
+                              {items.map((item) => (
+                                <article className="profile-opportunity" key={item.id}>
+                                  <div className="profile-badge-row">
+                                    <span className="tag">{t("p6PublicPartnerTag")}</span>
+                                    <span className="tag">
+                                      {t(("objective" + item.objective) as MessageKey)}
                                     </span>
-                                    <Copy size={13} />
-                                    {copiedCode === c.promoCode && (
-                                      <small>{t("p4PromoCopied")}</small>
-                                    )}
-                                  </button>
-                                )}
-                                <Link href={c.url} className="button button-small">
-                                  {t("p2ExploreOpportunity")}
-                                  <ArrowUpRight size={16} />
-                                </Link>
-                                {c.isDemo && <small>{t("development")}</small>}
-                              </article>
-                            ))}
-                          </>
-                        )}
-                        {showcaseItems.length === 0 && extraOpportunities.length === 0 && (
-                          <>
-                            <Eyebrow>{t("p2Opportunity")}</Eyebrow>
-                            <p className="panel-description">{t("p2NoFeatured")}</p>
-                          </>
-                        )}
-                      </div>
-                    )}
-                    {module.type === "EVENT" &&
-                      data.events.map((event) => (
-                        <Link
-                          className="profile-event-mini"
-                          key={event.id}
-                          href={data.trackedEvents?.[event.id] ?? "/events/" + event.slug}
-                        >
-                          <Trophy size={27} />
-                          <div>
-                            <small>{t("eventTag")}</small>
-                            <strong>
-                              {event.localizedContent?.[locale]?.title || event.title}
-                            </strong>
-                          </div>
-                          <ArrowUpRight size={18} />
-                        </Link>
-                      ))}
-                    {module.type === "REFERRAL" && data.referralEntry && (
-                      <div className="public-viral-cta">
-                        <h3>{t("p6PublicViralTitle")}</h3>
-                        <p>{t("p6PublicViralDesc")}</p>
-                        <ButtonLink href={data.referralEntry.url}>
-                          {t("p6PublicViralCta")}
-                        </ButtonLink>
-                        <p className="field-hint">{t("p2DirectOnly")}</p>
-                      </div>
-                    )}
-                  </section>
-                ))}
-              {data.collections && data.collections.length > 0 && (
-                <section className="public-module public-collections-strip">
-                  <Eyebrow>{t("p9CollectionsEyebrow")}</Eyebrow>
-                  <div className="public-collections-grid">
-                    {data.collections.map((col) => (
-                      <Link key={col.id} href={col.url} className="profile-link">
-                        <span>
-                          <span className="link-icon">
-                            <Layers3 size={18} />
-                          </span>
-                          <span>
-                            <strong>{col.title}</strong>
-                            <small style={{ display: "block", opacity: 0.72 }}>
-                              {col.itemCount} {t("p9CollectionOffersCount")}
-                            </small>
-                          </span>
-                        </span>
+                                  </div>
+                                  <h3>{item.name}</h3>
+                                  {item.creatorNote ? (
+                                    <p className="public-creator-note">
+                                      <strong>{t("p6PublicCreatorNoteLabel")}:</strong>{" "}
+                                      {item.creatorNote}
+                                    </p>
+                                  ) : (
+                                    <p>{item.description || t("p2OpportunityIntro")}</p>
+                                  )}
+                                  {item.promoCode && (
+                                    <button
+                                      type="button"
+                                      className="promo-inline-pill"
+                                      onClick={() => {
+                                        void navigator.clipboard.writeText(item.promoCode!);
+                                        setCopiedCode(item.promoCode!);
+                                        showToast(
+                                          `${t("p12DealsCodeCopied")}: ${item.promoCode!}`,
+                                          "success",
+                                        );
+                                      }}
+                                    >
+                                      <span>
+                                        {t("p4PromoCodeLabel")}: <strong>{item.promoCode}</strong>
+                                      </span>
+                                      <Copy size={13} />
+                                      {copiedCode === item.promoCode && (
+                                        <small>{t("p4PromoCopied")}</small>
+                                      )}
+                                    </button>
+                                  )}
+                                  <Link href={item.url} className="button button-small">
+                                    {t("p2ExploreOpportunity")}
+                                    <ArrowUpRight size={16} />
+                                  </Link>
+                                  {item.disclosureNote && <small>{item.disclosureNote}</small>}
+                                  {item.isDemo && <small>{t("development")}</small>}
+                                </article>
+                              ))}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      {extraOpportunities.length > 0 && (
+                        <>
+                          <Eyebrow>{t("p2Opportunity")}</Eyebrow>
+                          {extraOpportunities.map((c) => (
+                            <article className="profile-opportunity" key={c.id}>
+                              <div className="profile-badge-row">
+                                <span className="tag">{t("p6PublicPartnerTag")}</span>
+                                <span className="tag">
+                                  {t(("objective" + c.objective) as MessageKey)}
+                                </span>
+                              </div>
+                              <h3>{c.name}</h3>
+                              <p>{c.description || t("p2OpportunityIntro")}</p>
+                              {c.promoCode && (
+                                <button
+                                  type="button"
+                                  className="promo-inline-pill"
+                                  onClick={() => {
+                                    void navigator.clipboard.writeText(c.promoCode!);
+                                    setCopiedCode(c.promoCode!);
+                                    showToast(
+                                      `${t("p12DealsCodeCopied")}: ${c.promoCode!}`,
+                                      "success",
+                                    );
+                                  }}
+                                >
+                                  <span>
+                                    {t("p4PromoCodeLabel")}: <strong>{c.promoCode}</strong>
+                                  </span>
+                                  <Copy size={13} />
+                                  {copiedCode === c.promoCode && (
+                                    <small>{t("p4PromoCopied")}</small>
+                                  )}
+                                </button>
+                              )}
+                              <Link href={c.url} className="button button-small">
+                                {t("p2ExploreOpportunity")}
+                                <ArrowUpRight size={16} />
+                              </Link>
+                              {c.isDemo && <small>{t("development")}</small>}
+                            </article>
+                          ))}
+                        </>
+                      )}
+                      {showcaseItems.length === 0 && extraOpportunities.length === 0 && (
+                        <>
+                          <Eyebrow>{t("p2Opportunity")}</Eyebrow>
+                          <p className="panel-description">{t("p2NoFeatured")}</p>
+                        </>
+                      )}
+                    </div>
+                  )}
+                  {module.type === "EVENT" &&
+                    data.events.map((event) => (
+                      <Link
+                        className="profile-event-mini"
+                        key={event.id}
+                        href={data.trackedEvents?.[event.id] ?? "/events/" + event.slug}
+                      >
+                        <Trophy size={27} />
+                        <div>
+                          <small>{t("eventTag")}</small>
+                          <strong>{event.localizedContent?.[locale]?.title || event.title}</strong>
+                        </div>
                         <ArrowUpRight size={18} />
                       </Link>
                     ))}
-                  </div>
+                  {module.type === "REFERRAL" && data.referralEntry && (
+                    <div className="public-viral-cta">
+                      <h3>{t("p6PublicViralTitle")}</h3>
+                      <p>{t("p6PublicViralDesc")}</p>
+                      <ButtonLink href={data.referralEntry.url}>{t("p6PublicViralCta")}</ButtonLink>
+                      <p className="field-hint">{t("p2DirectOnly")}</p>
+                    </div>
+                  )}
                 </section>
-              )}
+              ))}
+              {(activeTab === "all" || activeTab === "packs") &&
+                data.collections &&
+                data.collections.length > 0 && (
+                  <section className="public-module public-collections-strip">
+                    <Eyebrow>{t("p9CollectionsEyebrow")}</Eyebrow>
+                    <div className="public-collections-grid">
+                      {data.collections.map((col) => (
+                        <Link key={col.id} href={col.url} className="profile-link">
+                          <span>
+                            <span className="link-icon">
+                              <Layers3 size={18} />
+                            </span>
+                            <span>
+                              <strong>{col.title}</strong>
+                              <small style={{ display: "block", opacity: 0.72 }}>
+                                {col.itemCount} {t("p9CollectionOffersCount")}
+                              </small>
+                            </span>
+                          </span>
+                          <ArrowUpRight size={18} />
+                        </Link>
+                      ))}
+                    </div>
+                  </section>
+                )}
               {p.audienceCaptureEnabled !== false && (
                 <div className="public-module" style={{ textAlign: "left" }}>
                   <PublicAudienceCaptureCard
@@ -415,6 +479,11 @@ export function PublicProfile({
                     prompt={p.audienceCapturePrompt}
                     sourceSlug="profile"
                   />
+                </div>
+              )}
+              {p.brandInquiriesEnabled !== false && (
+                <div className="public-module" style={{ textAlign: "left" }}>
+                  <PublicBrandInquiryBox handle={p.handle} displayName={p.displayName} />
                 </div>
               )}
               <p className="profile-disclaimer">{t("noGuarantee")}</p>

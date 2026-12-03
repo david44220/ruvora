@@ -56,6 +56,8 @@ export interface User {
   leaderboardOptIn?: boolean;
   audienceCaptureEnabled?: boolean;
   audienceCapturePrompt?: string;
+  avatarUrl?: string | null;
+  brandInquiriesEnabled?: boolean;
   notificationPrefs?: NotificationPrefs | null;
   kycStatus?: string;
   billingEntityName?: string | null;
@@ -187,6 +189,48 @@ export interface ReliabilitySummary {
   rejectedCount: number;
   reversedCount: number;
 }
+export interface CreatorGoalProgress {
+  periodMonth: string;
+  clicksTarget: number;
+  clicksActual: number;
+  postsTarget: number;
+  postsActual: number;
+  subscribersTarget: number;
+  subscribersActual: number;
+  completedTargets: number;
+  xpMilestoneClaimedAt: string | null;
+  canClaimMilestone: boolean;
+}
+export interface CockpitSummary {
+  checklist: {
+    hasProfileAndAvatar: boolean;
+    hasVerifiedAudience: boolean;
+    hasTrackedLink: boolean;
+    hasCollectionPack: boolean;
+    hasPostPlan: boolean;
+    completedCount: number;
+    totalCount: number;
+  };
+  sparkline14d: {
+    date: string;
+    clicks: number;
+    sessions: number;
+    validated: number;
+  }[];
+  priorities: {
+    pendingInvitations: number;
+    newBrandInquiries: number;
+    pendingUgcReview: number;
+    lowBudgetSavedOffers: number;
+    nextPostPlan: { id: string; title: string; scheduledFor: string; socialChannel: string } | null;
+  };
+  goal: CreatorGoalProgress;
+}
+export interface DashboardPaletteMeta {
+  packs: { id: string; slug: string; title: string; url: string }[];
+  promoCodes: { code: string; campaignId: string; campaignName: string }[];
+  subIds: { id: string; subId: string; url: string; socialChannel: string }[];
+}
 export interface Dashboard {
   user: User;
   isDemo: boolean;
@@ -205,9 +249,12 @@ export interface Dashboard {
   unreadNotifications?: number;
   navBadges?: {
     pendingInvitations: number;
+    pendingBrandInquiries?: number;
     pendingAdminReviews: number;
     unreadNotifications: number;
   };
+  cockpit?: CockpitSummary;
+  paletteMeta?: DashboardPaletteMeta;
   walletMeta?: {
     microPayoutThresholdMinor: string;
     payoutsConnected: boolean;

@@ -22,6 +22,7 @@ import type { MessageKey } from "@/i18n/messages";
 import { api, ruNumber } from "@/lib/api";
 import type { MobileBridgeCardData, PublicCampaignOffer } from "@/server/offers";
 import { Eyebrow, Footer, LanguageSwitch, Notice, Orb, PublicNav } from "./ui";
+import { ShareQrModalButton } from "./pass12-visibility";
 
 export function PublicOfferSheet({ offer }: { offer: PublicCampaignOffer }) {
   const { locale, t } = useLocale();
@@ -192,6 +193,7 @@ export function PublicOfferSheet({ offer }: { offer: PublicCampaignOffer }) {
                   <Share2 size={15} aria-hidden="true" />
                   {t("p9OfferShareBtn")}
                 </button>
+                <ShareQrModalButton path={`/offers/${offer.id}`} title={offer.name} />
               </div>
               {shareMsg && <Notice message={shareMsg} />}
             </div>

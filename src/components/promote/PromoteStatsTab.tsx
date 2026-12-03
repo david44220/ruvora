@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import { Check, Copy, Link2, Tag } from "lucide-react";
+import { useMemo, useState, type FormEvent } from "react";
+import { Archive, Check, Copy, Download, Layers3, Link2, Search, Tag } from "lucide-react";
 import { useLocale } from "@/i18n/provider";
 import { api, ruNumber } from "@/lib/api";
 import { useAction } from "@/lib/hooks";
 import { PROMOTABLE_CHANNELS, channelLabel, type SocialChannel } from "@/lib/social-channels";
 import { Empty, Eyebrow, Notice } from "../ui";
+import { useToast } from "../toast";
 import type { PromoteHubData } from "./types";
 
 export interface PromoteStatsTabProps {
@@ -16,16 +17,42 @@ export interface PromoteStatsTabProps {
 
 export default function PromoteStatsTab({ hub, onReload }: PromoteStatsTabProps) {
   const { t, locale } = useLocale();
+  const { showToast } = useToast();
   const subIdAction = useAction();
+  const batchAction = useAction();
 
   const [campaignId, setCampaignId] = useState<string>(hub.campaigns[0]?.id ?? "");
   const [socialChannel, setSocialChannel] = useState<SocialChannel>("TIKTOK");
   const [subIdInput, setSubIdInput] = useState("");
+  const [batchTagsInput, setBatchTagsInput] = useState("");
   const [latestTaggedUrl, setLatestTaggedUrl] = useState<string | null>(null);
+  const [batchCreated, setBatchCreated] = useState<{ subId: string; url: string }[]>([]);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [filterText, setFilterText] = useState("");
+  const [sortBy, setSortBy] = useState<"clicks" | "conv" | "recent">("clicks");
+  const [archivingId, setArchivingId] = useState<string | null>(null);
 
   const maxChannelVisits = Math.max(1, ...hub.channelAnalytics.map((c) => c.visits));
-  const subIdAnalytics = hub.subIdAnalytics ?? [];
+  const subIdAnalytics = useMemo(() => hub.subIdAnalytics ?? [], [hub.subIdAnalytics]);
+
+  const filteredSubIds = useMemo(() => {
+    const q = filterText.trim().toLowerCase();
+    const list = subIdAnalytics.filter((row) => {
+      if (!q) return true;
+      return (
+        row.subId.toLowerCase().includes(q) ||
+        (row.campaignName ?? "").toLowerCase().includes(q) ||
+        row.socialChannel.toLowerCase().includes(q)
+      );
+    });
+    return [...list].sort((a, b) => {
+      if (sortBy === "conv")
+        return b.conversionRatePct - a.conversionRatePct || b.clicks - a.clicks;
+      if (sortBy === "recent")
+        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+      return b.clicks - a.clicks || b.validatedActions - a.validatedActions;
+    });
+  }, [subIdAnalytics, filterText, sortBy]);
 
   async function createTaggedLink(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -49,7 +76,52 @@ export default function PromoteStatsTab({ hub, onReload }: PromoteStatsTabProps)
       if (typeof navigator !== "undefined" && navigator.clipboard) {
         await navigator.clipboard.writeText(abs).catch(() => {});
       }
+      showToast(t("p11SubIdCreated"), "success");
       onReload();
+    }
+  }
+
+  async function createBatchLinks(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const tags = batchTagsInput
+      .split(/[,;\n]+/)
+      .map((s) =>
+        s
+          .trim()
+          .toLowerCase()
+          .replace(/[^a-z0-9_-]+/g, "-")
+          .replace(/^[-_]+|[-_]+$/g, ""),
+      )
+      .filter((s) => s.length >= 2)
+      .slice(0, 5);
+    if (tags.length === 0) return;
+
+    const payload = {
+      surface: campaignId ? "CAMPAIGN" : "PROFILE",
+      ...(campaignId ? { targetId: campaignId } : {}),
+      socialChannel,
+      subIds: tags,
+    };
+    const res = await batchAction.run(
+      () => api<{ items: { id: string; subId: string; url: string }[] }>("/shares/batch", payload),
+      t("p12SubIdBatchCreated"),
+    );
+    if (res?.items) {
+      setBatchCreated(res.items.map((i) => ({ subId: i.subId, url: i.url })));
+      setBatchTagsInput("");
+      showToast(t("p12SubIdBatchCreated"), "success");
+      onReload();
+    }
+  }
+
+  async function archiveLink(id: string) {
+    setArchivingId(id);
+    try {
+      await api(`/shares/${encodeURIComponent(id)}/archive`, {});
+      showToast(t("p12LinkArchived"), "info");
+      onReload();
+    } finally {
+      setArchivingId(null);
     }
   }
 
@@ -59,6 +131,7 @@ export default function PromoteStatsTab({ hub, onReload }: PromoteStatsTabProps)
     if (typeof navigator !== "undefined" && navigator.clipboard) {
       await navigator.clipboard.writeText(abs);
       setCopiedId(id);
+      showToast(t("p12ToastCopied"), "success");
       setTimeout(() => setCopiedId((cur) => (cur === id ? null : cur)), 2000);
     }
   }
@@ -70,15 +143,23 @@ export default function PromoteStatsTab({ hub, onReload }: PromoteStatsTabProps)
       aria-labelledby="promote-tab-stats"
       className="promote-stack"
     >
-      {/* Post-Tag (subId) Tracked Link Builder & Post-by-Post Performance */}
-      <section className="panel subid-builder-panel">
+      {/* Post-Tag (subId) Tracked Link Builder + Batch Generator + Filter/Sort + CSV */}
+      <section className="panel subid-builder-panel" data-testid="subid-v2-panel">
         <div className="panel-header">
           <div>
             <Eyebrow>{t("p11SubIdEyebrow")}</Eyebrow>
             <h2>{t("p11SubIdTitle")}</h2>
             <p className="panel-description">{t("p11SubIdSubtitle")}</p>
           </div>
-          <Tag size={20} className="accent-icon" />
+          <a
+            href="/api/promote/subid-export"
+            className="button button-small button-secondary"
+            download
+            data-testid="export-subid-csv"
+          >
+            <Download size={14} />
+            {t("p12SubIdExportCsv")}
+          </a>
         </div>
 
         <form className="form-stack" onSubmit={(e) => void createTaggedLink(e)}>
@@ -148,8 +229,81 @@ export default function PromoteStatsTab({ hub, onReload }: PromoteStatsTabProps)
           )}
         </form>
 
-        <h3 style={{ marginTop: 20, marginBottom: 10 }}>{t("p11SubIdTableTitle")}</h3>
-        {subIdAnalytics.length === 0 ? (
+        {/* Batch Post-Tag Generator (1-Click Multi-Post) */}
+        <form
+          className="batch-subid-box"
+          onSubmit={(e) => void createBatchLinks(e)}
+          data-testid="batch-subid-form"
+        >
+          <div className="section-head-inline">
+            <div>
+              <h3>
+                <Layers3 size={15} /> {t("p12SubIdBatchTitle")}
+              </h3>
+              <p className="field-hint">{t("p12SubIdBatchHint")}</p>
+            </div>
+          </div>
+          <div className="batch-subid-row">
+            <input
+              value={batchTagsInput}
+              onChange={(e) => setBatchTagsInput(e.target.value)}
+              placeholder={t("p12SubIdBatchPlaceholder")}
+              aria-label={t("p12SubIdBatchTitle")}
+            />
+            <button
+              type="submit"
+              className="button button-small button-secondary"
+              disabled={batchAction.busy || batchTagsInput.trim().length < 2}
+            >
+              <Tag size={14} />
+              {t("p12SubIdBatchBtn")}
+            </button>
+          </div>
+          {batchAction.notice && <Notice message={batchAction.notice} error={batchAction.failed} />}
+          {batchCreated.length > 0 && (
+            <div className="batch-created-list">
+              {batchCreated.map((item) => (
+                <button
+                  key={item.subId}
+                  type="button"
+                  className="promo-inline-pill"
+                  onClick={() => void copyRowUrl(item.url, `batch:${item.subId}`)}
+                >
+                  <span className="tag tag-verified">{item.subId}</span>
+                  <code>{item.url}</code>
+                  {copiedId === `batch:${item.subId}` ? <Check size={13} /> : <Copy size={13} />}
+                </button>
+              ))}
+            </div>
+          )}
+        </form>
+
+        <div className="subid-toolbar">
+          <h3>{t("p11SubIdTableTitle")}</h3>
+          <div className="subid-toolbar-controls">
+            <label className="search-input-wrap">
+              <Search size={14} />
+              <input
+                type="search"
+                value={filterText}
+                onChange={(e) => setFilterText(e.target.value)}
+                placeholder={t("p12SubIdFilterPlaceholder")}
+                aria-label={t("p12SubIdFilterPlaceholder")}
+              />
+            </label>
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as "clicks" | "conv" | "recent")}
+              aria-label={t("p12SubIdSortClicks")}
+            >
+              <option value="clicks">{t("p12SubIdSortClicks")}</option>
+              <option value="conv">{t("p12SubIdSortConv")}</option>
+              <option value="recent">{t("p12SubIdSortRecent")}</option>
+            </select>
+          </div>
+        </div>
+
+        {filteredSubIds.length === 0 ? (
           <Empty>{t("p11SubIdTableEmpty")}</Empty>
         ) : (
           <div className="table-scroll">
@@ -164,10 +318,11 @@ export default function PromoteStatsTab({ hub, onReload }: PromoteStatsTabProps)
                   <th>{t("p11SubIdColValidated")}</th>
                   <th>{t("p11SubIdColConv")}</th>
                   <th>{t("p6ColCreatorRu")}</th>
+                  <th />
                 </tr>
               </thead>
               <tbody>
-                {subIdAnalytics.map((row) => (
+                {filteredSubIds.map((row) => (
                   <tr key={row.id}>
                     <td>
                       <span className="tag tag-verified">{row.subId}</span>
@@ -191,6 +346,17 @@ export default function PromoteStatsTab({ hub, onReload }: PromoteStatsTabProps)
                     <td className="number">{row.conversionRatePct}%</td>
                     <td className="number">
                       {ruNumber(row.creatorRuMicros, locale)} {t("ruUnit")}
+                    </td>
+                    <td>
+                      <button
+                        type="button"
+                        className="button button-small button-secondary"
+                        disabled={archivingId === row.id}
+                        onClick={() => void archiveLink(row.id)}
+                      >
+                        <Archive size={12} />
+                        {t("p12LinkArchiveBtn")}
+                      </button>
                     </td>
                   </tr>
                 ))}
@@ -274,6 +440,7 @@ export default function PromoteStatsTab({ hub, onReload }: PromoteStatsTabProps)
                   <th>{t("p10StatsColUrl")}</th>
                   <th>{t("p10StatsColBridge")}</th>
                   <th>{t("p10StatsColEvents")}</th>
+                  <th />
                 </tr>
               </thead>
               <tbody>
@@ -295,6 +462,18 @@ export default function PromoteStatsTab({ hub, onReload }: PromoteStatsTabProps)
                       </td>
                       <td>{lnk.bridgeEnabled ? "✓" : "—"}</td>
                       <td className="number">{lnk.eventsCount}</td>
+                      <td>
+                        <button
+                          type="button"
+                          className="button button-small button-secondary"
+                          disabled={archivingId === lnk.id}
+                          onClick={() => void archiveLink(lnk.id)}
+                          data-testid={`archive-share-${lnk.id}`}
+                        >
+                          <Archive size={12} />
+                          {t("p12LinkArchiveBtn")}
+                        </button>
+                      </td>
                     </tr>
                   );
                 })}

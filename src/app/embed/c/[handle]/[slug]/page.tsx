@@ -8,10 +8,12 @@ export const dynamic = "force-dynamic";
 
 export default async function EmbedCollectionPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ handle: string; slug: string }>;
+  searchParams: Promise<{ theme?: string }>;
 }) {
-  const { handle, slug } = await params;
+  const [{ handle, slug }, sp] = await Promise.all([params, searchParams]);
   let data: Awaited<ReturnType<typeof getPublicCollection>>;
   try {
     data = await getPublicCollection(handle, slug);
@@ -21,10 +23,13 @@ export default async function EmbedCollectionPage({
   const locale = (await cookies()).get("ruvora_locale")?.value === "fr" ? "fr" : "en";
   const m = messages[locale];
   const { collection, creator, items } = data;
-  const theme = collection.theme || "obsidian";
+  const rawTheme = (sp.theme || "").trim().toLowerCase();
+  const isCompact = rawTheme === "compact";
+  const theme =
+    rawTheme === "champagne" || rawTheme === "obsidian" ? rawTheme : collection.theme || "obsidian";
 
   return (
-    <main className="embed-shell" data-theme={theme}>
+    <main className={`embed-shell${isCompact ? " embed-compact" : ""}`} data-theme={theme}>
       <article className="embed-card">
         <div className="embed-brand-row">
           <span className="embed-wordmark">ruvora</span>

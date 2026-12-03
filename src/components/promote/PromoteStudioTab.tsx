@@ -9,6 +9,7 @@ import {
   Copy,
   Download,
   ExternalLink,
+  Eye,
   Megaphone,
   Package,
   QrCode,
@@ -24,11 +25,14 @@ import {
   buildExternalShareIntents,
   buildSocialPostTemplate,
   channelLabel,
+  type ScriptAngle,
   type SocialChannel,
 } from "@/lib/social-channels";
 import { Empty, Eyebrow, Notice } from "../ui";
 import { PromoQrBox } from "../pass04-creator";
 import { VideoScriptAndCarouselPanel } from "../pass09-studio";
+import { SocialOgPreviewCard } from "../pass12-visibility";
+import { useToast } from "../toast";
 import { MATCH_REASON_LABELS, type PromoteCampaignItem, type PromoteHubData } from "./types";
 
 export interface PromoteStudioTabProps {
@@ -73,7 +77,11 @@ export default function PromoteStudioTab({
   onRecordTelemetry,
 }: PromoteStudioTabProps) {
   const { t, locale } = useLocale();
+  const { showToast } = useToast();
   const [embedCopied, setEmbedCopied] = useState(false);
+  const [showOfferEmbedPreview, setShowOfferEmbedPreview] = useState(false);
+  const [embedStyle, setEmbedStyle] = useState<"obsidian" | "champagne" | "compact">("obsidian");
+  const [scriptAngle, setScriptAngle] = useState<ScriptAngle>("STORYTELLING");
   const [selectedEventId, setSelectedEventId] = useState<string>(hub.events?.[0]?.id ?? "");
   const [eventFormat, setEventFormat] = useState<"story" | "square" | "banner">("story");
   const [eventCopyFlag, setEventCopyFlag] = useState<"link" | "script" | null>(null);
@@ -89,6 +97,7 @@ export default function PromoteStudioTab({
         kind: "REFERRAL",
         locale,
         channel,
+        angle: scriptAngle,
         url: fallbackUrl,
         creatorHandle: hub.user.handle,
       });
@@ -98,6 +107,7 @@ export default function PromoteStudioTab({
         kind: "CAMPAIGN",
         locale,
         channel,
+        angle: scriptAngle,
         url: fallbackUrl,
         creatorHandle: hub.user.handle,
         campaignName: activeCampaign.name,
@@ -116,10 +126,11 @@ export default function PromoteStudioTab({
       kind: "PROFILE",
       locale,
       channel,
+      angle: scriptAngle,
       url: fallbackUrl,
       creatorHandle: hub.user.handle,
     });
-  }, [absoluteShareUrl, hub.user.handle, target, activeCampaign, locale, channel]);
+  }, [absoluteShareUrl, hub.user.handle, target, activeCampaign, locale, channel, scriptAngle]);
 
   const intents = buildExternalShareIntents(
     absoluteShareUrl ||
@@ -158,9 +169,10 @@ export default function PromoteStudioTab({
   async function copyOfferEmbed() {
     if (!hub.user.handle || !activeCampaign) return;
     const origin = typeof window !== "undefined" ? window.location.origin : "https://ruvora.app";
-    const snippet = `<iframe src="${origin}/embed/offer/${encodeURIComponent(hub.user.handle)}/${encodeURIComponent(activeCampaign.id)}" width="100%" height="290" style="border:0;border-radius:16px;overflow:hidden" loading="lazy" title="${activeCampaign.name.replace(/"/g, "")}"></iframe>`;
+    const snippet = `<iframe src="${origin}/embed/offer/${encodeURIComponent(hub.user.handle)}/${encodeURIComponent(activeCampaign.id)}?theme=${embedStyle}" width="100%" height="${embedStyle === "compact" ? 240 : 290}" style="border:0;border-radius:16px;overflow:hidden" loading="lazy" title="${activeCampaign.name.replace(/"/g, "")}"></iframe>`;
     await navigator.clipboard.writeText(snippet);
     setEmbedCopied(true);
+    showToast(t("p11EmbedOfferCopied"), "success");
     setTimeout(() => setEmbedCopied(false), 2000);
   }
 
@@ -168,6 +180,7 @@ export default function PromoteStudioTab({
     if (!value) return;
     await navigator.clipboard.writeText(value);
     setEventCopyFlag(kind);
+    showToast(t("p12ToastCopied"), "success");
     setTimeout(() => setEventCopyFlag((cur) => (cur === kind ? null : cur)), 2000);
   }
 
@@ -319,14 +332,25 @@ export default function PromoteStudioTab({
                 {t("p8OfferDownloadBriefPdf")}
               </a>
               {hub.user.handle && (
-                <button
-                  type="button"
-                  className="button button-small button-secondary"
-                  onClick={() => void copyOfferEmbed()}
-                >
-                  {embedCopied ? <Check size={14} /> : <Code2 size={14} />}
-                  {t(embedCopied ? "p11EmbedOfferCopied" : "p11EmbedOfferCopy")}
-                </button>
+                <>
+                  <button
+                    type="button"
+                    className="button button-small button-secondary"
+                    onClick={() => setShowOfferEmbedPreview((v) => !v)}
+                    data-testid="toggle-offer-embed-preview"
+                  >
+                    <Eye size={14} />
+                    {t("p12EmbedPreviewBtn")}
+                  </button>
+                  <button
+                    type="button"
+                    className="button button-small button-secondary"
+                    onClick={() => void copyOfferEmbed()}
+                  >
+                    {embedCopied ? <Check size={14} /> : <Code2 size={14} />}
+                    {t(embedCopied ? "p11EmbedOfferCopied" : "p11EmbedOfferCopy")}
+                  </button>
+                </>
               )}
               <Link
                 href={`/offers/${encodeURIComponent(activeCampaign.id)}`}
@@ -336,6 +360,38 @@ export default function PromoteStudioTab({
                 <ArrowUpRight size={14} />
               </Link>
             </div>
+            {hub.user.handle && showOfferEmbedPreview && (
+              <div className="embed-live-preview-box" data-testid="offer-embed-live-preview">
+                <div className="section-head-inline">
+                  <strong>{t("p12EmbedPreviewTitle")}</strong>
+                  <div className="pill-row">
+                    {(
+                      [
+                        { id: "obsidian", key: "p12EmbedThemeObsidian" },
+                        { id: "champagne", key: "p12EmbedThemeChampagne" },
+                        { id: "compact", key: "p12EmbedThemeCompact" },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        className={`pill-btn ${embedStyle === opt.id ? "is-active" : ""}`}
+                        onClick={() => setEmbedStyle(opt.id)}
+                      >
+                        {t(opt.key)}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <iframe
+                  src={`/embed/offer/${encodeURIComponent(hub.user.handle)}/${encodeURIComponent(activeCampaign.id)}?theme=${embedStyle}`}
+                  title={activeCampaign.name}
+                  className="embed-live-iframe"
+                  style={{ height: embedStyle === "compact" ? 250 : 300 }}
+                  loading="lazy"
+                />
+              </div>
+            )}
             {hub.user.handle && (
               <p className="field-hint" style={{ marginTop: 8 }}>
                 {t("p11MediaZipHint")}
@@ -350,6 +406,31 @@ export default function PromoteStudioTab({
             <div className="promote-caption-header">
               <label htmlFor="promote-caption-text">{t("p6PostPreviewLabel")}</label>
               <span className="tag">{t("p6DisclosureBadge")}</span>
+            </div>
+            <div
+              className="script-angle-bar"
+              role="group"
+              aria-label={t("p12AngleLabel")}
+              data-testid="script-angle-pills"
+            >
+              {(
+                [
+                  { id: "STORYTELLING", key: "p12AngleStorytelling" },
+                  { id: "PROOF", key: "p12AngleProof" },
+                  { id: "QUICK_DEAL", key: "p12AngleQuickDeal" },
+                ] as const
+              ).map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-pressed={scriptAngle === item.id}
+                  className={`pill-btn ${scriptAngle === item.id ? "is-active" : ""}`}
+                  onClick={() => setScriptAngle(item.id)}
+                  data-testid={`angle-${item.id.toLowerCase()}`}
+                >
+                  {t(item.key)}
+                </button>
+              ))}
             </div>
             <textarea
               id="promote-caption-text"
@@ -442,6 +523,28 @@ export default function PromoteStudioTab({
           </div>
         </div>
       </section>
+
+      {/* Live Social Link Open Graph Preview (X / WhatsApp / LinkedIn / Instagram Story) */}
+      {cardPreviewUrl && (
+        <SocialOgPreviewCard
+          url={
+            absoluteShareUrl ||
+            (hub.user.handle ? `https://ruvora.app/@${hub.user.handle}` : "https://ruvora.app")
+          }
+          title={
+            activeCampaign
+              ? `${activeCampaign.name} · @${hub.user.handle || "ruvora"}`
+              : `${hub.user.displayName} (@${hub.user.handle || "ruvora"}) · Ruvora`
+          }
+          description={
+            activeCampaign
+              ? activeCampaign.creativeBrief?.headline || activeCampaign.description
+              : hub.user.bio || t("p2SiteDescription")
+          }
+          imageUrl={cardPreviewUrl.replace(/format=(story|square|banner)/, "format=banner")}
+          storyImageUrl={cardPreviewUrl.replace(/format=(story|square|banner)/, "format=story")}
+        />
+      )}
 
       {/* Downloadable Multi-Format Visual Cards (9:16 / 1:1 / 16:9) */}
       {cardPreviewUrl && (

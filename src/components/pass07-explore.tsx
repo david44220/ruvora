@@ -26,7 +26,7 @@ import { useLocale } from "@/i18n/provider";
 import type { MessageKey } from "@/i18n/messages";
 import { api, ruNumber } from "@/lib/api";
 import type { ExploreMarketplaceData } from "@/server/explore";
-import { Empty, Eyebrow, Footer, Notice, Orb, PublicNav } from "./ui";
+import { AvatarBadge, Empty, Eyebrow, Footer, Notice, Orb, PublicNav } from "./ui";
 
 const PLATFORMS = ["Instagram", "TikTok", "YouTube", "Twitch", "X", "Discord"] as const;
 const OBJECTIVES = ["CLICK", "QUALIFIED_VIEW", "CONVERSION", "SPONSORED_MISSION"] as const;
@@ -158,12 +158,18 @@ export function ExploreMarketplace({ initialData }: { initialData: ExploreMarket
             <Eyebrow>{t("p7ExploreEyebrow")}</Eyebrow>
             <h1>{t("p7ExploreTitle")}</h1>
             <p className="section-copy">{t("p7ExploreSubtitle")}</p>
-            {data.development && (
-              <div className="dev-banner" style={{ marginTop: 14 }}>
-                <FlaskConical size={14} />
-                {t("development")}
-              </div>
-            )}
+            <div className="button-row" style={{ marginTop: 14 }}>
+              <Link href="/deals" className="button button-small button-secondary">
+                {t("p12LandingBrowseDeals")}
+                <ArrowUpRight size={15} />
+              </Link>
+              {data.development && (
+                <div className="dev-banner">
+                  <FlaskConical size={14} />
+                  {t("development")}
+                </div>
+              )}
+            </div>
           </div>
           <div className="explore-hero-orb" aria-hidden="true">
             <Orb size={240} priority sizes="240px" />
@@ -488,9 +494,11 @@ export function ExploreMarketplace({ initialData }: { initialData: ExploreMarket
               {data.creators.map((creator) => (
                 <article key={creator.handle} className="campaign-card explore-card">
                   <div className="quick-profile-top">
-                    <span className="avatar">
-                      {creator.displayName.substring(0, 2).toLowerCase()}
-                    </span>
+                    <AvatarBadge
+                      avatarUrl={creator.avatarUrl}
+                      name={creator.displayName}
+                      size={44}
+                    />
                     <div>
                       <h3>{creator.displayName}</h3>
                       <p className="handle">@{creator.handle}</p>

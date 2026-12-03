@@ -41,6 +41,8 @@ export async function exportUserGdprData(user: User) {
     audienceSubscribersCount,
     ugcMessages,
     audienceBroadcasts,
+    brandInquiries,
+    creatorGoals,
   ] = await Promise.all([
     db.user.findUniqueOrThrow({
       where: { id: user.id },
@@ -230,10 +232,38 @@ export async function exportUserGdprData(user: User) {
         subject: true,
         recipientCount: true,
         queuedCount: true,
+        status: true,
+        sourceFilter: true,
+        scheduledFor: true,
         createdAt: true,
       },
       orderBy: { createdAt: "desc" },
       take: 100,
+    }),
+    db.brandInquiry.findMany({
+      where: { creatorId: user.id },
+      select: {
+        id: true,
+        brandName: true,
+        network: true,
+        budgetRange: true,
+        status: true,
+        createdAt: true,
+      },
+      orderBy: { createdAt: "desc" },
+      take: 100,
+    }),
+    db.creatorGoal.findMany({
+      where: { userId: user.id },
+      select: {
+        periodMonth: true,
+        clicksTarget: true,
+        postsTarget: true,
+        subscribersTarget: true,
+        xpMilestoneClaimedAt: true,
+      },
+      orderBy: { periodMonth: "desc" },
+      take: 36,
     }),
   ]);
 
@@ -269,6 +299,8 @@ export async function exportUserGdprData(user: User) {
     audienceSubscribersCount,
     ugcMessages,
     audienceBroadcasts,
+    brandInquiries,
+    creatorGoals,
   });
 }
 
@@ -340,6 +372,8 @@ export async function anonymizeUserAccount(
     await tx.creatorCollection.deleteMany({ where: { creatorId: user.id } });
     await tx.audienceSubscriber.deleteMany({ where: { creatorId: user.id } });
     await tx.audienceBroadcast.deleteMany({ where: { creatorId: user.id } });
+    await tx.brandInquiry.deleteMany({ where: { creatorId: user.id } });
+    await tx.creatorGoal.deleteMany({ where: { userId: user.id } });
     await tx.savedCampaign.deleteMany({ where: { userId: user.id } });
     await tx.ugcMessage.deleteMany({ where: { authorId: user.id } });
     await tx.shareLink.updateMany({ where: { ownerId: user.id }, data: { active: false } });
@@ -368,6 +402,8 @@ export async function anonymizeUserAccount(
         leaderboardOptIn: false,
         audienceCaptureEnabled: false,
         audienceCapturePrompt: "",
+        avatarStorageKey: null,
+        brandInquiriesEnabled: false,
         notificationPrefs: jsonValue(null),
         lastWeeklyDigestAt: null,
         autoMonetize: false,

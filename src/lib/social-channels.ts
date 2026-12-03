@@ -145,11 +145,14 @@ export function channelLabel(channel: string, locale: "en" | "fr"): string {
   return channel;
 }
 
+export type ScriptAngle = "STORYTELLING" | "PROOF" | "QUICK_DEAL";
+
 export interface SocialTemplateInput {
   kind: "CAMPAIGN" | "PROFILE" | "REFERRAL";
   locale: "en" | "fr";
   channel: SocialChannel;
   url: string;
+  angle?: ScriptAngle;
   creatorHandle?: string | null;
   campaignName?: string;
   campaignDescription?: string;
@@ -164,7 +167,7 @@ export interface SocialTemplateInput {
 }
 
 /**
- * Deterministic ready-to-post copy generator tailored per social platform.
+ * Deterministic ready-to-post copy generator tailored per social platform and editorial angle.
  * Always preserves transparent partner disclosures and never promises income.
  */
 export function buildSocialPostTemplate(input: SocialTemplateInput): {
@@ -174,6 +177,7 @@ export function buildSocialPostTemplate(input: SocialTemplateInput): {
   hashtags: string;
 } {
   const fr = input.locale === "fr";
+  const angle: ScriptAngle = input.angle ?? "STORYTELLING";
   const defaultDisclosure = fr ? "#collaboration #lienpartenaire" : "#ad #partnerlink";
   const disclosure =
     input.kind === "CAMPAIGN"
@@ -196,9 +200,18 @@ export function buildSocialPostTemplate(input: SocialTemplateInput): {
     : "";
 
   if (input.kind === "REFERRAL") {
-    const hook = fr
-      ? "Tu postes déjà sur tes réseaux ? Transforme ta présence en vraie économie dès 10 abonnés."
-      : "Already posting on social? Turn your presence into a real creator economy from 10 followers.";
+    const hook =
+      angle === "PROOF"
+        ? fr
+          ? "J'utilise Ruvora pour suivre mes liens sociaux et chaque campagne marque vérifiée en un seul endroit."
+          : "I use Ruvora to track every social link and reviewed brand campaign from one place."
+        : angle === "QUICK_DEAL"
+          ? fr
+            ? "Crée ton lien bio Ruvora en 60 secondes et ouvre tes premières campagnes dès 10 abonnés."
+            : "Launch your Ruvora bio link in 60 seconds and unlock reviewed brand campaigns from 10 followers."
+          : fr
+            ? "Tu postes déjà sur tes réseaux ? Transforme ta présence en vraie économie dès 10 abonnés."
+            : "Already posting on social? Turn your presence into a real creator economy from 10 followers.";
     const note = fr
       ? "Inscription gratuite, lien bio tout-en-un et campagnes vérifiées (aucun revenu garanti — uniquement sur activité réelle validée)."
       : "Free signup, all-in-one bio link, and reviewed brand campaigns (no guaranteed income — based on real validated activity only).";
@@ -211,9 +224,18 @@ export function buildSocialPostTemplate(input: SocialTemplateInput): {
 
   if (input.kind === "PROFILE") {
     const handleTag = input.creatorHandle ? `@${input.creatorHandle}` : "Ruvora";
-    const hook = fr
-      ? `Tous mes liens, bons plans et codes promo réunis au même endroit (${handleTag}) ✨`
-      : `All my links, curated picks, and personal codes in one place (${handleTag}) ✨`;
+    const hook =
+      angle === "PROOF"
+        ? fr
+          ? `Ma sélection vérifiée, mes codes actifs et mes projets récents sur ma page ${handleTag}`
+          : `My verified picks, active codes, and latest projects on my ${handleTag} hub`
+        : angle === "QUICK_DEAL"
+          ? fr
+            ? `Tous mes bons plans & codes promo actifs en 1 clic (${handleTag}) 👇`
+            : `All my active deals & promo codes in 1 tap (${handleTag}) 👇`
+          : fr
+            ? `Tous mes liens, bons plans et codes promo réunis au même endroit (${handleTag}) ✨`
+            : `All my links, curated picks, and personal codes in one place (${handleTag}) ✨`;
     const cta = fr ? "Découvre ma page Ruvora :" : "Explore my Ruvora Link:";
     const body =
       input.channel === "INSTAGRAM_BIO"
@@ -224,10 +246,20 @@ export function buildSocialPostTemplate(input: SocialTemplateInput): {
 
   // CAMPAIGN template
   const name = input.campaignName || (fr ? "cette offre" : "this offer");
-  const firstHook =
+  const baseHook =
     input.suggestedHooks?.find((h) => h.trim().length > 0) ||
     input.headline?.trim() ||
     (fr ? `Mon bon plan du moment : ${name}` : `My current pick: ${name}`);
+  const firstHook =
+    angle === "PROOF"
+      ? fr
+        ? `Pourquoi je recommande concrètement ${name} : ${baseHook}`
+        : `Why I genuinely recommend ${name}: ${baseHook}`
+      : angle === "QUICK_DEAL"
+        ? fr
+          ? `Bon plan express — ${name}${input.discountLabel ? ` (${input.discountLabel})` : ""} : ${baseHook}`
+          : `Quick deal — ${name}${input.discountLabel ? ` (${input.discountLabel})` : ""}: ${baseHook}`
+        : baseHook;
   const points = (input.talkingPoints ?? []).slice(0, 3);
   const ctaLine = input.cta?.trim() || (fr ? "Lien direct ici :" : "Direct link here:");
 
@@ -236,8 +268,20 @@ export function buildSocialPostTemplate(input: SocialTemplateInput): {
     input.channel === "INSTAGRAM_STORY" ||
     input.channel === "SNAPCHAT"
   ) {
+    const angleTag =
+      angle === "PROOF"
+        ? fr
+          ? "[PREUVE / RETOUR]"
+          : "[PROOF / REVIEW]"
+        : angle === "QUICK_DEAL"
+          ? fr
+            ? "[OFFRE RAPIDE]"
+            : "[QUICK DEAL]"
+          : fr
+            ? "[HOOK 3s]"
+            : "[3s HOOK]";
     const scriptLines = [
-      fr ? `[HOOK 3s] ${firstHook}` : `[3s HOOK] ${firstHook}`,
+      `${angleTag} ${firstHook}`,
       points.length
         ? fr
           ? `[POINTS CLÉS] ${points.join(" · ")}`

@@ -150,3 +150,22 @@ export function buildEventJsonLd(input: {
     },
   };
 }
+
+export function buildDealsItemListJsonLd(input: {
+  origin: string;
+  items: { code: string; campaignId: string; campaignName: string; creatorHandle: string }[];
+}) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    name: "Ruvora Active Creator Promo Codes & Deals",
+    url: `${input.origin}/deals`,
+    numberOfItems: input.items.length,
+    itemListElement: input.items.slice(0, 24).map((item, idx) => ({
+      "@type": "ListItem",
+      position: idx + 1,
+      name: `${item.campaignName} — ${item.code} (@${item.creatorHandle})`,
+      url: `${input.origin}/offers/${encodeURIComponent(item.campaignId)}`,
+    })),
+  };
+}

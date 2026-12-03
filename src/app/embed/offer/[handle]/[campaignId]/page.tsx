@@ -11,10 +11,12 @@ export const dynamic = "force-dynamic";
 
 export default async function EmbedOfferPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ handle: string; campaignId: string }>;
+  searchParams: Promise<{ theme?: string }>;
 }) {
-  const { handle, campaignId } = await params;
+  const [{ handle, campaignId }, sp] = await Promise.all([params, searchParams]);
   const cleanHandle = handle.replace(/^@/, "").toLowerCase();
   const now = new Date();
 
@@ -78,10 +80,15 @@ export default async function EmbedOfferPage({
   const locale = (await cookies()).get("ruvora_locale")?.value === "fr" ? "fr" : "en";
   const m = messages[locale];
   const brief = campaign.creativeBrief as { headline?: string; cta?: string } | null;
-  const theme = creator.profileTheme || "obsidian";
+  const rawTheme = (sp.theme || "").trim().toLowerCase();
+  const isCompact = rawTheme === "compact";
+  const theme =
+    rawTheme === "champagne" || rawTheme === "obsidian"
+      ? rawTheme
+      : creator.profileTheme || "obsidian";
 
   return (
-    <main className="embed-shell" data-theme={theme}>
+    <main className={`embed-shell${isCompact ? " embed-compact" : ""}`} data-theme={theme}>
       <article className="embed-card">
         <div className="embed-brand-row">
           <span className="embed-wordmark">ruvora</span>

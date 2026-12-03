@@ -1,0 +1,617 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import {
+  Archive,
+  ArrowUpRight,
+  Award,
+  CalendarClock,
+  Check,
+  CheckCircle2,
+  Circle,
+  Edit3,
+  Flame,
+  Inbox,
+  Mail,
+  Sparkles,
+  Target,
+  TrendingUp,
+} from "lucide-react";
+import { useLocale } from "@/i18n/provider";
+import { errorMessage } from "@/i18n/errors";
+import { api, ApiError } from "@/lib/api";
+import type { CockpitSummary, CreatorGoalProgress } from "@/lib/types";
+import { useToast } from "./toast";
+import { Empty, Eyebrow, Notice } from "./ui";
+
+function SparklineSvg({
+  values,
+  stroke = "#edbd89",
+  label,
+}: {
+  values: number[];
+  stroke?: string;
+  label: string;
+}) {
+  const w = 180;
+  const h = 44;
+  const pad = 4;
+  const max = Math.max(1, ...values);
+  const pts = values.map((v, idx) => {
+    const x = values.length <= 1 ? w / 2 : pad + (idx / (values.length - 1)) * (w - pad * 2);
+    const y = h - pad - (v / max) * (h - pad * 2);
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  });
+  const total = values.reduce((acc, v) => acc + v, 0);
+  const lastPoint = pts[pts.length - 1]?.split(",") ?? ["0", "0"];
+  return (
+    <div className="sparkline-box">
+      <div className="sparkline-meta">
+        <span>{label}</span>
+        <strong>{total}</strong>
+      </div>
+      <svg
+        viewBox={`0 0 ${w} ${h}`}
+        className="sparkline-svg"
+        role="img"
+        aria-label={`${label}: ${total}`}
+      >
+        <polyline
+          fill="none"
+          stroke={stroke}
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          points={pts.join(" ")}
+        />
+        <circle cx={lastPoint[0]} cy={lastPoint[1]} r="3" fill={stroke} />
+      </svg>
+    </div>
+  );
+}
+
+export function CreatorGoalsCard({
+  initialGoal,
+  onUpdated,
+}: {
+  initialGoal?: CreatorGoalProgress;
+  onUpdated?: () => void;
+}) {
+  const { t, locale } = useLocale();
+  const { showToast } = useToast();
+  const [localGoal, setLocalGoal] = useState<CreatorGoalProgress | null>(null);
+  const goal = localGoal ?? initialGoal ?? null;
+  const [editing, setEditing] = useState(false);
+  const [clicksTarget, setClicksTarget] = useState(goal?.clicksTarget ?? 50);
+  const [postsTarget, setPostsTarget] = useState(goal?.postsTarget ?? 8);
+  const [subscribersTarget, setSubscribersTarget] = useState(goal?.subscribersTarget ?? 10);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (initialGoal) return;
+    let active = true;
+    api<CreatorGoalProgress>("/creator/goals")
+      .then((g) => {
+        if (!active) return;
+        setLocalGoal(g);
+        setClicksTarget(g.clicksTarget);
+        setPostsTarget(g.postsTarget);
+        setSubscribersTarget(g.subscribersTarget);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [initialGoal]);
+
+  function toggleEditing() {
+    if (!editing && goal) {
+      setClicksTarget(goal.clicksTarget);
+      setPostsTarget(goal.postsTarget);
+      setSubscribersTarget(goal.subscribersTarget);
+    }
+    setEditing((v) => !v);
+  }
+
+  async function saveGoals(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const updated = await api<CreatorGoalProgress>("/creator/goals", {
+        clicksTarget: Number(clicksTarget),
+        postsTarget: Number(postsTarget),
+        subscribersTarget: Number(subscribersTarget),
+      });
+      setLocalGoal(updated);
+      setEditing(false);
+      showToast(t("p12GoalsSaved"), "success");
+      onUpdated?.();
+    } catch (ex) {
+      setError(errorMessage(ex instanceof ApiError ? ex.code : "REQUEST_FAILED", locale));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function claimMilestone() {
+    if (!goal) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await api<{ goal: CreatorGoalProgress }>("/creator/goals/claim", {
+        periodMonth: goal.periodMonth,
+      });
+      setLocalGoal(res.goal);
+      showToast(t("p12GoalsClaimedBadge"), "success");
+      onUpdated?.();
+    } catch (ex) {
+      setError(errorMessage(ex instanceof ApiError ? ex.code : "REQUEST_FAILED", locale));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!goal) return null;
+
+  const pct = (actual: number, target: number) =>
+    Math.min(100, Math.round((actual / Math.max(1, target)) * 100));
+
+  const bars = [
+    {
+      label: t("p12GoalsClicks"),
+      actual: goal.clicksActual,
+      target: goal.clicksTarget,
+      percent: pct(goal.clicksActual, goal.clicksTarget),
+    },
+    {
+      label: t("p12GoalsPosts"),
+      actual: goal.postsActual,
+      target: goal.postsTarget,
+      percent: pct(goal.postsActual, goal.postsTarget),
+    },
+    {
+      label: t("p12GoalsSubscribers"),
+      actual: goal.subscribersActual,
+      target: goal.subscribersTarget,
+      percent: pct(goal.subscribersActual, goal.subscribersTarget),
+    },
+  ];
+
+  return (
+    <section className="panel goals-card" data-testid="creator-goals-card">
+      <div className="section-head-inline">
+        <div>
+          <Eyebrow>{t("p12GoalsEyebrow")}</Eyebrow>
+          <h3>
+            <Target size={17} /> {t("p12GoalsTitle")} ({goal.periodMonth})
+          </h3>
+          <p className="muted-copy">{t("p12GoalsSubtitle")}</p>
+        </div>
+        <button
+          type="button"
+          className="button button-small button-secondary"
+          onClick={toggleEditing}
+        >
+          <Edit3 size={14} />
+          {editing ? t("close") : t("p12GoalsEditBtn")}
+        </button>
+      </div>
+
+      {error && <Notice message={error} error />}
+
+      <div className="goals-bars">
+        {bars.map((bar) => (
+          <div key={bar.label} className="goal-bar-item">
+            <div className="goal-bar-head">
+              <span>{bar.label}</span>
+              <strong>
+                {bar.actual} / {bar.target} ({bar.percent}%)
+              </strong>
+            </div>
+            <div className="goal-track" aria-hidden="true">
+              <div className="goal-fill" style={{ width: `${bar.percent}%` }} />
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {goal.xpMilestoneClaimedAt ? (
+        <div className="verified-badge goal-claimed-pill">
+          <Award size={14} />
+          {t("p12GoalsClaimedBadge")}
+        </div>
+      ) : goal.canClaimMilestone ? (
+        <button
+          type="button"
+          className="button button-small"
+          disabled={busy}
+          onClick={claimMilestone}
+          data-testid="claim-goal-xp-btn"
+        >
+          <Sparkles size={15} />
+          {t("p12GoalsClaimXpBtn")}
+        </button>
+      ) : null}
+
+      {editing && (
+        <form className="goals-edit-form" onSubmit={saveGoals}>
+          <div className="three-col">
+            <label>
+              {t("p12GoalsClicks")}
+              <input
+                type="number"
+                min={5}
+                max={100000}
+                value={clicksTarget}
+                onChange={(e) => setClicksTarget(Number(e.target.value))}
+              />
+            </label>
+            <label>
+              {t("p12GoalsPosts")}
+              <input
+                type="number"
+                min={1}
+                max={200}
+                value={postsTarget}
+                onChange={(e) => setPostsTarget(Number(e.target.value))}
+              />
+            </label>
+            <label>
+              {t("p12GoalsSubscribers")}
+              <input
+                type="number"
+                min={1}
+                max={50000}
+                value={subscribersTarget}
+                onChange={(e) => setSubscribersTarget(Number(e.target.value))}
+              />
+            </label>
+          </div>
+          <button type="submit" className="button button-small" disabled={busy}>
+            <Check size={14} />
+            {t("p12GoalsSaveBtn")}
+          </button>
+        </form>
+      )}
+    </section>
+  );
+}
+
+export function OverviewCockpit({
+  cockpit,
+  onReload,
+}: {
+  cockpit: CockpitSummary;
+  onReload?: () => void;
+}) {
+  const { t, locale } = useLocale();
+  const { checklist, sparkline14d, priorities, goal } = cockpit;
+
+  const steps = [
+    {
+      key: "profile",
+      done: checklist.hasProfileAndAvatar,
+      label: t("p12CockpitStepProfile"),
+      href: "/app/settings",
+    },
+    {
+      key: "verify",
+      done: checklist.hasVerifiedAudience,
+      label: t("p12CockpitStepVerify"),
+      href: "/app/creator",
+    },
+    {
+      key: "link",
+      done: checklist.hasTrackedLink,
+      label: t("p12CockpitStepLink"),
+      href: "/app/promote?tab=studio",
+    },
+    {
+      key: "pack",
+      done: checklist.hasCollectionPack,
+      label: t("p12CockpitStepPack"),
+      href: "/app/promote?tab=packs",
+    },
+    {
+      key: "plan",
+      done: checklist.hasPostPlan,
+      label: t("p12CockpitStepPlan"),
+      href: "/app/promote?tab=audience",
+    },
+  ];
+
+  const completionPct = Math.round(
+    (checklist.completedCount / Math.max(1, checklist.totalCount)) * 100,
+  );
+
+  const priorityRows: { id: string; label: string; badge: string; href: string }[] = [];
+  if (priorities.newBrandInquiries > 0) {
+    priorityRows.push({
+      id: "inquiries",
+      label: t("p12CockpitPriorityInquiries"),
+      badge: String(priorities.newBrandInquiries),
+      href: "/app/creator",
+    });
+  }
+  if (priorities.pendingInvitations > 0) {
+    priorityRows.push({
+      id: "invitations",
+      label: t("p12CockpitPriorityInvites"),
+      badge: String(priorities.pendingInvitations),
+      href: "/app/opportunities",
+    });
+  }
+  if (priorities.pendingUgcReview > 0) {
+    priorityRows.push({
+      id: "ugc",
+      label: t("p12CockpitPriorityUgc"),
+      badge: String(priorities.pendingUgcReview),
+      href: "/app/opportunities",
+    });
+  }
+  if (priorities.lowBudgetSavedOffers > 0) {
+    priorityRows.push({
+      id: "low-budget",
+      label: t("p12CockpitPriorityLowBudget"),
+      badge: String(priorities.lowBudgetSavedOffers),
+      href: "/app/opportunities",
+    });
+  }
+
+  return (
+    <div className="cockpit-grid" data-testid="overview-cockpit">
+      <section className="panel cockpit-checklist">
+        <div className="section-head-inline">
+          <div>
+            <Eyebrow>{t("p12CockpitEyebrow")}</Eyebrow>
+            <h3>{t("p12CockpitActivationTitle")}</h3>
+          </div>
+          <span className="verified-badge">
+            {checklist.completedCount}/{checklist.totalCount} · {completionPct}%{" "}
+            {t("p12CockpitActivationDone")}
+          </span>
+        </div>
+        <div className="goal-track" aria-hidden="true">
+          <div className="goal-fill" style={{ width: `${completionPct}%` }} />
+        </div>
+        <ul className="checklist-list">
+          {steps.map((step) => (
+            <li key={step.key} className={step.done ? "is-done" : ""}>
+              <Link href={step.href} className="checklist-row">
+                {step.done ? (
+                  <CheckCircle2 size={16} className="checklist-done-icon" />
+                ) : (
+                  <Circle size={16} className="checklist-todo-icon" />
+                )}
+                <span>{step.label}</span>
+                <ArrowUpRight size={14} className="checklist-arrow" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="panel cockpit-sparklines">
+        <div className="section-head-inline">
+          <div>
+            <Eyebrow>{t("p12CockpitEyebrow")}</Eyebrow>
+            <h3>
+              <TrendingUp size={16} /> {t("p12CockpitSparkTitle")}
+            </h3>
+          </div>
+          <Link href="/app/promote?tab=stats" className="button button-small button-secondary">
+            {t("p10TabStats")}
+            <ArrowUpRight size={14} />
+          </Link>
+        </div>
+        <div className="sparklines-row">
+          <SparklineSvg
+            values={sparkline14d.map((d) => d.clicks)}
+            stroke="#edbd89"
+            label={t("p12CockpitSparkClicks")}
+          />
+          <SparklineSvg
+            values={sparkline14d.map((d) => d.sessions)}
+            stroke="#e3c8a5"
+            label={t("p12CockpitSparkSessions")}
+          />
+          <SparklineSvg
+            values={sparkline14d.map((d) => d.validated)}
+            stroke="#8bd49c"
+            label={t("p12CockpitSparkValidated")}
+          />
+        </div>
+
+        <div className="cockpit-priorities">
+          <h4>
+            <Flame size={15} /> {t("p12CockpitPriorityTitle")}
+          </h4>
+          {priorityRows.length === 0 && !priorities.nextPostPlan ? (
+            <p className="muted-copy">{t("p12CockpitPriorityNone")}</p>
+          ) : (
+            <div className="priority-list">
+              {priorityRows.map((row) => (
+                <Link key={row.id} href={row.href} className="priority-item">
+                  <span>{row.label}</span>
+                  <span className="nav-badge">{row.badge}</span>
+                </Link>
+              ))}
+              {priorities.nextPostPlan && (
+                <Link href="/app/promote?tab=audience" className="priority-item">
+                  <span>
+                    <CalendarClock size={14} /> {t("p12CockpitPriorityNextPost")}:{" "}
+                    <strong>{priorities.nextPostPlan.title}</strong> (
+                    {new Date(priorities.nextPostPlan.scheduledFor).toLocaleDateString(
+                      locale === "fr" ? "fr-FR" : "en-US",
+                    )}
+                    )
+                  </span>
+                  <ArrowUpRight size={14} />
+                </Link>
+              )}
+            </div>
+          )}
+        </div>
+      </section>
+
+      <div className="cockpit-goals-span">
+        <CreatorGoalsCard initialGoal={goal} onUpdated={onReload} />
+      </div>
+    </div>
+  );
+}
+
+interface BrandInquiryItem {
+  id: string;
+  brandName: string;
+  contactEmail: string;
+  network: string;
+  budgetRange: string;
+  message: string;
+  status: string;
+  creatorNote: string | null;
+  createdAt: string;
+}
+
+export function BrandInquiriesInboxPanel({ onChanged }: { onChanged?: () => void }) {
+  const { t, locale } = useLocale();
+  const { showToast } = useToast();
+  const [items, setItems] = useState<BrandInquiryItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    api<{ inquiries: BrandInquiryItem[] }>("/creator/inquiries")
+      .then((res) => {
+        if (active) setItems(res.inquiries);
+      })
+      .catch((ex) => {
+        if (active) {
+          setError(errorMessage(ex instanceof ApiError ? ex.code : "REQUEST_FAILED", locale));
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [locale]);
+
+  async function updateStatus(id: string, status: "REPLIED" | "ARCHIVED") {
+    setBusyId(id);
+    setError(null);
+    try {
+      await api(`/creator/inquiries/${encodeURIComponent(id)}/status`, { status });
+      setItems((prev) => prev.map((it) => (it.id === id ? { ...it, status } : it)));
+      showToast(
+        status === "REPLIED" ? t("p12InquiryStatusReplied") : t("p12InquiryStatusArchived"),
+        "success",
+      );
+      onChanged?.();
+    } catch (ex) {
+      setError(errorMessage(ex instanceof ApiError ? ex.code : "REQUEST_FAILED", locale));
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  const budgetLabel = (code: string) => {
+    if (code === "UNDER_500") return t("p12InquiryBudgetUnder500");
+    if (code === "500_2000") return t("p12InquiryBudget500_2000");
+    if (code === "2000_5000") return t("p12InquiryBudget2000_5000");
+    if (code === "OVER_5000") return t("p12InquiryBudgetOver5000");
+    return t("p12InquiryBudgetCustom");
+  };
+
+  const statusLabel = (status: string) => {
+    if (status === "REPLIED") return t("p12InquiryStatusReplied");
+    if (status === "ARCHIVED") return t("p12InquiryStatusArchived");
+    return t("p12InquiryStatusNew");
+  };
+
+  return (
+    <section className="panel brand-inquiries-inbox" data-testid="brand-inquiries-inbox">
+      <div className="section-head-inline">
+        <div>
+          <Eyebrow>{t("p12InquiryInboxEyebrow")}</Eyebrow>
+          <h3>
+            <Inbox size={17} /> {t("p12InquiryInboxTitle")}
+          </h3>
+          <p className="muted-copy">{t("p12InquiryInboxDesc")}</p>
+        </div>
+        <span className="pill-tag">{items.length}</span>
+      </div>
+
+      {error && <Notice message={error} error />}
+
+      {loading ? (
+        <p className="muted-copy">{t("loading")}</p>
+      ) : items.length === 0 ? (
+        <Empty>{t("p12InquiryEmpty")}</Empty>
+      ) : (
+        <div className="inquiries-list">
+          {items.map((item) => (
+            <article key={item.id} className="inquiry-card">
+              <div className="inquiry-card-head">
+                <div>
+                  <strong>{item.brandName}</strong>
+                  <span className="inquiry-meta">
+                    {item.network} · {budgetLabel(item.budgetRange)} ·{" "}
+                    {new Date(item.createdAt).toLocaleDateString(
+                      locale === "fr" ? "fr-FR" : "en-US",
+                    )}
+                  </span>
+                </div>
+                <span className={`status status-${item.status.toLowerCase()}`}>
+                  {statusLabel(item.status)}
+                </span>
+              </div>
+              <p className="inquiry-message">{item.message}</p>
+              <div className="inquiry-card-foot">
+                {item.contactEmail && (
+                  <a
+                    href={`mailto:${encodeURIComponent(item.contactEmail)}`}
+                    className="button button-small button-secondary"
+                  >
+                    <Mail size={14} />
+                    {item.contactEmail}
+                  </a>
+                )}
+                <div className="button-row">
+                  {item.status !== "REPLIED" && (
+                    <button
+                      type="button"
+                      className="button button-small"
+                      disabled={busyId === item.id}
+                      onClick={() => updateStatus(item.id, "REPLIED")}
+                    >
+                      <Check size={14} />
+                      {t("p12InquiryMarkReplied")}
+                    </button>
+                  )}
+                  {item.status !== "ARCHIVED" && (
+                    <button
+                      type="button"
+                      className="button button-small button-secondary"
+                      disabled={busyId === item.id}
+                      onClick={() => updateStatus(item.id, "ARCHIVED")}
+                    >
+                      <Archive size={14} />
+                      {t("p12InquiryArchive")}
+                    </button>
+                  )}
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}

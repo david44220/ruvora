@@ -129,6 +129,9 @@ import {
 } from "./security/passkeys";
 import { logError, logWarn } from "./logger";
 import {
+  archiveShareLink,
+  createBatchSubIdLinks,
+  exportSubIdAnalyticsCsv,
   getPromoteHub,
   getReferralFunnel,
   quickStartPromote,
@@ -136,7 +139,7 @@ import {
   removeShowcaseItem,
   upsertShowcaseItem,
 } from "./social-promote";
-import { getExploreMarketplace } from "./explore";
+import { getExploreMarketplace, getLandingShowcase, getPublicDeals } from "./explore";
 import { getPublicCampaignOffer } from "./offers";
 import {
   createPostPlan,
@@ -156,6 +159,7 @@ import {
   upsertCreatorCollection,
 } from "./collections";
 import {
+  cancelScheduledBroadcast,
   confirmAudienceSubscription,
   deleteAudienceSubscriber,
   exportCreatorAudienceCsv,
@@ -167,6 +171,13 @@ import {
 } from "./audience-capture";
 import { listSavedCampaigns, toggleSavedCampaign } from "./saved-campaigns";
 import { getAdminOpsHealth, retryFailedMailOutbox } from "./ops-health";
+import { deleteUserAvatar } from "./avatars";
+import {
+  listCreatorBrandInquiries,
+  submitBrandInquiry,
+  updateBrandInquiryStatus,
+} from "./brand-inquiries";
+import { claimGoalMilestoneXp, getCreatorGoalProgress, upsertCreatorGoal } from "./goals";
 export async function readJson(request: Request): Promise<unknown> {
   assert(
     request.headers.get("content-type")?.split(";")[0] === "application/json",
@@ -270,6 +281,22 @@ export async function handleApi(request: NextRequest, path: string[]) {
           requestId,
         );
       }
+      if (route === "deals") {
+        await limitRate("deals-ip", ip, 120, 60);
+        const sp = request.nextUrl.searchParams;
+        return response(
+          await getPublicDeals({
+            q: sp.get("q") || undefined,
+            category: sp.get("category") || undefined,
+            platform: sp.get("platform") || undefined,
+          }),
+          requestId,
+        );
+      }
+      if (route === "landing/showcase") {
+        await limitRate("showcase-ip", ip, 120, 60);
+        return response(await getLandingShowcase(), requestId);
+      }
       if (route === "profiles/link-clicks")
         return response(await getCreatorLinkClickStats(await requireUser()), requestId);
       if (path[0] === "profiles" && path.length === 2)
@@ -352,6 +379,16 @@ export async function handleApi(request: NextRequest, path: string[]) {
       if (route === "promote/audience/export") {
         const csv = await exportCreatorAudienceCsv(await requireUser());
         return csvResponse(csv, "ruvora-audience-subscribers.csv", requestId);
+      }
+      if (route === "promote/subid-export") {
+        const csv = await exportSubIdAnalyticsCsv(await requireUser());
+        return csvResponse(csv, "ruvora-subid-analytics.csv", requestId);
+      }
+      if (route === "creator/inquiries") {
+        return response(await listCreatorBrandInquiries(await requireUser()), requestId);
+      }
+      if (route === "creator/goals") {
+        return response(await getCreatorGoalProgress((await requireUser()).id), requestId);
       }
       if (route === "saved-campaigns")
         return response(await listSavedCampaigns(await requireUser()), requestId);
@@ -512,6 +549,9 @@ export async function handleApi(request: NextRequest, path: string[]) {
         await limitRate("profile-link-click-ip", ip, 120, 60);
         return response(await recordProfileLinkClick(path[1]!, input), requestId);
       }
+      if (path[0] === "profiles" && path.length === 3 && path[2] === "inquiries") {
+        return response(await submitBrandInquiry(path[1]!, input, ip), requestId, 201);
+      }
       if (path[0] === "audience" && path.length === 3 && path[2] === "subscribe") {
         return response(await subscribeToCreatorAudience(path[1]!, input, ip), requestId, 201);
       }
@@ -606,6 +646,13 @@ export async function handleApi(request: NextRequest, path: string[]) {
       )
         return response(await retryFailedMailOutbox(user, sessionToken, path[2]!), requestId);
       if (route === "shares") return response(await createShareLink(user, input), requestId, 201);
+      if (route === "shares/batch") {
+        await limitRate("shares-batch", user.id, 30, 900);
+        return response(await createBatchSubIdLinks(user, input), requestId, 201);
+      }
+      if (path[0] === "shares" && path.length === 3 && path[2] === "archive") {
+        return response(await archiveShareLink(user, path[1]!), requestId);
+      }
       if (route === "share-links/customize") {
         await limitRate("share-customize", user.id, 30, 900);
         return response(await customizeShareLink(user, input), requestId);
@@ -638,14 +685,35 @@ export async function handleApi(request: NextRequest, path: string[]) {
       if (
         path[0] === "promote" &&
         path[1] === "audience" &&
+        path[2] === "broadcasts" &&
+        path.length === 5 &&
+        path[4] === "cancel"
+      )
+        return response(await cancelScheduledBroadcast(user, path[3]!), requestId);
+      if (
+        path[0] === "promote" &&
+        path[1] === "audience" &&
         path.length === 4 &&
         path[3] === "delete"
       )
         return response(await deleteAudienceSubscriber(user, path[2]!), requestId);
       if (route === "saved-campaigns/toggle")
         return response(await toggleSavedCampaign(user, input), requestId);
+      if (route === "profile/avatar/delete")
+        return response(await deleteUserAvatar(user), requestId);
       if (route === "profile/modules")
         return response(await saveProfileModules(user, input), requestId);
+      if (
+        path[0] === "creator" &&
+        path[1] === "inquiries" &&
+        path.length === 4 &&
+        path[3] === "status"
+      )
+        return response(await updateBrandInquiryStatus(user, path[2]!, input), requestId);
+      if (route === "creator/goals")
+        return response(await upsertCreatorGoal(user, input), requestId);
+      if (route === "creator/goals/claim")
+        return response(await claimGoalMilestoneXp(user), requestId);
       if (route === "profile/audience/begin")
         return response(await beginAudienceVerification(user, input), requestId);
       if (route === "profile/audience/confirm")

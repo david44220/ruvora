@@ -72,7 +72,9 @@ test("Pass 10: 4-tab lazy /app/promote Studio, ⌘K Command Palette, Share Card 
   await page.waitForURL("**/app", { timeout: 20_000 });
 
   await page.goto("/app/advertiser");
-  await expect(page.locator(".workspace-audit-panel")).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('[data-testid="advertiser-tab-campaigns"]')).toBeVisible({
+    timeout: 15_000,
+  });
 
   // Verify Executive Report PDF button downloads valid %PDF-1.4
   const reportHref = await page.locator('a[href*="/report-pdf"]').first().getAttribute("href");
@@ -91,7 +93,9 @@ test("Pass 10: 4-tab lazy /app/promote Studio, ⌘K Command Palette, Share Card 
     await expect(page.getByText(en.p10TopUpSuccess)).toBeVisible({ timeout: 15_000 });
   }
 
-  // Filter Agency Workspace Audit Log to Billing and verify CAMPAIGN_TOPPED_UP appears
+  // Switch to Team, Webhooks & Audit tab and verify CAMPAIGN_TOPPED_UP appears
+  await page.locator('[data-testid="adv-tab-ops"]').click();
+  await expect(page.locator(".workspace-audit-panel")).toBeVisible({ timeout: 15_000 });
   await page
     .locator(".workspace-audit-panel")
     .getByRole("button", { name: en.p10AuditFilterBilling })

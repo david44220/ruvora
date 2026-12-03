@@ -7,6 +7,7 @@ import { isDevelopment } from "./environment";
 import { getCreatorCampaignEntry, getProfileEntry, getReferralEntry } from "./attribution";
 import { canCreatorPromote } from "./campaign-eligibility";
 import { getCreatorRetentionSummary } from "./retention";
+import { userAvatarUrl } from "./avatars";
 
 const collectionItemInputSchema = z
   .object({
@@ -56,6 +57,7 @@ export interface PublicCollectionData {
   creator: {
     handle: string;
     displayName: string;
+    avatarUrl: string | null;
     bio: string;
     category: string;
     followers: number;
@@ -73,7 +75,7 @@ export interface PublicCollectionData {
   development: boolean;
 }
 
-/** Lists all multi-offer collections owned by the authenticated creator. */
+/** Lists all multi-offer collections owned by the authenticated creator with views & attributed clicks. */
 export async function listCreatorCollections(user: User) {
   const fresh = await db.user.findUniqueOrThrow({
     where: { id: user.id },
@@ -93,28 +95,60 @@ export async function listCreatorCollections(user: User) {
       },
     },
   });
+
+  const allCampaignIds = Array.from(
+    new Set(rows.flatMap((c) => c.items.map((it) => it.campaignId))),
+  );
+  const clicksByCampaign = new Map<string, number>();
+  if (allCampaignIds.length > 0) {
+    const shareLinks = await db.shareLink.findMany({
+      where: {
+        ownerId: user.id,
+        campaignId: { in: allCampaignIds },
+      },
+      select: {
+        campaignId: true,
+        _count: { select: { growthEvents: true } },
+      },
+    });
+    for (const lnk of shareLinks) {
+      if (!lnk.campaignId) continue;
+      clicksByCampaign.set(
+        lnk.campaignId,
+        (clicksByCampaign.get(lnk.campaignId) ?? 0) + lnk._count.growthEvents,
+      );
+    }
+  }
+
   return {
     handle: fresh.handle,
-    collections: rows.map((c) => ({
-      id: c.id,
-      slug: c.slug,
-      title: c.title,
-      description: c.description,
-      theme: c.theme,
-      published: c.published,
-      viewsCount: c.viewsCount,
-      publicUrl: fresh.handle ? `/c/${fresh.handle}/${c.slug}` : null,
-      updatedAt: c.updatedAt.toISOString(),
-      items: c.items.map((it) => ({
-        id: it.id,
-        campaignId: it.campaignId,
-        creatorNote: it.creatorNote,
-        sortOrder: it.sortOrder,
-        campaignName: it.campaign.name,
-        objective: it.campaign.objective,
-        state: it.campaign.state,
-      })),
-    })),
+    collections: rows.map((c) => {
+      const attributedClicks = c.items.reduce(
+        (sum, it) => sum + (clicksByCampaign.get(it.campaignId) ?? 0),
+        0,
+      );
+      return {
+        id: c.id,
+        slug: c.slug,
+        title: c.title,
+        description: c.description,
+        theme: c.theme,
+        published: c.published,
+        viewsCount: c.viewsCount,
+        attributedClicks,
+        publicUrl: fresh.handle ? `/c/${fresh.handle}/${c.slug}` : null,
+        updatedAt: c.updatedAt.toISOString(),
+        items: c.items.map((it) => ({
+          id: it.id,
+          campaignId: it.campaignId,
+          creatorNote: it.creatorNote,
+          sortOrder: it.sortOrder,
+          campaignName: it.campaign.name,
+          objective: it.campaign.objective,
+          state: it.campaign.state,
+        })),
+      };
+    }),
   };
 }
 
@@ -303,6 +337,7 @@ export async function getPublicCollection(
       id: true,
       handle: true,
       displayName: true,
+      avatarStorageKey: true,
       bio: true,
       category: true,
       followers: true,
@@ -450,6 +485,7 @@ export async function getPublicCollection(
     creator: {
       handle: creator.handle,
       displayName: creator.displayName,
+      avatarUrl: userAvatarUrl(creator.handle, creator.avatarStorageKey),
       bio: creator.bio,
       category: creator.category,
       followers: creator.followers,

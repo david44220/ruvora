@@ -277,16 +277,17 @@ main {
 .skip-link {
   position: fixed;
   z-index: 100;
-  top: 12px;
+  top: -120px;
   left: 12px;
-  transform: translateY(-200%);
+  opacity: 0;
   background: var(--amber);
   color: #17110a;
   padding: 10px 20px;
   border-radius: 7px;
 }
 .skip-link:focus {
-  transform: none;
+  top: 12px;
+  opacity: 1;
 }
 
 .public-header {

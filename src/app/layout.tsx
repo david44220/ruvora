@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
 import { LocaleProvider } from "@/i18n/provider";
+import { ToastProvider } from "@/components/toast";
 import "./globals.css";
 import { messages } from "@/i18n/messages";
 const origin = process.env.PUBLIC_SITE_URL || "http://localhost:3000";
@@ -47,10 +48,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang={locale}>
       <body>
         <LocaleProvider initialLocale={locale}>
-          <a className="skip-link" href="#main">
-            {messages[locale].skipContent}
-          </a>
-          {children}
+          <ToastProvider>
+            <a className="skip-link" href="#main">
+              {messages[locale].skipContent}
+            </a>
+            {children}
+          </ToastProvider>
         </LocaleProvider>
       </body>
     </html>

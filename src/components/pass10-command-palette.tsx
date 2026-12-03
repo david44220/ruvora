@@ -2,13 +2,23 @@
 
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowUpRight, Search, X } from "lucide-react";
+import { ArrowUpRight, Copy, Search, X } from "lucide-react";
 import { useLocale } from "@/i18n/provider";
 import { filterPaletteCommands, type PaletteCommand } from "@/lib/command-palette";
-import type { Campaign, User } from "@/lib/types";
+import type { Campaign, DashboardPaletteMeta, User } from "@/lib/types";
+import { useToast } from "./toast";
 
-export function CommandPalette({ user, campaigns }: { user: User; campaigns: Campaign[] }) {
-  const { t } = useLocale();
+export function CommandPalette({
+  user,
+  campaigns,
+  paletteMeta,
+}: {
+  user: User;
+  campaigns: Campaign[];
+  paletteMeta?: DashboardPaletteMeta;
+}) {
+  const { t, locale, setLocale } = useLocale();
+  const { showToast } = useToast();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -49,7 +59,7 @@ export function CommandPalette({ user, campaigns }: { user: User; campaigns: Cam
         label: t("overview"),
         subtitle: "/app",
         href: "/app",
-        keywords: ["dashboard", "accueil", "home"],
+        keywords: ["dashboard", "accueil", "home", "cockpit"],
       },
       {
         id: "nav-promote",
@@ -74,6 +84,14 @@ export function CommandPalette({ user, campaigns }: { user: User; campaigns: Cam
         subtitle: "/explore",
         href: "/explore",
         keywords: ["marketplace", "discover", "comparateur", "leaderboard"],
+      },
+      {
+        id: "nav-deals",
+        section: "nav",
+        label: t("p12CmdActionOpenDeals"),
+        subtitle: "/deals",
+        href: "/deals",
+        keywords: ["deals", "promo", "codes", "bons plans", "reduction"],
       },
       {
         id: "nav-wallet",
@@ -113,7 +131,7 @@ export function CommandPalette({ user, campaigns }: { user: User; campaigns: Cam
         label: t("settings"),
         subtitle: "/app/settings",
         href: "/app/settings",
-        keywords: ["profile", "theme", "notifications", "parametres"],
+        keywords: ["profile", "avatar", "theme", "notifications", "parametres"],
       },
       {
         id: "nav-security",
@@ -132,18 +150,44 @@ export function CommandPalette({ user, campaigns }: { user: User; campaigns: Cam
         label: t("creatorStudio"),
         subtitle: "/app/creator",
         href: "/app/creator",
-        keywords: ["mediakit", "promo", "embed", "audience"],
+        keywords: ["mediakit", "promo", "embed", "audience", "inquiries", "partenariat"],
       });
     }
     if (user.roles.includes("ADVERTISER")) {
-      list.push({
-        id: "nav-advertiser",
-        section: "nav",
-        label: t("campaignManager"),
-        subtitle: "/app/advertiser",
-        href: "/app/advertiser",
-        keywords: ["annonceur", "agence", "topup", "budget", "webhook", "audit", "pdf"],
-      });
+      list.push(
+        {
+          id: "nav-advertiser",
+          section: "nav",
+          label: t("campaignManager"),
+          subtitle: "/app/advertiser",
+          href: "/app/advertiser",
+          keywords: ["annonceur", "agence", "topup", "budget", "webhook", "audit", "pdf"],
+        },
+        {
+          id: "nav-adv-creators",
+          section: "nav",
+          label: `${t("campaignManager")} · ${t("p12AdvTabCreators")}`,
+          subtitle: "/app/advertiser?tab=creators",
+          href: "/app/advertiser?tab=creators",
+          keywords: ["ugc", "directory", "annuaire", "createurs"],
+        },
+        {
+          id: "nav-adv-analytics",
+          section: "nav",
+          label: `${t("campaignManager")} · ${t("p12AdvTabAnalytics")}`,
+          subtitle: "/app/advertiser?tab=analytics",
+          href: "/app/advertiser?tab=analytics",
+          keywords: ["roi", "facture", "invoice", "pdf", "analytics"],
+        },
+        {
+          id: "nav-adv-ops",
+          section: "nav",
+          label: `${t("campaignManager")} · ${t("p12AdvTabOps")}`,
+          subtitle: "/app/advertiser?tab=ops",
+          href: "/app/advertiser?tab=ops",
+          keywords: ["team", "equipe", "webhook", "audit"],
+        },
+      );
     }
     if (user.roles.includes("CREATOR") || user.roles.includes("ADVERTISER")) {
       list.push({
@@ -162,7 +206,7 @@ export function CommandPalette({ user, campaigns }: { user: User; campaigns: Cam
         label: t("admin"),
         subtitle: "/admin",
         href: "/admin",
-        keywords: ["moderation", "review", "distribution"],
+        keywords: ["moderation", "review", "distribution", "ops"],
       });
     }
     if (user.handle) {
@@ -176,6 +220,38 @@ export function CommandPalette({ user, campaigns }: { user: User; campaigns: Cam
       });
     }
 
+    // Quick Actions (Pass 12 v2)
+    list.push(
+      {
+        id: "action-toggle-lang",
+        section: "action",
+        label: t("p12CmdActionToggleLang"),
+        subtitle: locale === "fr" ? "FR → EN" : "EN → FR",
+        href: "#",
+        actionId: "TOGGLE_LOCALE",
+        keywords: ["lang", "langue", "fr", "en", "english", "francais", "switch"],
+      },
+      {
+        id: "action-new-subid",
+        section: "action",
+        label: t("p12CmdActionNewSubId"),
+        subtitle: "/app/promote?tab=stats",
+        href: "/app/promote?tab=stats",
+        keywords: ["subid", "tag", "batch", "link", "tracking"],
+      },
+    );
+    if (user.handle) {
+      list.push({
+        id: "action-media-kit-pdf",
+        section: "action",
+        label: t("p12CmdActionMediaKitPdf"),
+        subtitle: `/api/media-kit/${user.handle}`,
+        href: `/api/media-kit/${encodeURIComponent(user.handle)}`,
+        external: true,
+        keywords: ["pdf", "mediakit", "kit", "download", "telecharger"],
+      });
+    }
+
     // 4 Promotion Studio deep-links
     list.push(
       {
@@ -184,7 +260,7 @@ export function CommandPalette({ user, campaigns }: { user: User; campaigns: Cam
         label: `${t("p6NavPromote")} · ${t("p10TabStudio")}`,
         subtitle: "/app/promote?tab=studio",
         href: "/app/promote?tab=studio",
-        keywords: ["carousel", "reels", "shorts", "tiktok", "story", "qr"],
+        keywords: ["carousel", "reels", "shorts", "tiktok", "story", "qr", "og"],
       },
       {
         id: "studio-tab-packs",
@@ -192,7 +268,7 @@ export function CommandPalette({ user, campaigns }: { user: User; campaigns: Cam
         label: `${t("p6NavPromote")} · ${t("p10TabPacks")}`,
         subtitle: "/app/promote?tab=packs",
         href: "/app/promote?tab=packs",
-        keywords: ["collection", "vitrine", "showcase", "vanity", "bridge"],
+        keywords: ["collection", "vitrine", "showcase", "vanity", "bridge", "embed"],
       },
       {
         id: "studio-tab-audience",
@@ -200,7 +276,7 @@ export function CommandPalette({ user, campaigns }: { user: User; campaigns: Cam
         label: `${t("p6NavPromote")} · ${t("p10TabAudience")}`,
         subtitle: "/app/promote?tab=audience",
         href: "/app/promote?tab=audience",
-        keywords: ["newsletter", "subscribers", "planner", "ics", "streak", "badges"],
+        keywords: ["newsletter", "subscribers", "planner", "ics", "streak", "badges", "drop"],
       },
       {
         id: "studio-tab-stats",
@@ -208,9 +284,47 @@ export function CommandPalette({ user, campaigns }: { user: User; campaigns: Cam
         label: `${t("p6NavPromote")} · ${t("p10TabStats")}`,
         subtitle: "/app/promote?tab=stats",
         href: "/app/promote?tab=stats",
-        keywords: ["analytics", "clicks", "liens", "stats"],
+        keywords: ["analytics", "clicks", "liens", "stats", "csv", "subid"],
       },
     );
+
+    // Creator Collection Packs
+    for (const pack of paletteMeta?.packs ?? []) {
+      list.push({
+        id: `pack-${pack.id}`,
+        section: "pack",
+        label: pack.title,
+        subtitle: pack.url,
+        href: pack.url,
+        keywords: ["pack", "collection", pack.slug, pack.title],
+      });
+    }
+
+    // Creator Promo Codes (1-click copy via palette!)
+    for (const promo of paletteMeta?.promoCodes ?? []) {
+      list.push({
+        id: `promo-${promo.code}`,
+        section: "promo",
+        label: promo.code,
+        subtitle: `${promo.campaignName} · ${t("p12DealsCopyCode")}`,
+        href: "/app/creator",
+        copyValue: promo.code,
+        keywords: ["promo", "code", promo.code, promo.campaignName],
+      });
+    }
+
+    // Creator Post-Tags (subId)
+    for (const item of paletteMeta?.subIds ?? []) {
+      list.push({
+        id: `subid-${item.id}`,
+        section: "subid",
+        label: `#${item.subId}`,
+        subtitle: `${item.socialChannel} · ${item.url}`,
+        href: "/app/promote?tab=stats",
+        copyValue: item.url,
+        keywords: ["subid", "tag", item.subId, item.socialChannel],
+      });
+    }
 
     // Active campaigns quick-jump
     const active = campaigns.filter((c) => c.state === "ACTIVE").slice(0, 8);
@@ -226,7 +340,7 @@ export function CommandPalette({ user, campaigns }: { user: User; campaigns: Cam
     }
 
     return list;
-  }, [user, campaigns, t]);
+  }, [user, campaigns, paletteMeta, t, locale]);
 
   const filtered = useMemo(() => filterPaletteCommands(commands, query), [commands, query]);
   const safeIndex = Math.min(activeIndex, Math.max(0, filtered.length - 1));
@@ -240,12 +354,37 @@ export function CommandPalette({ user, campaigns }: { user: User; campaigns: Cam
   function selectCommand(cmd: PaletteCommand) {
     setOpen(false);
     setQuery("");
+    if (cmd.actionId === "TOGGLE_LOCALE") {
+      setLocale(locale === "en" ? "fr" : "en");
+      showToast(locale === "en" ? "Langue : Français" : "Language: English", "info");
+      return;
+    }
+    if (cmd.copyValue) {
+      const valueToCopy =
+        cmd.copyValue.startsWith("/") && typeof window !== "undefined"
+          ? `${window.location.origin}${cmd.copyValue}`
+          : cmd.copyValue;
+      void navigator.clipboard?.writeText(valueToCopy).catch(() => {});
+      showToast(`${t("p12ToastCopied")}: ${cmd.label}`, "success");
+      return;
+    }
+    if (cmd.external && typeof window !== "undefined") {
+      window.open(cmd.href, "_blank", "noopener,noreferrer");
+      return;
+    }
     if (typeof window !== "undefined" && cmd.href.startsWith("/app/promote")) {
       const targetUrl = new URL(cmd.href, window.location.origin);
       const tab = targetUrl.searchParams.get("tab");
       const camp = targetUrl.searchParams.get("campaign");
       if (tab || camp) {
         window.dispatchEvent(new CustomEvent("ruvora:promote-tab", { detail: { tab, camp } }));
+      }
+    }
+    if (typeof window !== "undefined" && cmd.href.startsWith("/app/advertiser")) {
+      const targetUrl = new URL(cmd.href, window.location.origin);
+      const tab = targetUrl.searchParams.get("tab");
+      if (tab) {
+        window.dispatchEvent(new CustomEvent("ruvora:advertiser-tab", { detail: { tab } }));
       }
     }
     router.push(cmd.href);
@@ -273,8 +412,12 @@ export function CommandPalette({ user, campaigns }: { user: User; campaigns: Cam
     const sections: { key: PaletteCommand["section"]; title: string; items: PaletteCommand[] }[] =
       [];
     const order: [PaletteCommand["section"], string][] = [
+      ["action", t("p12CmdSectionActions")],
       ["nav", t("p10CmdSectionNav")],
       ["studio", t("p10CmdSectionStudio")],
+      ["pack", t("p12CmdSectionPacks")],
+      ["promo", t("p12CmdSectionPromos")],
+      ["subid", t("p12CmdSectionSubIds")],
       ["campaign", t("p10CmdSectionCampaigns")],
     ];
     for (const [sec, title] of order) {
@@ -362,7 +505,11 @@ export function CommandPalette({ user, campaigns }: { user: User; campaigns: Cam
                             <strong>{item.label}</strong>
                             {item.subtitle && <small>{item.subtitle}</small>}
                           </span>
-                          <ArrowUpRight size={14} aria-hidden="true" style={{ flexShrink: 0 }} />
+                          {item.copyValue ? (
+                            <Copy size={14} aria-hidden="true" style={{ flexShrink: 0 }} />
+                          ) : (
+                            <ArrowUpRight size={14} aria-hidden="true" style={{ flexShrink: 0 }} />
+                          )}
                         </button>
                       );
                     })}

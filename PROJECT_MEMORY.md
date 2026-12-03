@@ -166,6 +166,54 @@ ALLOW_ADMIN_PROVISION=true PROVISION_ADMIN_EMAIL=... PROVISION_ADMIN_PASSWORD=..
 
 ---
 
+## 6j. Pass 12 — Visibility, Deals Directory, Actionable Cockpit, Advertiser 4-Tab Split, Brand Inquiries, Monthly Goals & Drops V2 (2026-12-03)
+
+Delivered all 14 Pass 12 upgrades across Packs A–D without mutating finalized economic history or relaxing server-side authorization/zero-sum guarantees:
+
+- **Schema & Migration #16 (`202612030016_pass12_visibility_cockpit_inquiries_goals`):**
+  - Added `UserProfile.avatarStorageKey`, `avatarMimeType`, `avatarUpdatedAt`, `acceptsBrandInquiries` (`DEFAULT true`).
+  - Added `BrandInquiry` table (`NEW | REPLIED | ARCHIVED`, AES-256-GCM encrypted `brandEmailEncrypted`, budget range CHECK constraint, `BRAND_INQUIRY` notification type, 0 EUR / 0 RU).
+  - Added `CreatorGoal` table (`@@unique([userId, monthKey])`, clicks/posts/subscribers targets + XP-only milestone via canonical idempotent `QuestClaim` `MONTHLY_GOAL_YYYY-MM` = `+60 XP`, 0 EUR / 0 RU).
+  - Extended `AudienceBroadcast` (`sourceFilter`, `scheduledFor`, `SCHEDULED | CANCELLED` statuses processed via `processScheduledBroadcasts()` inside `scripts/process-outboxes.ts`), `LinkCollection.viewsCount`, and `ShareLink.archivedAt`.
+  - Updated `src/server/gdpr.ts` (Art. 17 erasure deletes `BrandInquiry`, `CreatorGoal`, and avatar file on disk; Art. 20 export includes creator goals and received brand inquiries).
+- **Pack A — Public Showcase & Visibility:**
+  - Live SSR landing showcase on `/` (`GET /api/landing/showcase`) with real public counts, dual Creator/Advertiser entry paths, and clickable creators/offers/events.
+  - Custom Profile Avatar uploader (`POST/DELETE /api/profile/avatar`, `GET /api/avatars/[handle]`, Sharp 256×256 WebP optimization, magic-byte validation, embedded into dynamic Satori `/api/share-cards/@handle` PNGs).
+  - Public `/@handle` filter tabs (`All | Offers & Codes | Packs | Links`) + 1-tap Share & QR modal (`ShareQrModal`) on `/@handle`, `/c/[handle]/[slug]`, and `/offers/[id]`.
+  - Public `/deals` Promo Codes directory (`GET /api/explore/deals`) with JSON-LD `ItemList`, search/category/channel filters, 1-click copy + toast, and `robots.ts` / `sitemap.ts` integration.
+  - Live Open Graph Social Preview card (`X / WhatsApp / LinkedIn / Instagram Story`) inside `/app/promote?tab=studio` & `/app/settings`.
+- **Pack B — UI Cockpit & Advertiser Refactor:**
+  - Refactored `/app/advertiser` into 4 URL-synced lazy (`next/dynamic`) tabs (`campaigns`, `creators`, `analytics`, `ops`) with reduced-motion-safe `<SkeletonPanel />` fallbacks.
+  - Added Actionable Overview Cockpit (`OverviewCockpit` on `/app`): 5-step Creator activation checklist, 14-day zero-dependency SVG sparklines (`Clicks`, `Sessions`, `Validated`), priority action queue (unread brand inquiries, pending invitations, ready XP quests), and Monthly Goals progress bar.
+  - Added global accessible `ToastProvider` (`aria-live="polite"`, `role="region"`) and reduced-motion-safe `Skeleton` helpers (`src/components/toast.tsx`, `src/app/styles/07-pass12-cockpit-visibility.css`).
+- **Pack C — Creator Monetization & Productivity:**
+  - Inbound Brand Partnership Inquiries (`POST /api/public/brand-inquiry`, `GET /api/creator/inquiries`, `PATCH /api/creator/inquiries/[id]`, opt-in toggle in Settings, creator inbox on `/app/creator`).
+  - 3 Editorial Script Angles (`STORYTELLING | PROOF | QUICK_DEAL`) in `PromoteStudioTab`.
+  - Post-Tag (`subId`) V2: Batch generator (`POST /api/shares/batch`, up to 10 tags/call), filter & sort toolbar, formula-safe CSV export (`GET /api/promote/subid-export`), and 1-click ShareLink Archive (`POST /api/shares/[id]/archive`).
+  - Monthly Creator Goals (`GET/POST /api/creator/goals`, idempotent XP-only claim `POST /api/creator/goals/claim` -> `+60 XP`, 0 EUR / 0 RU).
+- **Pack D — Audience Drops V2, Embeds V2 & `⌘K` v2:**
+  - Audience Drops V2: `sourceFilter`, `sendTestToSelf` without touching 24h cooldown, scheduled dispatch (`scheduledFor`) + `POST /api/audience/broadcasts/[id]/cancel` + advisory-locked worker dispatch.
+  - Embed Widgets V2: `?theme=obsidian|champagne|compact` + live `<iframe>` preview on Packs & Offers, plus pack `viewsCount` / `attributedClicks` stats.
+  - Command Palette `⌘K` v2: Packs, 1-click Promo Code copy, `subId` tags, `/deals`, and Quick Actions (FR/EN toggle, subId builder, Media Kit PDF).
+- **Dependency Security:** Added `cross-spawn: ">=7.1.0"` override in `pnpm-workspace.yaml` (patching GHSA-ghv9-86vm-4v8m) and promoted `sharp` to runtime `dependencies` in `package.json`.
+
+### Verified checks on `feature/pass-12-visibility-cockpit-pro` (2026-12-03)
+
+- `node scripts/verify-migrations.mjs` — **PASS** (`cleanMigrations: 16`, `upgradeMigrations: 16`, `exactEconomicHistoryPreserved: true`, digest `4c3f09042103d6f0e29163be1e212c5c9ced2a309c5c441f07f1eb940463210d`)
+- `pnpm format:check` — **PASS**
+- `pnpm lint` (`eslint . --max-warnings 0`) — **PASS (0 warnings, 0 errors)**
+- `pnpm typecheck` (`prisma generate && next typegen && tsc --noEmit`) — **PASS**
+- `pnpm audit --prod --audit-level=high` — **PASS (0 production vulnerabilities)**
+- `APP_URL=http://localhost:3000 pnpm test` (Vitest unit + provider contracts) — **23/23 files, 347/347 tests PASS** (including `tests/unit/pass12.test.ts` 7/7)
+- `DATABASE_URL="$TEST_DATABASE_URL" pnpm test:integration` (isolated PostgreSQL 18.4 `ruvora_test`) — **15/15 files, 115/115 tests PASS** (including `tests/integration/pass12-visibility-cockpit-pro.test.ts` 6/6)
+- `pnpm worker:once` — **PASS** (advisory-locked scheduled broadcast + mail outbox + rate-limit pruning)
+- `pnpm ops:preflight` — **PASS** (`16 migrations applied`, `Ledger balanced (netSum=0, transactions=187, unbalanced=0)`)
+- `DATABASE_URL=postgresql://build:build@127.0.0.1:5432/build pnpm build` — **PASS**
+- Playwright E2E (`tests/e2e/*.spec.ts`, including `pass12-visibility-cockpit-pro.spec.ts`) — **27/27 tests PASS** (0 retries, strict `0px` horizontal overflow on desktop & `390×844` mobile)
+- Live French browser verification & visual QA (15 screenshots inspected via `view_file`, 3 subtle layout polishes caught & re-verified: localized landing offer objective pill, single-line promo code card on `/deals`, unclipped full-width narrow-column brand inquiry form on `/@handle`, and clean offscreen skip-link).
+
+---
+
 ## 7. Remaining Launch Gates (Do Not Claim Production Readiness Before Completion)
 
 1. **External live provider credentials & end-to-end live sandbox/production verification:** Configure and test with live external keys `STRIPE_SECRET_KEY` / Stripe Connect payouts / chargeback webhooks, live `RESEND_API_KEY` + verified sender domain (`EMAIL_FROM`), S3-compatible object storage for evidence attachments, and externally audited audience/conversion integrations where required (contract tests and `pnpm ops:preflight` are implemented locally; live vendor credentials remain a deployment gate).

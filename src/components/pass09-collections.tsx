@@ -11,6 +11,7 @@ import {
   Copy,
   Download,
   ExternalLink,
+  Eye,
   Flame,
   FlaskConical,
   Layers3,
@@ -27,7 +28,9 @@ import { api } from "@/lib/api";
 import { useAction } from "@/lib/hooks";
 import { COLLECTION_THEMES, slugifyCollectionTitle, type CollectionTheme } from "@/lib/collections";
 import type { PublicCollectionData } from "@/server/collections";
-import { Empty, Eyebrow, Footer, Notice, Orb, PublicNav } from "./ui";
+import { AvatarBadge, Empty, Eyebrow, Footer, Notice, Orb, PublicNav } from "./ui";
+import { ShareQrModalButton } from "./pass12-visibility";
+import { useToast } from "./toast";
 
 export interface CreatorCollectionSummary {
   id: string;
@@ -37,6 +40,7 @@ export interface CreatorCollectionSummary {
   theme: string;
   published: boolean;
   viewsCount: number;
+  attributedClicks?: number;
   publicUrl: string | null;
   updatedAt: string;
   items: {
@@ -249,6 +253,11 @@ export function PublicCollectionView({
                   <Share2 size={14} />
                   {t("p9CollectionShareNative")}
                 </button>
+                <ShareQrModalButton
+                  path={`/c/${c.handle}/${data.collection.slug}`}
+                  title={data.collection.title}
+                  compact
+                />
               </div>
               {sharedMsg && <Notice message={sharedMsg} />}
 
@@ -258,7 +267,8 @@ export function PublicCollectionView({
               )}
 
               <div className="profile-badge-row">
-                <span className="tag">
+                <span className="tag tag-with-avatar">
+                  <AvatarBadge avatarUrl={c.avatarUrl} name={c.displayName} size={22} />
                   {t("p9CollectionPublicBy")} <strong>{c.displayName}</strong> (@{c.handle})
                 </span>
                 <span className="tag">
@@ -395,6 +405,7 @@ export function CollectionsManagerPanel({
   onChanged: () => void;
 }) {
   const { t, locale } = useLocale();
+  const { showToast } = useToast();
   const action = useAction();
   const [title, setTitle] = useState("");
   const [slug, setSlug] = useState("");
@@ -404,6 +415,8 @@ export function CollectionsManagerPanel({
   const [pickedIds, setPickedIds] = useState<string[]>([]);
   const [notesByCampaign, setNotesByCampaign] = useState<Record<string, string>>({});
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [previewColId, setPreviewColId] = useState<string | null>(null);
+  const [embedStyle, setEmbedStyle] = useState<"obsidian" | "champagne" | "compact">("obsidian");
 
   const eligibleCampaigns = campaigns.filter((c) => c.canParticipate !== false);
 
@@ -593,7 +606,8 @@ export function CollectionsManagerPanel({
                   <h3>{col.title}</h3>
                   <p className="field-hint">
                     <code>{col.publicUrl ?? `/c/${handle}/${col.slug}`}</code> · {col.items.length}{" "}
-                    {t("p9CollectionOffersCount")} · {col.viewsCount} {t("p9CollectionViews")}
+                    {t("p9CollectionOffersCount")} · {col.viewsCount} {t("p12PackStatViews")} ·{" "}
+                    <strong>{col.attributedClicks ?? 0}</strong> {t("p12PackStatClicks")}
                   </p>
                 </div>
                 <span className="tag">{col.theme}</span>
@@ -628,14 +642,24 @@ export function CollectionsManagerPanel({
                     <button
                       type="button"
                       className="button button-small button-secondary"
+                      onClick={() => setPreviewColId((cur) => (cur === col.id ? null : col.id))}
+                      data-testid={`preview-pack-embed-${col.slug}`}
+                    >
+                      <Eye size={13} />
+                      {t("p12EmbedPreviewBtn")}
+                    </button>
+                    <button
+                      type="button"
+                      className="button button-small button-secondary"
                       onClick={() => {
                         const origin =
                           typeof window !== "undefined"
                             ? window.location.origin
                             : "https://ruvora.app";
-                        const snippet = `<iframe src="${origin}/embed/c/${encodeURIComponent(handle)}/${encodeURIComponent(col.slug)}" width="100%" height="360" style="border:0;border-radius:16px;overflow:hidden" loading="lazy" title="${col.title.replace(/"/g, "")}"></iframe>`;
+                        const snippet = `<iframe src="${origin}/embed/c/${encodeURIComponent(handle)}/${encodeURIComponent(col.slug)}?theme=${embedStyle}" width="100%" height="${embedStyle === "compact" ? 260 : 360}" style="border:0;border-radius:16px;overflow:hidden" loading="lazy" title="${col.title.replace(/"/g, "")}"></iframe>`;
                         void navigator.clipboard.writeText(snippet).then(() => {
                           setCopiedId(`embed:${col.id}`);
+                          showToast(t("p11EmbedPackCopied"), "success");
                           setTimeout(
                             () => setCopiedId((cur) => (cur === `embed:${col.id}` ? null : cur)),
                             2000,
@@ -676,6 +700,38 @@ export function CollectionsManagerPanel({
                   {t("p9CollectionDeleteBtn")}
                 </button>
               </div>
+              {handle && previewColId === col.id && (
+                <div className="embed-live-preview-box" data-testid="pack-embed-live-preview">
+                  <div className="section-head-inline">
+                    <strong>{t("p12EmbedPreviewTitle")}</strong>
+                    <div className="pill-row">
+                      {(
+                        [
+                          { id: "obsidian", key: "p12EmbedThemeObsidian" },
+                          { id: "champagne", key: "p12EmbedThemeChampagne" },
+                          { id: "compact", key: "p12EmbedThemeCompact" },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          className={`pill-btn ${embedStyle === opt.id ? "is-active" : ""}`}
+                          onClick={() => setEmbedStyle(opt.id)}
+                        >
+                          {t(opt.key)}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <iframe
+                    src={`/embed/c/${encodeURIComponent(handle)}/${encodeURIComponent(col.slug)}?theme=${embedStyle}`}
+                    title={col.title}
+                    className="embed-live-iframe"
+                    style={{ height: embedStyle === "compact" ? 270 : 370 }}
+                    loading="lazy"
+                  />
+                </div>
+              )}
             </article>
           ))}
         </div>

@@ -6,6 +6,7 @@ import { atomic, db, type Tx } from "./db";
 import { AppError, assert } from "./errors";
 import { hashPassword, passwordNeedsRehash, verifyPassword } from "./security/password";
 import { isDevelopment } from "./environment";
+import { userAvatarUrl } from "./avatars";
 export const sessionCookieName = () =>
   !isDevelopment() ? "__Host-ruvora_session" : "ruvora_session";
 export const SESSION_COOKIE = sessionCookieName();
@@ -48,6 +49,8 @@ export function publicUser(user: User) {
     leaderboardOptIn: user.leaderboardOptIn,
     audienceCaptureEnabled: user.audienceCaptureEnabled,
     audienceCapturePrompt: user.audienceCapturePrompt,
+    avatarUrl: userAvatarUrl(user.handle, user.avatarStorageKey),
+    brandInquiriesEnabled: user.brandInquiriesEnabled,
     notificationPrefs: user.notificationPrefs,
     kycStatus: user.kycStatus,
     billingEntityName: user.billingEntityName,
