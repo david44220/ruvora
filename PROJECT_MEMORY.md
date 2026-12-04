@@ -171,28 +171,28 @@ ALLOW_ADMIN_PROVISION=true PROVISION_ADMIN_EMAIL=... PROVISION_ADMIN_PASSWORD=..
 Delivered all 14 Pass 12 upgrades across Packs A–D without mutating finalized economic history or relaxing server-side authorization/zero-sum guarantees:
 
 - **Schema & Migration #16 (`202612030016_pass12_visibility_cockpit_inquiries_goals`):**
-  - Added `UserProfile.avatarStorageKey`, `avatarMimeType`, `avatarUpdatedAt`, `acceptsBrandInquiries` (`DEFAULT true`).
-  - Added `BrandInquiry` table (`NEW | REPLIED | ARCHIVED`, AES-256-GCM encrypted `brandEmailEncrypted`, budget range CHECK constraint, `BRAND_INQUIRY` notification type, 0 EUR / 0 RU).
-  - Added `CreatorGoal` table (`@@unique([userId, monthKey])`, clicks/posts/subscribers targets + XP-only milestone via canonical idempotent `QuestClaim` `MONTHLY_GOAL_YYYY-MM` = `+60 XP`, 0 EUR / 0 RU).
-  - Extended `AudienceBroadcast` (`sourceFilter`, `scheduledFor`, `SCHEDULED | CANCELLED` statuses processed via `processScheduledBroadcasts()` inside `scripts/process-outboxes.ts`), `LinkCollection.viewsCount`, and `ShareLink.archivedAt`.
+  - Added `User.avatarStorageKey` (CHECK `^[a-zA-Z0-9-]+\.webp$`) and `User.brandInquiriesEnabled` (`DEFAULT true`) directly on `User`.
+  - Added `BrandInquiry` table (`NEW | REPLIED | ARCHIVED`, AES-256-GCM encrypted `contactEmailCiphertext`, `budgetRange` CHECK constraint, `BRAND_INQUIRY` notification type, 0 EUR / 0 RU).
+  - Added `CreatorGoal` table (`@@unique([userId, periodMonth])`, clicks/posts/subscribers targets + XP-only milestone via canonical idempotent `QuestClaim` `MONTHLY_GOAL_YYYY-MM` = `+60 XP`, 0 EUR / 0 RU).
+  - Extended `AudienceBroadcast` (`status`: `SCHEDULED | SENT | CANCELLED`, `sourceFilter`: `ALL | PROFILE | COLLECTION`, `scheduledFor`, `sentAt` processed via `processScheduledBroadcasts()` inside `scripts/process-outboxes.ts`); reused `CreatorCollection.viewsCount` and `ShareLink.active` (`false` on archive).
   - Updated `src/server/gdpr.ts` (Art. 17 erasure deletes `BrandInquiry`, `CreatorGoal`, and avatar file on disk; Art. 20 export includes creator goals and received brand inquiries).
 - **Pack A — Public Showcase & Visibility:**
   - Live SSR landing showcase on `/` (`GET /api/landing/showcase`) with real public counts, dual Creator/Advertiser entry paths, and clickable creators/offers/events.
-  - Custom Profile Avatar uploader (`POST/DELETE /api/profile/avatar`, `GET /api/avatars/[handle]`, Sharp 256×256 WebP optimization, magic-byte validation, embedded into dynamic Satori `/api/share-cards/@handle` PNGs).
+  - Custom Profile Avatar uploader (`POST/DELETE /api/profile/avatar`, `POST /api/profile/avatar/delete`, `GET /api/avatars/[handle]`, Sharp 256×256 WebP optimization, magic-byte validation, embedded into dynamic Satori `/share-card/profile/[handle]` PNGs).
   - Public `/@handle` filter tabs (`All | Offers & Codes | Packs | Links`) + 1-tap Share & QR modal (`ShareQrModal`) on `/@handle`, `/c/[handle]/[slug]`, and `/offers/[id]`.
-  - Public `/deals` Promo Codes directory (`GET /api/explore/deals`) with JSON-LD `ItemList`, search/category/channel filters, 1-click copy + toast, and `robots.ts` / `sitemap.ts` integration.
+  - Public `/deals` Promo Codes directory (`GET /api/deals`) with JSON-LD `ItemList`, search/category/channel filters, 1-click copy + toast, and `robots.ts` / `sitemap.ts` integration.
   - Live Open Graph Social Preview card (`X / WhatsApp / LinkedIn / Instagram Story`) inside `/app/promote?tab=studio` & `/app/settings`.
 - **Pack B — UI Cockpit & Advertiser Refactor:**
   - Refactored `/app/advertiser` into 4 URL-synced lazy (`next/dynamic`) tabs (`campaigns`, `creators`, `analytics`, `ops`) with reduced-motion-safe `<SkeletonPanel />` fallbacks.
   - Added Actionable Overview Cockpit (`OverviewCockpit` on `/app`): 5-step Creator activation checklist, 14-day zero-dependency SVG sparklines (`Clicks`, `Sessions`, `Validated`), priority action queue (unread brand inquiries, pending invitations, ready XP quests), and Monthly Goals progress bar.
   - Added global accessible `ToastProvider` (`aria-live="polite"`, `role="region"`) and reduced-motion-safe `Skeleton` helpers (`src/components/toast.tsx`, `src/app/styles/07-pass12-cockpit-visibility.css`).
 - **Pack C — Creator Monetization & Productivity:**
-  - Inbound Brand Partnership Inquiries (`POST /api/public/brand-inquiry`, `GET /api/creator/inquiries`, `PATCH /api/creator/inquiries/[id]`, opt-in toggle in Settings, creator inbox on `/app/creator`).
+  - Inbound Brand Partnership Inquiries (`POST /api/profiles/[handle]/inquiries`, `GET /api/creator/inquiries`, `POST /api/creator/inquiries/[id]/status`, opt-in toggle in Settings, creator inbox on `/app/creator`).
   - 3 Editorial Script Angles (`STORYTELLING | PROOF | QUICK_DEAL`) in `PromoteStudioTab`.
   - Post-Tag (`subId`) V2: Batch generator (`POST /api/shares/batch`, up to 10 tags/call), filter & sort toolbar, formula-safe CSV export (`GET /api/promote/subid-export`), and 1-click ShareLink Archive (`POST /api/shares/[id]/archive`).
   - Monthly Creator Goals (`GET/POST /api/creator/goals`, idempotent XP-only claim `POST /api/creator/goals/claim` -> `+60 XP`, 0 EUR / 0 RU).
 - **Pack D — Audience Drops V2, Embeds V2 & `⌘K` v2:**
-  - Audience Drops V2: `sourceFilter`, `sendTestToSelf` without touching 24h cooldown, scheduled dispatch (`scheduledFor`) + `POST /api/audience/broadcasts/[id]/cancel` + advisory-locked worker dispatch.
+  - Audience Drops V2: `sourceFilter`, `sendTestToSelf` without touching 24h cooldown, scheduled dispatch (`scheduledFor`) + `POST /api/promote/audience/broadcasts/[id]/cancel` + advisory-locked worker dispatch.
   - Embed Widgets V2: `?theme=obsidian|champagne|compact` + live `<iframe>` preview on Packs & Offers, plus pack `viewsCount` / `attributedClicks` stats.
   - Command Palette `⌘K` v2: Packs, 1-click Promo Code copy, `subId` tags, `/deals`, and Quick Actions (FR/EN toggle, subId builder, Media Kit PDF).
 - **Dependency Security:** Added `cross-spawn: ">=7.1.0"` override in `pnpm-workspace.yaml` (patching GHSA-ghv9-86vm-4v8m) and promoted `sharp` to runtime `dependencies` in `package.json`.
