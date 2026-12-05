@@ -873,3 +873,35 @@ export async function getEvent(slug: string, user?: User | null) {
         : null,
   };
 }
+
+/** Public RFC 5545 calendar export (.ics) for a visible community or sponsored event. */
+export async function getPublicEventIcs(slug: string) {
+  const event = await db.event.findUnique({ where: { slug } });
+  assert(
+    event &&
+      event.visibility === "PUBLIC" &&
+      ["ACTIVE", "SCHEDULED", "COMPLETED", "SETTLED", "RANKING_FROZEN"].includes(event.state) &&
+      (isDevelopment() || !event.isDemo),
+    "EVENT_NOT_FOUND",
+    "Event not found.",
+    404,
+  );
+  const { buildEventIcs } = await import("../lib/ics");
+  const appUrl = (
+    process.env.PUBLIC_SITE_URL ||
+    process.env.APP_URL ||
+    "https://ruvora.com"
+  ).replace(/\/+$/, "");
+  return {
+    filename: `ruvora-event-${event.slug}.ics`,
+    content: buildEventIcs({
+      id: event.id,
+      slug: event.slug,
+      title: event.title,
+      description: event.description,
+      startAt: event.startAt,
+      endAt: event.endAt,
+      appUrl,
+    }),
+  };
+}

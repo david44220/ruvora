@@ -25,6 +25,7 @@ import {
   Users,
   Link2,
   Megaphone,
+  Keyboard,
 } from "lucide-react";
 import { useLocale } from "@/i18n/provider";
 import { type MessageKey } from "@/i18n/messages";
@@ -58,6 +59,8 @@ import { ProfileModulesEditor } from "./profile-modules";
 import { NotificationsBell } from "./notifications-bell";
 import { CommandPalette } from "./pass10-command-palette";
 import { BrandInquiriesInboxPanel, OverviewCockpit } from "./pass12-cockpit";
+import { WalletBreakdownCharts } from "./pass13-wallet-events";
+import { KeyboardShortcutsController } from "./pass13-shortcuts";
 import {
   AudienceVerificationCard,
   CreatorPromoCodesPanel,
@@ -111,6 +114,7 @@ export function AppShell({
   const pathname = usePathname();
   const router = useRouter();
   const [menu, setMenu] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const resource = useResource<Dashboard>("/dashboard");
   const badges = resource.data?.navBadges;
 
@@ -257,6 +261,16 @@ export function AppShell({
                 campaigns={resource.data?.campaigns ?? []}
                 paletteMeta={resource.data?.paletteMeta}
               />
+              <button
+                type="button"
+                className="icon-button shortcuts-trigger-btn"
+                title={`${t("p13ShortcutsButton")} (?)`}
+                aria-label={t("p13ShortcutsButton")}
+                data-testid="shortcuts-help-btn"
+                onClick={() => setShortcutsOpen(true)}
+              >
+                <Keyboard size={16} />
+              </button>
               <NotificationsBell
                 initialUnread={resource.data?.unreadNotifications ?? 0}
                 onChanged={() => void resource.reload()}
@@ -296,6 +310,10 @@ export function AppShell({
           </main>
         </div>
         <MobileBottomNav />
+        <KeyboardShortcutsController
+          openExternal={shortcutsOpen}
+          onOpenExternalChange={setShortcutsOpen}
+        />
       </div>
     </AppContext.Provider>
   );
@@ -408,7 +426,11 @@ function CreatorScreen({ data, reload }: { data: Dashboard; reload: () => Promis
           icon={<CircleDollarSign />}
         />
       </div>
-      <BrandInquiriesInboxPanel onChanged={() => void reload()} />
+      <BrandInquiriesInboxPanel
+        onChanged={() => void reload()}
+        creatorName={data.user.displayName}
+        creatorHandle={data.user.handle}
+      />
       <AudienceVerificationCard data={data} reload={reload} />
       <MediaKitAndLinksPanel handle={data.user.handle} customLinks={data.user.customLinks ?? []} />
       <CreatorPromoCodesPanel handle={data.user.handle} />
@@ -462,11 +484,36 @@ function CreatorScreen({ data, reload }: { data: Dashboard; reload: () => Promis
 }
 function WalletScreen({ data, reload }: { data: Dashboard; reload: () => Promise<void> }) {
   const { t, locale } = useLocale();
+  const [ledgerQuery, setLedgerQuery] = useState("");
+  const [ruStateFilter, setRuStateFilter] = useState("ALL");
+
+  const ledgerNeedle = ledgerQuery.trim().toLowerCase();
+  const filteredTransactions = ledgerNeedle
+    ? data.transactions.filter((entry) => {
+        const hay = [
+          entry.transaction.kind,
+          entry.transaction.description,
+          entry.transaction.reference,
+          entry.transaction.id,
+        ]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase();
+        return hay.includes(ledgerNeedle);
+      })
+    : data.transactions;
+
+  const filteredRu =
+    ruStateFilter === "ALL"
+      ? data.rewardUnits
+      : data.rewardUnits.filter((ru) => ru.state === ruStateFilter);
+
   return (
     <>
       <PageTitle title={t("rewards")} description={t("walletIntro")} />
       <Stats data={data} />
       <p className="panel-description">{t("walletNote")}</p>
+      <WalletBreakdownCharts transactions={data.transactions} rewardUnits={data.rewardUnits} />
       <WalletCyclePanel data={data} />
       <WalletPayoutsAndStatementPanel
         user={data.user}
@@ -474,10 +521,19 @@ function WalletScreen({ data, reload }: { data: Dashboard; reload: () => Promise
         onPayoutCreated={() => void reload()}
       />
       <div className="panel">
-        <div className="panel-header">
+        <div className="panel-header wallet-filter-head">
           <h3>{t("ledger")}</h3>
+          <input
+            type="search"
+            className="wallet-filter-input"
+            value={ledgerQuery}
+            onChange={(e) => setLedgerQuery(e.target.value)}
+            placeholder={t("p13WalletFilterPlaceholder")}
+            aria-label={t("p13WalletFilterPlaceholder")}
+            data-testid="wallet-ledger-filter"
+          />
         </div>
-        {!data.transactions.length ? (
+        {!filteredTransactions.length ? (
           <Empty />
         ) : (
           <div className="table-scroll wallet-ledger">
@@ -490,7 +546,7 @@ function WalletScreen({ data, reload }: { data: Dashboard; reload: () => Promise
                 </tr>
               </thead>
               <tbody>
-                {data.transactions.map((entry) => (
+                {filteredTransactions.map((entry) => (
                   <tr key={entry.id}>
                     <td>
                       <strong>
@@ -520,10 +576,22 @@ function WalletScreen({ data, reload }: { data: Dashboard; reload: () => Promise
         )}
       </div>
       <div className="panel admin-section">
-        <div className="panel-header">
+        <div className="panel-header wallet-filter-head">
           <h3>{t("ruEntries")}</h3>
+          <select
+            className="wallet-filter-select"
+            value={ruStateFilter}
+            onChange={(e) => setRuStateFilter(e.target.value)}
+            aria-label={t("status")}
+            data-testid="wallet-ru-filter"
+          >
+            <option value="ALL">{t("p13WalletFilterAll")}</option>
+            <option value="VALIDATED">{t("statusVALIDATED")}</option>
+            <option value="PENDING">{t("statusPENDING")}</option>
+            <option value="REVERSED">{t("statusREVERSED")}</option>
+          </select>
         </div>
-        {!data.rewardUnits.length ? (
+        {!filteredRu.length ? (
           <Empty />
         ) : (
           <div className="table-scroll">
@@ -536,7 +604,7 @@ function WalletScreen({ data, reload }: { data: Dashboard; reload: () => Promise
                 </tr>
               </thead>
               <tbody>
-                {data.rewardUnits.map((ru, i) => (
+                {filteredRu.map((ru, i) => (
                   <tr key={`${ru.category}-${ru.state}-${i}`}>
                     <td>{t(`cat${ru.category}` as MessageKey) || ru.category}</td>
                     <td>
@@ -555,6 +623,56 @@ function WalletScreen({ data, reload }: { data: Dashboard; reload: () => Promise
       <p className="field-hint" style={{ marginTop: 24 }}>
         {t("payoutsUnavailable")}
       </p>
+    </>
+  );
+}
+function ActivityScreen({ data }: { data: Dashboard }) {
+  const { t } = useLocale();
+  const [query, setQuery] = useState("");
+  const [stateFilter, setStateFilter] = useState("ALL");
+
+  const needle = query.trim().toLowerCase();
+  const filtered = data.activities.filter((item) => {
+    if (stateFilter !== "ALL" && item.state !== stateFilter) return false;
+    if (!needle) return true;
+    const hay = `${item.campaign.name} ${item.type} ${item.state}`.toLowerCase();
+    return hay.includes(needle);
+  });
+
+  return (
+    <>
+      <PageTitle title={t("activity")} description={t("activityIntro")} />
+      <div className="panel">
+        <div className="panel-header wallet-filter-head">
+          <h3>{t("recentActivity")}</h3>
+          <div className="wallet-filter-controls">
+            <input
+              type="search"
+              className="wallet-filter-input"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={t("p13WalletFilterPlaceholder")}
+              aria-label={t("p13WalletFilterPlaceholder")}
+              data-testid="activity-search-filter"
+            />
+            <select
+              className="wallet-filter-select"
+              value={stateFilter}
+              onChange={(e) => setStateFilter(e.target.value)}
+              aria-label={t("status")}
+              data-testid="activity-state-filter"
+            >
+              <option value="ALL">{t("p13WalletFilterAll")}</option>
+              <option value="VALIDATED">{t("statusVALIDATED")}</option>
+              <option value="PENDING">{t("statusPENDING")}</option>
+              <option value="REJECTED">{t("statusREJECTED")}</option>
+              <option value="REVERSED">{t("statusREVERSED")}</option>
+            </select>
+          </div>
+        </div>
+        <ActivityTable items={filtered} />
+      </div>
+      <ActivityDisputePanel activities={data.activities} />
     </>
   );
 }
@@ -600,16 +718,7 @@ export function DashboardScreen({
     return <OpportunitiesScreen preferredCampaignId={preferredCampaignId} />;
   if (screen === "wallet") return <WalletScreen data={data} reload={reload} />;
   if (screen === "events") return <AppEvents />;
-  if (screen === "activity")
-    return (
-      <>
-        <PageTitle title={t("activity")} description={t("activityIntro")} />
-        <div className="panel">
-          <ActivityTable items={data.activities} />
-        </div>
-        <ActivityDisputePanel activities={data.activities} />
-      </>
-    );
+  if (screen === "activity") return <ActivityScreen data={data} />;
   if (screen === "settings")
     return (
       <>

@@ -7,9 +7,11 @@ import { useLocale } from "@/i18n/provider";
 import { errorMessage } from "@/i18n/errors";
 import { api, ApiError } from "@/lib/api";
 import { useAction, useResource } from "@/lib/hooks";
-import { type Role, type User } from "@/lib/types";
-import { AvatarBadge, Notice } from "./ui";
+import { type ProfileTheme, type Role, type User } from "@/lib/types";
+import type { CreatorServiceOffer, SpotlightBanner } from "@/lib/pass13";
+import { AvatarBadge, Eyebrow, Notice } from "./ui";
 import { SocialOgPreviewCard } from "./pass12-visibility";
+import { LiveProfilePreview } from "./pass13-creator";
 import { useToast } from "./toast";
 
 type SocialRow = { key: number; platform: string; url: string; followers: string };
@@ -21,6 +23,15 @@ type LinkRow = {
   pinned: boolean;
   startsAt: string;
   endsAt: string;
+};
+type ServiceRow = {
+  key: number;
+  id?: string;
+  title: string;
+  platform: string;
+  turnaroundDays: string;
+  indicativePriceLabel: string;
+  description: string;
 };
 const platforms = ["Instagram", "TikTok", "YouTube", "Twitch", "X", "Discord", "Website"];
 const firstName = (name: string, index: number) => (index === 0 ? name : `${name}-${index}`);
@@ -42,6 +53,30 @@ export function ProfileForm({ user, onSaved }: { user: User; onSaved?: (user: Us
   const [avatarUrl, setAvatarUrl] = useState<string | null>(user.avatarUrl ?? null);
   const [avatarBusy, setAvatarBusy] = useState(false);
   const [avatarError, setAvatarError] = useState<string | null>(null);
+  const [liveDisplayName, setLiveDisplayName] = useState(user.displayName);
+  const [liveHandle, setLiveHandle] = useState(user.handle || "");
+  const [liveBio, setLiveBio] = useState(user.bio || "");
+  const [liveCategory, setLiveCategory] = useState(user.category || "");
+  const [liveTheme, setLiveTheme] = useState<ProfileTheme>(user.profileTheme || "obsidian");
+  const [spotlightTitle, setSpotlightTitle] = useState(user.spotlightBanner?.title ?? "");
+  const [spotlightCtaLabel, setSpotlightCtaLabel] = useState(user.spotlightBanner?.ctaLabel ?? "");
+  const [spotlightCtaUrl, setSpotlightCtaUrl] = useState(user.spotlightBanner?.ctaUrl ?? "");
+  const [spotlightExpiresAt, setSpotlightExpiresAt] = useState(
+    toLocalDatetimeInput(user.spotlightBanner?.expiresAt),
+  );
+  const [serviceOffers, setServiceOffers] = useState<ServiceRow[]>(() =>
+    user.serviceOffers?.length
+      ? user.serviceOffers.map((offer, key) => ({
+          key,
+          id: offer.id,
+          title: offer.title,
+          platform: offer.platform,
+          turnaroundDays: String(offer.turnaroundDays || 5),
+          indicativePriceLabel: offer.indicativePriceLabel,
+          description: offer.description ?? "",
+        }))
+      : [],
+  );
   const linkClicks = useResource<{ totalClicks: number; byLinkId: Record<string, number> }>(
     "/profiles/link-clicks",
   );
@@ -121,6 +156,9 @@ export function ProfileForm({ user, onSaved }: { user: User; onSaved?: (user: Us
   function updateLink(key: number, update: Partial<Omit<LinkRow, "key">>) {
     setLinks((rows) => rows.map((row) => (row.key === key ? { ...row, ...update } : row)));
   }
+  function updateService(key: number, update: Partial<Omit<ServiceRow, "key">>) {
+    setServiceOffers((rows) => rows.map((row) => (row.key === key ? { ...row, ...update } : row)));
+  }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
@@ -130,6 +168,24 @@ export function ProfileForm({ user, onSaved }: { user: User; onSaved?: (user: Us
       .filter((l): l is "fr" | "en" | "es" | "de" | "it" | "pt" =>
         ["fr", "en", "es", "de", "it", "pt"].includes(l),
       );
+    const spotlightPayload: SpotlightBanner | null = spotlightTitle.trim()
+      ? {
+          title: spotlightTitle.trim(),
+          ctaLabel: spotlightCtaLabel.trim(),
+          ctaUrl: spotlightCtaUrl.trim(),
+          expiresAt: spotlightExpiresAt ? new Date(spotlightExpiresAt).toISOString() : null,
+        }
+      : null;
+    const serviceOffersPayload = serviceOffers
+      .filter((s) => s.title.trim() && s.indicativePriceLabel.trim())
+      .map((s) => ({
+        ...(s.id ? { id: s.id } : {}),
+        title: s.title.trim(),
+        platform: s.platform.trim() || "Instagram",
+        turnaroundDays: Math.min(60, Math.max(1, Number(s.turnaroundDays || "5"))),
+        indicativePriceLabel: s.indicativePriceLabel.trim(),
+        description: s.description.trim(),
+      }));
     const result = await action.run(
       () =>
         api<{ user: User }>("/profile", {
@@ -147,6 +203,8 @@ export function ProfileForm({ user, onSaved }: { user: User; onSaved?: (user: Us
           audienceCaptureEnabled: fields.get("audienceCaptureEnabled") === "on",
           audienceCapturePrompt: String(fields.get("audienceCapturePrompt") || "").trim(),
           brandInquiriesEnabled: fields.get("brandInquiriesEnabled") === "on",
+          spotlightBanner: spotlightPayload,
+          serviceOffers: serviceOffersPayload,
           billingEntityName: String(fields.get("billingEntityName") || "").trim(),
           vatNumber: String(fields.get("vatNumber") || "").trim(),
           locale,
@@ -188,426 +246,660 @@ export function ProfileForm({ user, onSaved }: { user: User; onSaved?: (user: Us
           })),
         );
       }
+      if (result.user.serviceOffers) {
+        setServiceOffers(
+          result.user.serviceOffers.map((offer, key) => ({
+            key,
+            id: offer.id,
+            title: offer.title,
+            platform: offer.platform,
+            turnaroundDays: String(offer.turnaroundDays || 5),
+            indicativePriceLabel: offer.indicativePriceLabel,
+            description: offer.description ?? "",
+          })),
+        );
+      }
       showToast(t("saved"), "success");
       onSaved?.(result.user);
     }
   }
 
+  const previewSpotlight: SpotlightBanner | null = spotlightTitle.trim()
+    ? {
+        title: spotlightTitle.trim(),
+        ctaLabel: spotlightCtaLabel.trim(),
+        ctaUrl: spotlightCtaUrl.trim(),
+        expiresAt: spotlightExpiresAt ? new Date(spotlightExpiresAt).toISOString() : null,
+      }
+    : null;
+  const previewServices: CreatorServiceOffer[] = serviceOffers
+    .filter((s) => s.title.trim())
+    .map((s, idx) => ({
+      id: s.id || `preview_${idx}`,
+      title: s.title.trim(),
+      platform: s.platform || "Instagram",
+      turnaroundDays: Math.min(60, Math.max(1, Number(s.turnaroundDays || "5"))),
+      indicativePriceLabel: s.indicativePriceLabel.trim() || "Sur devis",
+      description: s.description.trim(),
+    }));
+
   return (
-    <form onSubmit={submit} className="form-stack settings-form">
-      <div className="avatar-upload-box" data-testid="profile-avatar-uploader">
-        <AvatarBadge avatarUrl={avatarUrl} name={user.displayName} size={64} />
-        <div className="avatar-upload-copy">
-          <strong>{t("p12AvatarTitle")}</strong>
-          <span className="field-hint">{t("p12AvatarHint")}</span>
-          <div className="button-row">
-            <label className="button button-small button-secondary avatar-upload-trigger">
-              <Upload size={14} />
-              {avatarBusy ? t("p12AvatarUploading") : t("p12AvatarUploadBtn")}
-              <input
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                className="sr-only"
-                disabled={avatarBusy}
-                onChange={(e) => void onAvatarFileChange(e.target.files?.[0])}
-              />
-            </label>
-            {avatarUrl && (
-              <button
-                type="button"
-                className="button button-small button-secondary"
-                disabled={avatarBusy}
-                onClick={() => void onRemoveAvatar()}
-              >
-                <Trash2 size={14} />
-                {t("p12AvatarRemoveBtn")}
-              </button>
-            )}
+    <div className="profile-editor-split">
+      <form onSubmit={submit} className="form-stack settings-form">
+        <div className="avatar-upload-box" data-testid="profile-avatar-uploader">
+          <AvatarBadge avatarUrl={avatarUrl} name={liveDisplayName || user.displayName} size={64} />
+          <div className="avatar-upload-copy">
+            <strong>{t("p12AvatarTitle")}</strong>
+            <span className="field-hint">{t("p12AvatarHint")}</span>
+            <div className="button-row">
+              <label className="button button-small button-secondary avatar-upload-trigger">
+                <Upload size={14} />
+                {avatarBusy ? t("p12AvatarUploading") : t("p12AvatarUploadBtn")}
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  className="sr-only"
+                  disabled={avatarBusy}
+                  onChange={(e) => void onAvatarFileChange(e.target.files?.[0])}
+                />
+              </label>
+              {avatarUrl && (
+                <button
+                  type="button"
+                  className="button button-small button-secondary"
+                  disabled={avatarBusy}
+                  onClick={() => void onRemoveAvatar()}
+                >
+                  <Trash2 size={14} />
+                  {t("p12AvatarRemoveBtn")}
+                </button>
+              )}
+            </div>
+            {avatarError && <Notice message={avatarError} error />}
           </div>
-          {avatarError && <Notice message={avatarError} error />}
         </div>
-      </div>
-      <div className="form-grid">
-        <label className="field">
-          {t("name")}
-          <input
-            name="displayName"
-            defaultValue={user.displayName}
-            minLength={2}
-            maxLength={60}
-            autoComplete="name"
-            required
-          />
-        </label>
-        <label className="field">
-          {t("handle")}
-          <input
-            name="handle"
-            defaultValue={user.handle || ""}
-            pattern="[a-z0-9_]{3,24}"
-            minLength={3}
-            maxLength={24}
-            required
-            autoCapitalize="none"
-            autoCorrect="off"
-          />
-        </label>
-        <label className="field full-width">
-          {t("bio")}
-          <textarea name="bio" defaultValue={user.bio || ""} maxLength={300} />
-        </label>
-        <label className="field">
-          {t("category")}
-          <input name="category" defaultValue={user.category || ""} maxLength={40} />
-        </label>
-        <label className="field">
-          {t("country")}
-          <input
-            name="country"
-            defaultValue={user.country || "FR"}
-            pattern="[A-Za-z]{2}"
-            minLength={2}
-            maxLength={2}
-            required
-            autoCapitalize="characters"
-            autoComplete="country"
-          />
-        </label>
-        <label className="field">
-          {t("p4CityLabel")}
-          <input name="city" defaultValue={user.city || ""} maxLength={60} placeholder="Paris" />
-        </label>
-        <label className="field">
-          {t("p4LanguagesLabel")}
-          <input
-            name="preferredLanguages"
-            defaultValue={(user.preferredLanguages ?? ["fr", "en"]).join(", ")}
-            maxLength={40}
-          />
-        </label>
-        <label className="field">
-          {t("p4ProfileThemeLabel")}
-          <select name="profileTheme" defaultValue={user.profileTheme || "obsidian"}>
-            <option value="obsidian">{t("p4ThemeObsidian")}</option>
-            <option value="champagne">{t("p4ThemeChampagne")}</option>
-            <option value="emerald-dusk">{t("p4ThemeEmeraldDusk")}</option>
-            <option value="amber-glow">{t("p4ThemeAmberGlow")}</option>
-          </select>
-        </label>
-        <div className="field" style={{ justifyContent: "center" }}>
-          <label className="checkbox-field">
+        <div className="form-grid">
+          <label className="field">
+            {t("name")}
             <input
-              name="autoMonetize"
-              type="checkbox"
-              defaultChecked={user.autoMonetize !== false}
+              name="displayName"
+              defaultValue={user.displayName}
+              onChange={(e) => setLiveDisplayName(e.target.value)}
+              minLength={2}
+              maxLength={60}
+              autoComplete="name"
+              required
             />
-            {t("p4AutoMonetizeLabel")}
           </label>
-          <span className="field-hint">{t("p4AutoMonetizeHint")}</span>
-        </div>
-        <div className="field full-width">
-          <label className="checkbox-field">
+          <label className="field">
+            {t("handle")}
             <input
-              name="directoryOptIn"
-              type="checkbox"
-              defaultChecked={user.directoryOptIn !== false}
+              name="handle"
+              defaultValue={user.handle || ""}
+              onChange={(e) => setLiveHandle(e.target.value)}
+              pattern="[a-z0-9_]{3,24}"
+              minLength={3}
+              maxLength={24}
+              required
+              autoCapitalize="none"
+              autoCorrect="off"
             />
-            {t("p5DirectoryOptIn")}
           </label>
-          <span className="field-hint">{t("p5DirectoryOptInHelp")}</span>
-        </div>
-        <div className="field full-width">
-          <label className="checkbox-field">
+          <label className="field full-width">
+            {t("bio")}
+            <textarea
+              name="bio"
+              defaultValue={user.bio || ""}
+              onChange={(e) => setLiveBio(e.target.value)}
+              maxLength={300}
+            />
+          </label>
+          <label className="field">
+            {t("category")}
             <input
-              name="leaderboardOptIn"
-              type="checkbox"
-              defaultChecked={Boolean(user.leaderboardOptIn)}
+              name="category"
+              defaultValue={user.category || ""}
+              onChange={(e) => setLiveCategory(e.target.value)}
+              maxLength={40}
             />
-            {t("p8LeaderboardOptInLabel")}
           </label>
-          <span className="field-hint">{t("p8LeaderboardOptInHint")}</span>
-        </div>
-        <div className="field full-width">
-          <label className="checkbox-field">
+          <label className="field">
+            {t("country")}
             <input
-              name="audienceCaptureEnabled"
-              type="checkbox"
-              defaultChecked={user.audienceCaptureEnabled !== false}
+              name="country"
+              defaultValue={user.country || "FR"}
+              pattern="[A-Za-z]{2}"
+              minLength={2}
+              maxLength={2}
+              required
+              autoCapitalize="characters"
+              autoComplete="country"
             />
-            {t("p9AudienceEnableLabel")}
           </label>
-          <input
-            name="audienceCapturePrompt"
-            defaultValue={user.audienceCapturePrompt || ""}
-            placeholder={t("p9AudiencePromptPlaceholder")}
-            maxLength={120}
-            aria-label={t("p9AudiencePromptLabel")}
-          />
-        </div>
-        <div className="field full-width">
-          <label className="checkbox-field">
+          <label className="field">
+            {t("p4CityLabel")}
+            <input name="city" defaultValue={user.city || ""} maxLength={60} placeholder="Paris" />
+          </label>
+          <label className="field">
+            {t("p4LanguagesLabel")}
             <input
-              name="brandInquiriesEnabled"
-              type="checkbox"
-              defaultChecked={user.brandInquiriesEnabled !== false}
+              name="preferredLanguages"
+              defaultValue={(user.preferredLanguages ?? ["fr", "en"]).join(", ")}
+              maxLength={40}
             />
-            {t("p12InquiryToggleLabel")}
           </label>
-        </div>
-        <label className="field">
-          {t("p5BillingEntity")}
-          <input
-            name="billingEntityName"
-            defaultValue={user.billingEntityName || ""}
-            maxLength={120}
-          />
-        </label>
-        <label className="field">
-          {t("p5VatNumber")}
-          <input name="vatNumber" defaultValue={user.vatNumber || ""} maxLength={40} />
-        </label>
-      </div>
-
-      {socials.map((social, index) => (
-        <fieldset
-          className="form-stack"
-          key={social.key}
-          style={{ border: 0, padding: 0, minWidth: 0 }}
-        >
-          <legend className="field-hint" style={{ marginBottom: 12 }}>
-            {t("socialPlatform")} {index + 1}
-          </legend>
-          <div className="form-grid">
-            <label className="field">
-              {t("socialPlatform")}
-              <select
-                name={firstName("platform", index)}
-                value={social.platform}
-                onChange={(event) => updateSocial(social.key, { platform: event.target.value })}
-              >
-                {!platforms.includes(social.platform) && (
-                  <option value={social.platform}>{social.platform}</option>
-                )}
-                {platforms.map((platform) => (
-                  <option key={platform} value={platform}>
-                    {platform}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="field">
-              {t("followers")}
-              <input
-                name={firstName("followers", index)}
-                type="number"
-                min="0"
-                step="1"
-                max="1000000000"
-                value={social.followers}
-                onChange={(event) => updateSocial(social.key, { followers: event.target.value })}
-              />
-            </label>
-            <label className="field full-width">
-              {t("socialUrl")}
-              <input
-                name={firstName("socialUrl", index)}
-                type="url"
-                maxLength={2048}
-                pattern={httpsPattern}
-                required={Number(social.followers) > 0}
-                value={social.url}
-                onChange={(event) => updateSocial(social.key, { url: event.target.value })}
-              />
-              <span className="field-hint">{t("selfDeclared")}</span>
-            </label>
-          </div>
-          <div>
-            <button
-              type="button"
-              className="button button-secondary button-small"
-              disabled={action.busy}
-              onClick={() => setSocials((rows) => rows.filter((row) => row.key !== social.key))}
-              aria-label={`${t("remove")} ${t("socialPlatform")} ${index + 1}`}
+          <label className="field">
+            {t("p4ProfileThemeLabel")}
+            <select
+              name="profileTheme"
+              defaultValue={user.profileTheme || "obsidian"}
+              onChange={(e) => setLiveTheme(e.target.value as ProfileTheme)}
             >
-              <Trash2 size={15} />
-              {t("remove")}
-            </button>
+              <option value="obsidian">{t("p4ThemeObsidian")}</option>
+              <option value="champagne">{t("p4ThemeChampagne")}</option>
+              <option value="emerald-dusk">{t("p4ThemeEmeraldDusk")}</option>
+              <option value="amber-glow">{t("p4ThemeAmberGlow")}</option>
+            </select>
+          </label>
+          <div className="field" style={{ justifyContent: "center" }}>
+            <label className="checkbox-field">
+              <input
+                name="autoMonetize"
+                type="checkbox"
+                defaultChecked={user.autoMonetize !== false}
+              />
+              {t("p4AutoMonetizeLabel")}
+            </label>
+            <span className="field-hint">{t("p4AutoMonetizeHint")}</span>
           </div>
-        </fieldset>
-      ))}
-      <div>
-        <button
-          type="button"
-          className="button button-secondary button-small"
-          disabled={action.busy || socials.length >= 10}
-          onClick={() =>
-            setSocials((rows) => [
-              ...rows,
-              { key: nextKey.current++, platform: "Instagram", url: "", followers: "0" },
-            ])
-          }
-        >
-          <Plus size={15} />
-          {t("addSocial")}
-        </button>
-      </div>
+          <div className="field full-width">
+            <label className="checkbox-field">
+              <input
+                name="directoryOptIn"
+                type="checkbox"
+                defaultChecked={user.directoryOptIn !== false}
+              />
+              {t("p5DirectoryOptIn")}
+            </label>
+            <span className="field-hint">{t("p5DirectoryOptInHelp")}</span>
+          </div>
+          <div className="field full-width">
+            <label className="checkbox-field">
+              <input
+                name="leaderboardOptIn"
+                type="checkbox"
+                defaultChecked={Boolean(user.leaderboardOptIn)}
+              />
+              {t("p8LeaderboardOptInLabel")}
+            </label>
+            <span className="field-hint">{t("p8LeaderboardOptInHint")}</span>
+          </div>
+          <div className="field full-width">
+            <label className="checkbox-field">
+              <input
+                name="audienceCaptureEnabled"
+                type="checkbox"
+                defaultChecked={user.audienceCaptureEnabled !== false}
+              />
+              {t("p9AudienceEnableLabel")}
+            </label>
+            <input
+              name="audienceCapturePrompt"
+              defaultValue={user.audienceCapturePrompt || ""}
+              placeholder={t("p9AudiencePromptPlaceholder")}
+              maxLength={120}
+              aria-label={t("p9AudiencePromptLabel")}
+            />
+          </div>
+          <div className="field full-width">
+            <label className="checkbox-field">
+              <input
+                name="brandInquiriesEnabled"
+                type="checkbox"
+                defaultChecked={user.brandInquiriesEnabled !== false}
+              />
+              {t("p12InquiryToggleLabel")}
+            </label>
+          </div>
+          <label className="field">
+            {t("p5BillingEntity")}
+            <input
+              name="billingEntityName"
+              defaultValue={user.billingEntityName || ""}
+              maxLength={120}
+            />
+          </label>
+          <label className="field">
+            {t("p5VatNumber")}
+            <input name="vatNumber" defaultValue={user.vatNumber || ""} maxLength={40} />
+          </label>
+        </div>
 
-      {links.map((link, index) => {
-        const clickCount = link.id ? (linkClicks.data?.byLinkId[link.id] ?? 0) : 0;
-        return (
+        {socials.map((social, index) => (
           <fieldset
             className="form-stack"
-            key={link.key}
+            key={social.key}
             style={{ border: 0, padding: 0, minWidth: 0 }}
           >
             <legend className="field-hint" style={{ marginBottom: 12 }}>
-              {t("linkTitleLabel")} {index + 1}
-              {link.id && (
-                <>
-                  {" "}
-                  · <strong>{clickCount}</strong> {t("p7LinkClicksLabel")}
-                </>
-              )}
+              {t("socialPlatform")} {index + 1}
             </legend>
             <div className="form-grid">
               <label className="field">
-                {t("linkTitleLabel")}
-                <input
-                  name={firstName("linkTitle", index)}
-                  maxLength={50}
-                  required={Boolean(link.url.trim())}
-                  value={link.title}
-                  onChange={(event) => updateLink(link.key, { title: event.target.value })}
-                />
+                {t("socialPlatform")}
+                <select
+                  name={firstName("platform", index)}
+                  value={social.platform}
+                  onChange={(event) => updateSocial(social.key, { platform: event.target.value })}
+                >
+                  {!platforms.includes(social.platform) && (
+                    <option value={social.platform}>{social.platform}</option>
+                  )}
+                  {platforms.map((platform) => (
+                    <option key={platform} value={platform}>
+                      {platform}
+                    </option>
+                  ))}
+                </select>
               </label>
               <label className="field">
-                {t("linkUrl")}
+                {t("followers")}
                 <input
-                  name={firstName("linkUrl", index)}
+                  name={firstName("followers", index)}
+                  type="number"
+                  min="0"
+                  step="1"
+                  max="1000000000"
+                  value={social.followers}
+                  onChange={(event) => updateSocial(social.key, { followers: event.target.value })}
+                />
+              </label>
+              <label className="field full-width">
+                {t("socialUrl")}
+                <input
+                  name={firstName("socialUrl", index)}
                   type="url"
                   maxLength={2048}
                   pattern={httpsPattern}
-                  required={Boolean(link.title.trim())}
-                  value={link.url}
-                  onChange={(event) => updateLink(link.key, { url: event.target.value })}
+                  required={Number(social.followers) > 0}
+                  value={social.url}
+                  onChange={(event) => updateSocial(social.key, { url: event.target.value })}
                 />
-              </label>
-              <label className="field">
-                {t("p7LinkStartsAt")}
-                <input
-                  name={firstName("linkStartsAt", index)}
-                  type="datetime-local"
-                  value={link.startsAt}
-                  onChange={(event) => updateLink(link.key, { startsAt: event.target.value })}
-                />
-              </label>
-              <label className="field">
-                {t("p7LinkEndsAt")}
-                <input
-                  name={firstName("linkEndsAt", index)}
-                  type="datetime-local"
-                  value={link.endsAt}
-                  onChange={(event) => updateLink(link.key, { endsAt: event.target.value })}
-                />
+                <span className="field-hint">{t("selfDeclared")}</span>
               </label>
             </div>
-            <div
-              className="form-actions"
-              style={{ justifyContent: "space-between", alignItems: "center" }}
-            >
-              <label className="checkbox-field">
-                <input
-                  type="checkbox"
-                  checked={link.pinned}
-                  onChange={(event) => updateLink(link.key, { pinned: event.target.checked })}
-                />
-                {t("p7LinkPinned")}
-              </label>
+            <div>
               <button
                 type="button"
                 className="button button-secondary button-small"
                 disabled={action.busy}
-                onClick={() => setLinks((rows) => rows.filter((row) => row.key !== link.key))}
-                aria-label={`${t("remove")} ${t("linkTitleLabel")} ${index + 1}`}
+                onClick={() => setSocials((rows) => rows.filter((row) => row.key !== social.key))}
+                aria-label={`${t("remove")} ${t("socialPlatform")} ${index + 1}`}
               >
                 <Trash2 size={15} />
                 {t("remove")}
               </button>
             </div>
           </fieldset>
-        );
-      })}
-      <p className="field-hint">{t("p7LinkScheduleHint")}</p>
-      <div>
-        <button
-          type="button"
-          className="button button-secondary button-small"
-          disabled={action.busy || links.length >= 12}
-          onClick={() =>
-            setLinks((rows) => [
-              ...rows,
-              {
-                key: nextKey.current++,
-                title: "",
-                url: "",
-                pinned: false,
-                startsAt: "",
-                endsAt: "",
-              },
-            ])
-          }
-        >
-          <Plus size={15} />
-          {t("addLink")}
-        </button>
-      </div>
-
-      <fieldset className="role-options">
-        <legend>{t("roleQuestion")}</legend>
-        {(["USER", "CREATOR", "ADVERTISER"] as const).map((role) => (
-          <label className="checkbox-field" key={role}>
-            <input
-              type="checkbox"
-              checked={roles.includes(role)}
-              disabled={role === "USER" || user.roles.includes(role)}
-              onChange={(event) =>
-                setRoles((current) =>
-                  event.target.checked
-                    ? [...new Set([...current, role])]
-                    : current.filter((item) => item !== role),
-                )
-              }
-            />
-            {t(`role${role}`)}
-          </label>
         ))}
-      </fieldset>
-      <label className="checkbox-field">
-        <input name="adult" type="checkbox" required defaultChecked={user.onboarded} />
-        {t("adult")}
-      </label>
-      <label className="checkbox-field">
-        <input name="terms" type="checkbox" required defaultChecked={user.onboarded} />
-        <span>
-          <Link href="/terms">{t("terms")}</Link> · <Link href="/privacy">{t("privacy")}</Link>
-        </span>
-      </label>
-      {action.notice && <Notice message={action.notice} error={action.failed} />}
-      <div>
-        <button className="button" disabled={action.busy}>
-          {t(action.busy ? "working" : "saveProfile")}
-          <ArrowRight size={17} />
-        </button>
-      </div>
-      {user.handle && (
-        <SocialOgPreviewCard
-          url={`https://ruvora.app/@${user.handle}`}
-          title={`${user.displayName} (@${user.handle}) · Ruvora`}
-          description={user.bio || t("p2SiteDescription")}
-          imageUrl={`/share-card/profile/${encodeURIComponent(user.handle)}?format=banner&lang=${locale}`}
-          storyImageUrl={`/share-card/profile/${encodeURIComponent(user.handle)}?format=story&lang=${locale}`}
-        />
-      )}
-    </form>
+        <div>
+          <button
+            type="button"
+            className="button button-secondary button-small"
+            disabled={action.busy || socials.length >= 10}
+            onClick={() =>
+              setSocials((rows) => [
+                ...rows,
+                { key: nextKey.current++, platform: "Instagram", url: "", followers: "0" },
+              ])
+            }
+          >
+            <Plus size={15} />
+            {t("addSocial")}
+          </button>
+        </div>
+
+        {links.map((link, index) => {
+          const clickCount = link.id ? (linkClicks.data?.byLinkId[link.id] ?? 0) : 0;
+          return (
+            <fieldset
+              className="form-stack"
+              key={link.key}
+              style={{ border: 0, padding: 0, minWidth: 0 }}
+            >
+              <legend className="field-hint" style={{ marginBottom: 12 }}>
+                {t("linkTitleLabel")} {index + 1}
+                {link.id && (
+                  <>
+                    {" "}
+                    · <strong>{clickCount}</strong> {t("p7LinkClicksLabel")}
+                  </>
+                )}
+              </legend>
+              <div className="form-grid">
+                <label className="field">
+                  {t("linkTitleLabel")}
+                  <input
+                    name={firstName("linkTitle", index)}
+                    maxLength={50}
+                    required={Boolean(link.url.trim())}
+                    value={link.title}
+                    onChange={(event) => updateLink(link.key, { title: event.target.value })}
+                  />
+                </label>
+                <label className="field">
+                  {t("linkUrl")}
+                  <input
+                    name={firstName("linkUrl", index)}
+                    type="url"
+                    maxLength={2048}
+                    pattern={httpsPattern}
+                    required={Boolean(link.title.trim())}
+                    value={link.url}
+                    onChange={(event) => updateLink(link.key, { url: event.target.value })}
+                  />
+                </label>
+                <label className="field">
+                  {t("p7LinkStartsAt")}
+                  <input
+                    name={firstName("linkStartsAt", index)}
+                    type="datetime-local"
+                    value={link.startsAt}
+                    onChange={(event) => updateLink(link.key, { startsAt: event.target.value })}
+                  />
+                </label>
+                <label className="field">
+                  {t("p7LinkEndsAt")}
+                  <input
+                    name={firstName("linkEndsAt", index)}
+                    type="datetime-local"
+                    value={link.endsAt}
+                    onChange={(event) => updateLink(link.key, { endsAt: event.target.value })}
+                  />
+                </label>
+              </div>
+              <div
+                className="form-actions"
+                style={{ justifyContent: "space-between", alignItems: "center" }}
+              >
+                <label className="checkbox-field">
+                  <input
+                    type="checkbox"
+                    checked={link.pinned}
+                    onChange={(event) => updateLink(link.key, { pinned: event.target.checked })}
+                  />
+                  {t("p7LinkPinned")}
+                </label>
+                <button
+                  type="button"
+                  className="button button-secondary button-small"
+                  disabled={action.busy}
+                  onClick={() => setLinks((rows) => rows.filter((row) => row.key !== link.key))}
+                  aria-label={`${t("remove")} ${t("linkTitleLabel")} ${index + 1}`}
+                >
+                  <Trash2 size={15} />
+                  {t("remove")}
+                </button>
+              </div>
+            </fieldset>
+          );
+        })}
+        <p className="field-hint">{t("p7LinkScheduleHint")}</p>
+        <div>
+          <button
+            type="button"
+            className="button button-secondary button-small"
+            disabled={action.busy || links.length >= 12}
+            onClick={() =>
+              setLinks((rows) => [
+                ...rows,
+                {
+                  key: nextKey.current++,
+                  title: "",
+                  url: "",
+                  pinned: false,
+                  startsAt: "",
+                  endsAt: "",
+                },
+              ])
+            }
+          >
+            <Plus size={15} />
+            {t("addLink")}
+          </button>
+        </div>
+
+        <fieldset
+          className="link-fieldset spotlight-fieldset"
+          data-testid="profile-spotlight-editor"
+        >
+          <legend>{t("p13SpotlightEyebrow")}</legend>
+          <div className="section-head-inline">
+            <div>
+              <strong>{t("p13SpotlightTitle")}</strong>
+              <p className="field-hint">{t("p13SpotlightDesc")}</p>
+            </div>
+            {spotlightTitle && (
+              <button
+                type="button"
+                className="button button-small button-secondary"
+                onClick={() => {
+                  setSpotlightTitle("");
+                  setSpotlightCtaLabel("");
+                  setSpotlightCtaUrl("");
+                  setSpotlightExpiresAt("");
+                }}
+              >
+                {t("p13SpotlightClear")}
+              </button>
+            )}
+          </div>
+          <div className="form-grid">
+            <label className="field full-width">
+              {t("p13SpotlightMessageLabel")}
+              <input
+                type="text"
+                maxLength={90}
+                value={spotlightTitle}
+                onChange={(e) => setSpotlightTitle(e.target.value)}
+                placeholder={t("p13SpotlightMessagePlaceholder")}
+                data-testid="spotlight-title-input"
+              />
+            </label>
+            <label className="field">
+              {t("p13SpotlightCtaLabel")}
+              <input
+                type="text"
+                maxLength={40}
+                value={spotlightCtaLabel}
+                onChange={(e) => setSpotlightCtaLabel(e.target.value)}
+                placeholder={t("p13SpotlightCtaPlaceholder")}
+              />
+            </label>
+            <label className="field">
+              {t("p13SpotlightCtaUrlLabel")}
+              <input
+                type="url"
+                maxLength={300}
+                value={spotlightCtaUrl}
+                onChange={(e) => setSpotlightCtaUrl(e.target.value)}
+                placeholder="https://..."
+              />
+            </label>
+            <label className="field full-width">
+              {t("p13SpotlightExpiresLabel")}
+              <input
+                type="datetime-local"
+                value={spotlightExpiresAt}
+                onChange={(e) => setSpotlightExpiresAt(e.target.value)}
+              />
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset className="link-fieldset ratecard-fieldset" data-testid="profile-ratecard-editor">
+          <legend>{t("p13RateCardEyebrow")}</legend>
+          <div className="section-head-inline">
+            <div>
+              <Eyebrow>{t("p13RateCardEyebrow")}</Eyebrow>
+              <strong>{t("p13RateCardTitle")}</strong>
+              <p className="field-hint">{t("p13RateCardDesc")}</p>
+            </div>
+            <button
+              type="button"
+              className="button button-small button-secondary"
+              disabled={action.busy || serviceOffers.length >= 6}
+              onClick={() =>
+                setServiceOffers((rows) => [
+                  ...rows,
+                  {
+                    key: nextKey.current++,
+                    title: "",
+                    platform: "Instagram",
+                    turnaroundDays: "5",
+                    indicativePriceLabel: "",
+                    description: "",
+                  },
+                ])
+              }
+              data-testid="add-rate-card-format-btn"
+            >
+              <Plus size={14} />
+              {t("p13RateCardAdd")}
+            </button>
+          </div>
+
+          {serviceOffers.map((offer, idx) => (
+            <div key={offer.key} className="ratecard-edit-row" data-testid={`ratecard-row-${idx}`}>
+              <div className="form-grid">
+                <label className="field">
+                  {t("p13RateCardFormatTitle")}
+                  <input
+                    type="text"
+                    maxLength={70}
+                    value={offer.title}
+                    onChange={(e) => updateService(offer.key, { title: e.target.value })}
+                    placeholder={t("p13RateCardFormatPlaceholder")}
+                  />
+                </label>
+                <label className="field">
+                  {t("p13RateCardPlatform")}
+                  <select
+                    value={offer.platform}
+                    onChange={(e) => updateService(offer.key, { platform: e.target.value })}
+                  >
+                    {platforms.map((pl) => (
+                      <option key={pl} value={pl}>
+                        {pl}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="field">
+                  {t("p13RateCardPrice")}
+                  <input
+                    type="text"
+                    maxLength={40}
+                    value={offer.indicativePriceLabel}
+                    onChange={(e) =>
+                      updateService(offer.key, { indicativePriceLabel: e.target.value })
+                    }
+                    placeholder={t("p13RateCardPricePlaceholder")}
+                  />
+                </label>
+                <label className="field">
+                  {t("p13RateCardTurnaround")}
+                  <input
+                    type="number"
+                    min={1}
+                    max={60}
+                    value={offer.turnaroundDays}
+                    onChange={(e) => updateService(offer.key, { turnaroundDays: e.target.value })}
+                  />
+                </label>
+                <label className="field full-width">
+                  {t("p13RateCardDetails")}
+                  <input
+                    type="text"
+                    maxLength={200}
+                    value={offer.description}
+                    onChange={(e) => updateService(offer.key, { description: e.target.value })}
+                  />
+                </label>
+              </div>
+              <button
+                type="button"
+                className="button button-small button-secondary"
+                onClick={() =>
+                  setServiceOffers((rows) => rows.filter((row) => row.key !== offer.key))
+                }
+              >
+                <Trash2 size={14} />
+                {t("remove")}
+              </button>
+            </div>
+          ))}
+        </fieldset>
+
+        <fieldset className="role-options">
+          <legend>{t("roleQuestion")}</legend>
+          {(["USER", "CREATOR", "ADVERTISER"] as const).map((role) => (
+            <label className="checkbox-field" key={role}>
+              <input
+                type="checkbox"
+                checked={roles.includes(role)}
+                disabled={role === "USER" || user.roles.includes(role)}
+                onChange={(event) =>
+                  setRoles((current) =>
+                    event.target.checked
+                      ? [...new Set([...current, role])]
+                      : current.filter((item) => item !== role),
+                  )
+                }
+              />
+              {t(`role${role}`)}
+            </label>
+          ))}
+        </fieldset>
+        <label className="checkbox-field">
+          <input name="adult" type="checkbox" required defaultChecked={user.onboarded} />
+          {t("adult")}
+        </label>
+        <label className="checkbox-field">
+          <input name="terms" type="checkbox" required defaultChecked={user.onboarded} />
+          <span>
+            <Link href="/terms">{t("terms")}</Link> · <Link href="/privacy">{t("privacy")}</Link>
+          </span>
+        </label>
+        {action.notice && <Notice message={action.notice} error={action.failed} />}
+        <div>
+          <button className="button" disabled={action.busy}>
+            {t(action.busy ? "working" : "saveProfile")}
+            <ArrowRight size={17} />
+          </button>
+        </div>
+        {user.handle && (
+          <SocialOgPreviewCard
+            url={`https://ruvora.app/@${user.handle}`}
+            title={`${liveDisplayName || user.displayName} (@${liveHandle || user.handle}) · Ruvora`}
+            description={liveBio || user.bio || t("p2SiteDescription")}
+            imageUrl={`/share-card/profile/${encodeURIComponent(user.handle)}?format=banner&lang=${locale}`}
+            storyImageUrl={`/share-card/profile/${encodeURIComponent(user.handle)}?format=story&lang=${locale}`}
+          />
+        )}
+      </form>
+      <LiveProfilePreview
+        displayName={liveDisplayName}
+        handle={liveHandle}
+        bio={liveBio}
+        category={liveCategory}
+        theme={liveTheme}
+        avatarUrl={avatarUrl}
+        spotlightBanner={previewSpotlight}
+        serviceOffers={previewServices}
+        socials={socials}
+        links={links}
+      />
+    </div>
   );
 }

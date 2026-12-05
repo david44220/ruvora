@@ -19,6 +19,7 @@ import { PageTitle, Stat } from "./workspace-ui";
 import { Notice, Empty, Loading, Eyebrow } from "./ui";
 import { useDashboard } from "./app-context";
 import { ReferralViralKitPanel } from "./pass06-promote";
+import { BudgetPacingPanel, type BudgetPacingDto } from "./pass13-advertiser";
 import { channelLabel } from "@/lib/social-channels";
 
 type CreatorAnalyticsData = {
@@ -92,6 +93,7 @@ type AdvertiserAnalyticsData = {
     validatedActions: number;
     spendMinor: string;
   }[];
+  pacing?: BudgetPacingDto[];
 };
 type GrowthData = {
   summary: {
@@ -374,7 +376,9 @@ export function CreatorAnalytics() {
     </>
   );
 }
-export function AdvertiserAnalytics() {
+export function AdvertiserAnalytics({
+  onJumpToCampaigns,
+}: { onJumpToCampaigns?: () => void } = {}) {
   const { t, locale } = useLocale();
   const result = useResource<AdvertiserAnalyticsData>("/analytics/advertiser");
   if (result.loading) return <Loading />;
@@ -388,6 +392,7 @@ export function AdvertiserAnalytics() {
     byPlatform = [],
     bySocialChannel = [],
     byVariant = [],
+    pacing = [],
   } = result.data;
   const total = s.validatedActions + s.rejectedActions;
   const maxDaily = Math.max(1, ...daily.map((d) => d.validatedActions));
@@ -430,6 +435,7 @@ export function AdvertiserAnalytics() {
           hint={t("noCashValue")}
         />
       </div>
+      <BudgetPacingPanel pacing={pacing} onJumpToCampaigns={onJumpToCampaigns} />
       {daily.length > 0 && (
         <div className="panel admin-section">
           <div className="panel-header">

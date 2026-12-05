@@ -17,6 +17,13 @@ import { publicEvent } from "./events";
 import { listCampaigns } from "./campaigns";
 import { userAvatarUrl } from "./avatars";
 import { safeUrl } from "./validation";
+import {
+  creatorServiceOfferSchema,
+  isSpotlightActive,
+  normalizeServiceOffers,
+  normalizeSpotlightBanner,
+  spotlightBannerSchema,
+} from "../lib/pass13";
 export { safeUrl } from "./validation";
 
 const optionalIsoDate = z
@@ -101,6 +108,8 @@ const profileSchema = z
     audienceCaptureEnabled: z.boolean().optional(),
     audienceCapturePrompt: z.string().trim().max(120).optional(),
     brandInquiriesEnabled: z.boolean().optional(),
+    spotlightBanner: spotlightBannerSchema.nullable().optional(),
+    serviceOffers: z.array(creatorServiceOfferSchema).max(6).optional(),
     billingEntityName: z.string().trim().max(120).optional(),
     vatNumber: z.string().trim().max(40).optional(),
     profileTheme: z.enum(["obsidian", "champagne", "emerald-dusk", "amber-glow"]).optional(),
@@ -153,6 +162,17 @@ export async function saveProfile(user: User, input: unknown) {
         ...(link.endsAt ? { endsAt: link.endsAt } : {}),
       };
     });
+    const normalizedServiceOffers =
+      value.serviceOffers !== undefined
+        ? value.serviceOffers.map((offer) => ({
+            id: offer.id || `svc_${randomBytes(5).toString("hex")}`,
+            title: offer.title,
+            platform: offer.platform,
+            turnaroundDays: offer.turnaroundDays,
+            indicativePriceLabel: offer.indicativePriceLabel,
+            description: offer.description,
+          }))
+        : undefined;
     const updated = await tx.user.update({
       where: { id: user.id },
       data: {
@@ -179,6 +199,12 @@ export async function saveProfile(user: User, input: unknown) {
           : {}),
         ...(value.brandInquiriesEnabled !== undefined
           ? { brandInquiriesEnabled: value.brandInquiriesEnabled }
+          : {}),
+        ...(value.spotlightBanner !== undefined
+          ? { spotlightBanner: jsonValue(value.spotlightBanner) }
+          : {}),
+        ...(normalizedServiceOffers !== undefined
+          ? { serviceOffers: jsonValue(normalizedServiceOffers) }
           : {}),
         ...(value.billingEntityName !== undefined
           ? { billingEntityName: value.billingEntityName || null }
@@ -237,6 +263,8 @@ export async function getPublicProfile(handle: string) {
       audienceCapturePrompt: true,
       avatarStorageKey: true,
       brandInquiriesEnabled: true,
+      spotlightBanner: true,
+      serviceOffers: true,
       socialLinks: true,
       customLinks: true,
       followers: true,
@@ -446,6 +474,11 @@ export async function getPublicProfile(handle: string) {
       ...user,
       avatarStorageKey: undefined,
       avatarUrl: userAvatarUrl(user.handle, user.avatarStorageKey),
+      spotlightBanner: (() => {
+        const parsed = normalizeSpotlightBanner(user.spotlightBanner);
+        return isSpotlightActive(parsed) ? parsed : null;
+      })(),
+      serviceOffers: normalizeServiceOffers(user.serviceOffers),
       customLinks: activeCustomLinks,
       xp: retention.totalXp,
       level: retention.level,

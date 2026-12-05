@@ -10,6 +10,7 @@ import type { RuvoraEvent } from "@/lib/types";
 import { useDashboard } from "./app-context";
 import { PageTitle, Stat } from "./workspace-ui";
 import { Notice, Empty, Loading, Status, Eyebrow } from "./ui";
+import { EventPrizeSimulatorCard } from "./pass13-wallet-events";
 export interface ManagedEvent extends RuvoraEvent {
   ownerId: string | null;
   sponsorId: string | null;
@@ -80,12 +81,15 @@ function EventCreation({ onCreated }: { onCreated: () => void }) {
   const action = useAction();
   const key = useRef(crypto.randomUUID());
   const [prizeRaw, setPrizeRaw] = useState("0");
+  const [capRaw, setCapRaw] = useState("500");
   const [tiersRaw, setTiersRaw] = useState("5000,3000,2000");
   const tierNumbers = tiersRaw
     .split(",")
     .map((s) => Number(s.trim()))
     .filter((n) => Number.isFinite(n) && n >= 0);
   const tierSum = tierNumbers.reduce((acc, n) => acc + n, 0);
+  const parsedPrizeMinor = /^\d+$/.test(prizeRaw.trim()) ? BigInt(prizeRaw.trim()) : 0n;
+  const parsedCap = Math.max(1, Number(capRaw) || 500);
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
@@ -228,6 +232,7 @@ function EventCreation({ onCreated }: { onCreated: () => void }) {
               min="1"
               max="10000"
               defaultValue="500"
+              onChange={(e) => setCapRaw(e.target.value)}
               required
             />
           </label>
@@ -273,6 +278,11 @@ function EventCreation({ onCreated }: { onCreated: () => void }) {
             <input name="milestones" defaultValue="100,500,1000" />
           </label>
         </div>
+        <EventPrizeSimulatorCard
+          prizeBudgetMinor={parsedPrizeMinor}
+          participantCap={parsedCap}
+          tierSharesBps={tierNumbers}
+        />
         {action.notice && <Notice message={action.notice} error={action.failed} />}
         <div>
           <button className="button" disabled={action.busy}>

@@ -3,6 +3,7 @@ import { db } from "./db";
 import { requireRole } from "./auth";
 import { resolveAdvertiserWorkspace } from "./workspaces";
 import { getChannelAnalytics } from "./social-promote";
+import { computeBudgetPacing } from "../lib/pass13";
 
 function jsonRecord(value: Prisma.JsonValue | undefined): Prisma.JsonObject | null {
   return value && typeof value === "object" && !Array.isArray(value) ? value : null;
@@ -333,6 +334,22 @@ export async function getAdvertiserAnalytics(user: User, workspaceId?: string) {
           .map((item) => item.creatorId),
       ).size,
     })),
+    pacing: campaigns
+      .filter((c) => ["ACTIVE", "PAUSED", "COMPLETED"].includes(c.state) && c.budgetMinor > 0n)
+      .map((campaign) => {
+        const spentMinor = campaign.activities
+          .filter((item) => item.state === "VALIDATED")
+          .reduce((sum, item) => sum + item.billableMinor, 0n);
+        return computeBudgetPacing({
+          campaignId: campaign.id,
+          campaignName: campaign.name,
+          state: campaign.state,
+          budgetMinor: campaign.budgetMinor,
+          spentMinor,
+          startAt: campaign.startAt,
+          endAt: campaign.endAt,
+        });
+      }),
     creators: [...creators.values()],
   };
 }

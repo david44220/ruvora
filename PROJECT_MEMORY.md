@@ -214,6 +214,49 @@ Delivered all 14 Pass 12 upgrades across Packs A–D without mutating finalized 
 
 ---
 
+### 6k. Pass 13 — Live Editor, Agency Shortlists, Admin 5-Tab Split, Wallet/Notifications V2 & Live Events (`feature/pass-13-live-editor-shortlists-admin-tabs`, 2026-12-04)
+
+Delivered all 13 Pass 13 upgrades across Packs A–D without mutating finalized economic history or relaxing server-side authorization/zero-sum guarantees:
+
+- **Schema & Migration #17 (`202612040017_pass13_ratecard_spotlight_shortlists_templates`):**
+  - Added nullable declarative `User.spotlightBanner` (`Json?`) and `User.serviceOffers` (`Json?`, max 6 items, strictly 0 EUR / 0 RU) directly on `User`.
+  - Added `CreatorShortlist`, `CreatorShortlistItem` (`@@unique([shortlistId, creatorId])`), and `AdvertiserCampaignTemplate` (60 Prisma models, 8 enums total), all workspace-scoped with cascade FKs and positive-amount CHECK constraints.
+  - Updated `src/server/gdpr.ts` (Art. 20 export & Art. 17 anonymization scrub `spotlightBanner`, `serviceOffers`, `CreatorShortlist`, `CreatorShortlistItem`, and `AdvertiserCampaignTemplate`).
+- **Pack A — Creator Live Split Editor, Spotlight Banner, Indicative Rate Card & Brand Inquiry Inbox V2:**
+  - Sticky side-by-side Live Ruvora Link Mobile/Desktop preview (`LiveProfilePreview`) beside `ProfileForm` on `/app/settings`.
+  - Temporary Pinned Spotlight Banner (`PublicSpotlightBanner`, optional CTA & auto-expiry) on `/@handle`.
+  - Indicative Creator Rate Card (`PublicRateCardSection`, up to 6 declarative formats, 0 EUR / 0 RU) on `/@handle` and inside `/api/media-kit/[handle]` PDF, with 1-click "Request this format" pre-filling `PublicBrandInquiryBox`.
+  - Brand Inquiry Inbox V2 (`BrandInquiriesInboxPanel`): status filter tabs (`ALL | NEW | REPLIED | ARCHIVED`), inline editable private `creatorNote`, 3 EN/FR quick reply templates (`ACCEPT_MEDIA_KIT`, `ASK_BRIEF`, `POLITE_DECLINE`) with copy + `mailto:`, and formula-safe CSV export (`GET /api/creator/inquiries/export`).
+- **Pack B — Advertiser & Agency Shortlists, Budget Pacing & Personal Templates:**
+  - Workspace-scoped Creator Shortlists (`GET/POST /api/advertiser/shortlists`, items add/remove, sequential idempotent 1-click bulk campaign invite `POST /api/advertiser/shortlists/[id]/invite`) integrated with `+ Shortlist` buttons on Creator Directory cards.
+  - Campaign Budget Pacing & Burn Forecast (`computeBudgetPacing` exact `BigInt` math in `getAdvertiserAnalytics` + `BudgetPacingPanel` in Advertiser Analytics tab with 1-click jump to Campaigns/Top-Up).
+  - Personal Reusable Campaign Templates (`GET/POST /api/advertiser/templates`, snapshot from existing campaign via `fromCampaignId`, 1-click load into `CampaignForm`, delete).
+- **Pack C — Major UI Refactors (Admin 5 Tabs, Wallet/Activity V2 & Notifications V2):**
+  - Refactored `/admin` into 5 URL-synced (`?tab=moderation|economy|events|ops|audit`) lazy `next/dynamic` tabs (`src/components/admin/*`) with `<Skeleton />` fallbacks and live audit log search.
+  - Wallet & Activity V2 (`/app/wallet` & `/app/activity`): zero-dependency SVG breakdown charts keeping EUR Ledger entries strictly separate from non-monetary Reward Units (`WalletBreakdownCharts`), 4-step `PayoutProgressStepper` on payout rows, and instant search/status filter toolbars on Ledger, RU, and Activity tables.
+  - Notifications Center V2 (`NotificationsBell`): category filter tabs (`All | Unread | Partnerships | Economy`), single-item mark-read (`POST /api/notifications/read` `{ ids: [id] }`), and direct deep-link navigation (`notificationTargetHref`).
+- **Pack D — Live Events V2, Keyboard Shortcuts & Anti-Drift Documentation:**
+  - Live Events V2: reduced-motion-safe `EventCountdownBar`, RFC 5545 public `.ics` export (`GET /api/events/[slug]/ics`), Gold/Silver/Bronze `EventTop3Podium` on `/events/[slug]`, and deterministic `EventPrizeSimulatorCard` (backed by `allocateLargestRemainder`) inside `/app/event-studio`.
+  - Global `KeyboardShortcutsController` wired in `AppShell`: `?` Help Modal + `g o/p/w/c/a/s/e` chord navigation (strictly inert inside inputs/textareas/selects/contentEditable).
+  - Anti-Drift Documentation Alignment: updated `README.md`, root `ARCHITECTURE.md`, `ROADMAP.md`, `PROJECT_MEMORY.md`, and `.memory/*` to actual Pass 13 state.
+
+### Verified checks on `feature/pass-13-live-editor-shortlists-admin-tabs` (2026-12-04)
+
+- `node scripts/verify-migrations.mjs` — **PASS** (`cleanMigrations: 17`, `upgradeMigrations: 17`, `exactEconomicHistoryPreserved: true`, digest `38e58db0c98a3e0b205c35bc4896f902b5e51e7bb4485543c535bf568a2dceb4`)
+- `pnpm format:check` — **PASS**
+- `pnpm lint` (`eslint . --max-warnings 0`) — **PASS (0 warnings, 0 errors)**
+- `pnpm typecheck` (`prisma generate && next typegen && tsc --noEmit`) — **PASS**
+- `pnpm audit --prod --audit-level=high` — **PASS (0 production vulnerabilities)**
+- `APP_URL=http://localhost:3000 pnpm test` (Vitest unit + provider contracts) — **24/24 files, 356/356 tests PASS** (including `tests/unit/pass13.test.ts` 9/9)
+- `DATABASE_URL="$TEST_DATABASE_URL" pnpm test:integration` (isolated PostgreSQL 18.4 `ruvora_test`) — **16/16 files, 120/120 tests PASS** (including `tests/integration/pass13-live-editor-shortlists-admin.test.ts` 5/5)
+- `pnpm worker:once` — **PASS**
+- `pnpm ops:preflight` — **PASS** (`17 migrations applied`, `Ledger balanced (netSum=0, transactions=201, unbalanced=0)`)
+- `DATABASE_URL=postgresql://build:build@127.0.0.1:5432/build pnpm build` — **PASS**
+- Playwright E2E (`tests/e2e/*.spec.ts`, including `pass13-live-editor-shortlists-admin.spec.ts`) — **28/28 tests PASS** (0 retries, 0 console errors, strict `0px` horizontal overflow on desktop & `390×844` mobile)
+- Live French visual QA: 15 screenshots captured and visually inspected via `view_file`; 4 subtle visual polishes caught, fixed, and re-verified (`PublicSpotlightBanner` repositioned cleanly below hero avatar, `.live-preview-notch` pill bar, dark glass input/select chrome on inquiry/shortlist/template rows, and vertical `.pacing-metrics` label/value stacking).
+
+---
+
 ## 7. Remaining Launch Gates (Do Not Claim Production Readiness Before Completion)
 
 1. **External live provider credentials & end-to-end live sandbox/production verification:** Configure and test with live external keys `STRIPE_SECRET_KEY` / Stripe Connect payouts / chargeback webhooks, live `RESEND_API_KEY` + verified sender domain (`EMAIL_FROM`), S3-compatible object storage for evidence attachments, and externally audited audience/conversion integrations where required (contract tests and `pnpm ops:preflight` are implemented locally; live vendor credentials remain a deployment gate).

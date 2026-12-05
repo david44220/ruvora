@@ -239,7 +239,7 @@ test("funded sponsored event uses two real MFA administrators and settles its im
       await fromUI(sponsor, `/events/${event.id}/transition`, () =>
         card.getByRole("button", { name: en.submitReview, exact: true }).click(),
       );
-      await operator.goto("/admin");
+      await operator.goto("/admin?tab=events");
       const reviewCard = adminEvent(operator, title);
       await reviewCard.locator("textarea").fill(reason);
       const reviewed = await fromUI<{ event: EventRecord }>(
@@ -278,7 +278,7 @@ test("funded sponsored event uses two real MFA administrators and settles its im
       );
       activityId = pending.body.activity.id;
       expect(pending.body.activity.state).toBe("PENDING_VALIDATION");
-      await operator.reload();
+      await operator.goto("/admin?tab=moderation");
       const review = operator
         .locator("article.review-card")
         .filter({ hasText: `Independent browser view of the event story ${tag}.` });
@@ -321,7 +321,7 @@ test("funded sponsored event uses two real MFA administrators and settles its im
       });
       expect(denied.status()).toBe(403);
       expect((await denied.json()).error.code).toBe("FRESH_AUTH_REQUIRED");
-      await operator.goto("/admin");
+      await operator.goto("/admin?tab=events");
       const card = adminEvent(operator, title);
       await card.locator("textarea").fill(reason);
       const result = await fromUI<Preview>(operator, `/admin/events/${event.id}/preview`, () =>
@@ -345,7 +345,7 @@ test("funded sponsored event uses two real MFA administrators and settles its im
       expect(self.status()).toBe(403);
       expect((await self.json()).error.code).toBe("SELF_APPROVAL");
       await stepUp(reviewer, reviewerId, password);
-      await reviewer.goto("/admin");
+      await reviewer.goto("/admin?tab=events");
       const approvalCard = reviewer
         .locator("article.approval-card")
         .filter({ hasText: approval.body.approval.id });

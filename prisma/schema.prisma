@@ -142,6 +142,8 @@ model User {
   audienceCapturePrompt        String               @default("")
   avatarStorageKey             String?
   brandInquiriesEnabled        Boolean              @default(true)
+  spotlightBanner              Json?
+  serviceOffers                Json?
   notificationPrefs            Json?
   lastWeeklyDigestAt           DateTime?
   kycStatus                    String               @default("UNVERIFIED")
@@ -175,6 +177,9 @@ model User {
   audienceBroadcasts           AudienceBroadcast[]
   brandInquiries               BrandInquiry[]
   creatorGoals                 CreatorGoal[]
+  creatorShortlists            CreatorShortlist[]         @relation("ShortlistOwner")
+  shortlistMemberships         CreatorShortlistItem[]     @relation("ShortlistCreator")
+  advertiserTemplates          AdvertiserCampaignTemplate[]
 }
 
 model Session {
@@ -1246,4 +1251,52 @@ model CreatorGoal {
 
   @@unique([userId, periodMonth])
   @@index([userId, updatedAt])
+}
+
+model CreatorShortlist {
+  id          String                 @id @default(cuid())
+  ownerId     String
+  name        String
+  description String                 @default("")
+  createdAt   DateTime               @default(now())
+  updatedAt   DateTime               @updatedAt
+  owner       User                   @relation("ShortlistOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  items       CreatorShortlistItem[]
+
+  @@index([ownerId, updatedAt])
+}
+
+model CreatorShortlistItem {
+  id          String           @id @default(cuid())
+  shortlistId String
+  creatorId   String
+  note        String           @default("")
+  createdAt   DateTime         @default(now())
+  shortlist   CreatorShortlist @relation(fields: [shortlistId], references: [id], onDelete: Cascade)
+  creator     User             @relation("ShortlistCreator", fields: [creatorId], references: [id], onDelete: Cascade)
+
+  @@unique([shortlistId, creatorId])
+  @@index([creatorId])
+}
+
+model AdvertiserCampaignTemplate {
+  id                   String   @id @default(cuid())
+  ownerId              String
+  name                 String
+  category             String   @default("General")
+  objective            String
+  deliveryMode         String   @default("OPEN")
+  description          String
+  creativeBrief        String   @default("")
+  unitPriceMinor       BigInt
+  dailyCapMinor        BigInt
+  suggestedBudgetMinor BigInt
+  targetCountries      String[] @default([])
+  targetPlatforms      String[] @default([])
+  minFollowers         Int      @default(0)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+  owner                User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId, updatedAt])
 }

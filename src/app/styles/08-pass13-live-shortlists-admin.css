@@ -1,0 +1,914 @@
+/* ==========================================================================
+   Pass 13 — Live Editor, Spotlight, Rate Card, Shortlists, Pacing,
+   Admin 5 Tabs, Wallet/Notifications V2, Event Podium & Keyboard Shortcuts
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   Pack A: Split-Screen Live Ruvora Link Preview, Spotlight & Rate Card
+   -------------------------------------------------------------------------- */
+.profile-editor-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.9fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.live-preview-shell {
+  position: sticky;
+  top: 84px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  background: linear-gradient(180deg, rgba(28, 25, 21, 0.92), rgba(15, 14, 12, 0.96));
+  border: 1px solid rgba(237, 189, 137, 0.22);
+}
+
+.live-preview-device {
+  margin: 0 auto;
+  width: 100%;
+  border-radius: 26px;
+  border: 1px solid rgba(244, 240, 232, 0.14);
+  background: #0b0a09;
+  padding: 14px;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.45);
+  transition: max-width 0.22s ease;
+}
+
+.live-preview-device.is-mobile {
+  max-width: 340px;
+}
+
+.live-preview-device.is-desktop {
+  max-width: 100%;
+  border-radius: 16px;
+}
+
+.live-preview-notch {
+  width: fit-content;
+  min-width: 132px;
+  max-width: 100%;
+  padding: 4px 12px;
+  border-radius: 999px;
+  margin: 0 auto 12px;
+  background: rgba(244, 240, 232, 0.06);
+  border: 1px solid rgba(244, 240, 232, 0.12);
+  font-size: 0.72rem;
+  color: rgba(244, 240, 232, 0.72);
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.live-preview-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border-radius: 18px;
+  padding: 16px;
+  background: radial-gradient(
+    circle at top center,
+    rgba(237, 189, 137, 0.12),
+    rgba(16, 15, 13, 0.98) 70%
+  );
+  border: 1px solid rgba(244, 240, 232, 0.08);
+}
+
+.live-preview-device.theme-champagne .live-preview-inner {
+  background: radial-gradient(
+    circle at top center,
+    rgba(243, 210, 162, 0.22),
+    rgba(22, 18, 14, 0.98) 72%
+  );
+}
+
+.live-preview-device.theme-amber .live-preview-inner {
+  background: radial-gradient(
+    circle at top center,
+    rgba(237, 165, 92, 0.22),
+    rgba(20, 15, 11, 0.98) 72%
+  );
+}
+
+.live-preview-device.theme-emerald .live-preview-inner {
+  background: radial-gradient(
+    circle at top center,
+    rgba(78, 174, 136, 0.18),
+    rgba(12, 19, 16, 0.98) 72%
+  );
+}
+
+.live-preview-device.theme-midnight .live-preview-inner {
+  background: radial-gradient(
+    circle at top center,
+    rgba(114, 142, 224, 0.18),
+    rgba(11, 14, 22, 0.98) 72%
+  );
+}
+
+.live-preview-spotlight {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: linear-gradient(90deg, rgba(237, 189, 137, 0.2), rgba(237, 189, 137, 0.08));
+  border: 1px solid rgba(237, 189, 137, 0.35);
+  font-size: 0.82rem;
+  color: #f4f0e8;
+}
+
+.live-preview-spotlight-cta {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #edbd89;
+  color: #0b0a09;
+  font-weight: 600;
+  font-size: 0.72rem;
+}
+
+.live-preview-identity {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+}
+
+.live-preview-identity h4 {
+  margin: 2px 0 0;
+  font-size: 1.05rem;
+}
+
+.live-preview-handle {
+  margin: 0;
+  font-size: 0.82rem;
+  color: #edbd89;
+}
+
+.live-preview-bio {
+  margin: 4px 0 0;
+  font-size: 0.82rem;
+  color: rgba(244, 240, 232, 0.78);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.live-preview-socials {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.live-preview-chip {
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  background: rgba(244, 240, 232, 0.08);
+  border: 1px solid rgba(244, 240, 232, 0.14);
+  color: rgba(244, 240, 232, 0.88);
+}
+
+.live-preview-links {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.live-preview-link-pill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: rgba(244, 240, 232, 0.06);
+  border: 1px solid rgba(244, 240, 232, 0.12);
+  font-size: 0.82rem;
+  color: #f4f0e8;
+}
+
+.live-preview-ratecard {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(244, 240, 232, 0.1);
+}
+
+.live-preview-subhead {
+  font-size: 0.68rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #edbd89;
+}
+
+.live-preview-rate-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.78rem;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: rgba(237, 189, 137, 0.06);
+}
+
+/* Public /@handle Spotlight Banner & Rate Card */
+.public-spotlight-banner {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  margin: 14px 0 8px;
+  border-radius: 16px;
+  background: linear-gradient(120deg, rgba(237, 189, 137, 0.18), rgba(20, 18, 16, 0.94));
+  border: 1px solid rgba(237, 189, 137, 0.42);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.24);
+  text-align: left;
+}
+
+.public-spotlight-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  color: #f4f0e8;
+}
+
+.public-rate-card {
+  margin-top: 20px;
+}
+
+.rate-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.rate-card-item {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 16px;
+  border-radius: 16px;
+  background: rgba(244, 240, 232, 0.03);
+  border: 1px solid rgba(237, 189, 137, 0.18);
+}
+
+.rate-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rate-card-turnaround {
+  font-size: 0.76rem;
+  color: rgba(244, 240, 232, 0.65);
+}
+
+.rate-card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(244, 240, 232, 0.08);
+}
+
+.rate-card-price {
+  color: #edbd89;
+  font-size: 0.95rem;
+}
+
+/* Brand Inquiry Inbox V2 */
+.inquiry-filter-row {
+  margin: 12px 0 16px;
+}
+
+.inquiry-note-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(244, 240, 232, 0.08);
+}
+
+.inquiry-note-row input {
+  flex: 1 1 240px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(244, 240, 232, 0.16);
+  background: rgba(11, 10, 9, 0.72);
+  color: #f4f0e8;
+  font-size: 0.88rem;
+}
+
+.inquiry-templates-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 12px;
+  background: rgba(237, 189, 137, 0.05);
+  border: 1px solid rgba(237, 189, 137, 0.16);
+}
+
+.inquiry-templates-box small {
+  color: #edbd89;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.72rem;
+}
+
+/* --------------------------------------------------------------------------
+   Pack B: Creator Shortlists, Budget Pacing & Personal Campaign Templates
+   -------------------------------------------------------------------------- */
+.shortlists-panel,
+.pacing-panel,
+.personal-templates-panel {
+  margin-bottom: 20px;
+}
+
+.shortlist-create-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 0 18px;
+}
+
+.shortlist-create-row input,
+.shortlist-create-row select,
+.shortlist-invite-bar select,
+.shortlist-invite-bar input,
+.directory-shortlist-row select {
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(244, 240, 232, 0.16);
+  background: rgba(11, 10, 9, 0.72);
+  color: #f4f0e8;
+  font-size: 0.88rem;
+}
+
+.shortlist-create-row input,
+.shortlist-create-row select {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.shortlists-grid,
+.pacing-grid,
+.personal-tpl-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.shortlist-card,
+.pacing-card,
+.personal-tpl-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 16px;
+  background: rgba(244, 240, 232, 0.03);
+  border: 1px solid rgba(244, 240, 232, 0.1);
+}
+
+.shortlist-card-head,
+.pacing-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.shortlist-members {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.shortlist-members li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(244, 240, 232, 0.04);
+}
+
+.shortlist-member-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.shortlist-member-meta strong,
+.shortlist-member-meta small {
+  display: block;
+}
+
+.shortlist-member-meta small {
+  color: rgba(244, 240, 232, 0.65);
+}
+
+.shortlist-invite-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 0;
+  border-top: 1px solid rgba(244, 240, 232, 0.08);
+}
+
+.shortlist-invite-bar label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.84rem;
+  color: rgba(244, 240, 232, 0.78);
+}
+
+.shortlist-invite-bar select,
+.shortlist-invite-bar input {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.pacing-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.pacing-metrics div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(244, 240, 232, 0.03);
+  border: 1px solid rgba(244, 240, 232, 0.06);
+}
+
+.pacing-metrics dt,
+.pacing-metrics span {
+  font-size: 0.73rem;
+  color: rgba(244, 240, 232, 0.64);
+}
+
+.pacing-metrics dd,
+.pacing-metrics strong {
+  margin: 0;
+  font-weight: 600;
+  font-size: 0.92rem;
+  color: #f4f0e8;
+}
+
+.pacing-status-on_track {
+  border-color: rgba(88, 196, 146, 0.45);
+  color: #8ee5bc;
+}
+
+.pacing-status-fast_burn {
+  border-color: rgba(237, 165, 92, 0.55);
+  color: #f5be7c;
+}
+
+.pacing-status-depleted {
+  border-color: rgba(224, 114, 102, 0.55);
+  color: #f3a197;
+}
+
+.pacing-status-under_pacing {
+  border-color: rgba(132, 168, 240, 0.45);
+  color: #adc8ff;
+}
+
+.directory-shortlist-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.directory-shortlist-row select {
+  flex: 1 1 130px;
+  min-width: 0;
+}
+
+/* --------------------------------------------------------------------------
+   Pack C: Admin 5 Tabs, Wallet/Activity V2 Charts & Filters, Notifications V2
+   -------------------------------------------------------------------------- */
+.admin-tabs {
+  margin: 18px 0 22px;
+}
+
+.admin-tab-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  margin-left: 6px;
+  border-radius: 999px;
+  background: rgba(237, 189, 137, 0.2);
+  color: #edbd89;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.wallet-charts-panel {
+  margin: 18px 0;
+}
+
+.wallet-charts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+  margin-top: 14px;
+}
+
+.wallet-chart-card {
+  padding: 14px;
+  border-radius: 14px;
+  background: rgba(244, 240, 232, 0.03);
+  border: 1px solid rgba(244, 240, 232, 0.1);
+}
+
+.wallet-chart-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  color: #edbd89;
+}
+
+.wallet-bar-svg {
+  width: 100%;
+  height: auto;
+  max-height: 120px;
+  display: block;
+}
+
+.ru-bars-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.wallet-filter-head {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.wallet-filter-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.wallet-filter-input,
+.wallet-filter-select {
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(244, 240, 232, 0.16);
+  background: rgba(11, 10, 9, 0.65);
+  color: #f4f0e8;
+  font-size: 0.85rem;
+}
+
+.wallet-filter-input {
+  min-width: 210px;
+  max-width: 100%;
+}
+
+/* 4-Step Payout Progress Stepper */
+.payout-stepper {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 10px 0 0;
+  border-top: 1px dashed rgba(244, 240, 232, 0.1);
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.payout-stepper.is-rejected {
+  display: flex;
+}
+
+.payout-stepper li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.76rem;
+  color: rgba(244, 240, 232, 0.5);
+}
+
+.payout-stepper li.is-reached {
+  color: #f4f0e8;
+}
+
+.payout-step-dot {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.7rem;
+  background: rgba(244, 240, 232, 0.08);
+  border: 1px solid rgba(244, 240, 232, 0.18);
+}
+
+.payout-stepper li.is-reached .payout-step-dot {
+  background: rgba(237, 189, 137, 0.22);
+  border-color: #edbd89;
+  color: #edbd89;
+}
+
+/* Notifications Center V2 Tabs & Single Read */
+.notif-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 12px;
+  border-bottom: 1px solid rgba(244, 240, 232, 0.08);
+}
+
+.notif-tab-pill {
+  border: 1px solid rgba(244, 240, 232, 0.14);
+  background: transparent;
+  color: rgba(244, 240, 232, 0.75);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 0.74rem;
+  cursor: pointer;
+}
+
+.notif-tab-pill.is-active {
+  background: rgba(237, 189, 137, 0.18);
+  border-color: rgba(237, 189, 137, 0.45);
+  color: #edbd89;
+}
+
+.notif-item-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.notif-item-link {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-decoration: none;
+  color: inherit;
+}
+
+.notif-single-read {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  margin-top: 2px;
+}
+
+/* --------------------------------------------------------------------------
+   Pack D: Event Countdown, Top-3 Podium, Prize Simulator & Keyboard Shortcuts
+   -------------------------------------------------------------------------- */
+.event-countdown-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  margin: 16px 0 20px;
+  border-radius: 16px;
+  background: linear-gradient(95deg, rgba(237, 189, 137, 0.14), rgba(20, 18, 16, 0.92));
+  border: 1px solid rgba(237, 189, 137, 0.3);
+}
+
+.event-countdown-clock {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.95rem;
+  color: #f4f0e8;
+}
+
+.event-podium-panel {
+  margin-bottom: 20px;
+}
+
+.event-podium-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.podium-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  padding: 18px 14px;
+  border-radius: 16px;
+  background: rgba(244, 240, 232, 0.03);
+  border: 1px solid rgba(244, 240, 232, 0.12);
+}
+
+.podium-rank-1 {
+  border-color: rgba(237, 189, 137, 0.65);
+  background: linear-gradient(180deg, rgba(237, 189, 137, 0.16), rgba(20, 18, 16, 0.85));
+}
+
+.podium-rank-2 {
+  border-color: rgba(210, 214, 222, 0.45);
+}
+
+.podium-rank-3 {
+  border-color: rgba(205, 146, 108, 0.45);
+}
+
+.podium-medal {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 700;
+  font-size: 0.85rem;
+  color: #edbd89;
+}
+
+.podium-handle {
+  font-size: 0.82rem;
+  color: rgba(244, 240, 232, 0.72);
+  text-decoration: none;
+}
+
+.podium-points {
+  font-weight: 600;
+  color: #f4f0e8;
+}
+
+.event-sim-panel {
+  margin-top: 6px;
+  background: rgba(237, 189, 137, 0.04);
+  border: 1px solid rgba(237, 189, 137, 0.22);
+}
+
+.event-sim-table {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.event-sim-row {
+  display: grid;
+  grid-template-columns: 1.2fr 0.7fr 1fr 1.2fr;
+  gap: 10px;
+  align-items: center;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: rgba(244, 240, 232, 0.04);
+  font-size: 0.85rem;
+}
+
+.event-sim-row.is-unallocated {
+  border: 1px dashed rgba(237, 189, 137, 0.35);
+  background: transparent;
+}
+
+/* Keyboard Shortcuts Help Modal */
+.shortcuts-modal-card {
+  max-width: 520px;
+  width: 100%;
+}
+
+.shortcuts-list {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.shortcuts-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: rgba(244, 240, 232, 0.04);
+  font-size: 0.88rem;
+}
+
+.shortcuts-keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.shortcuts-keys kbd {
+  min-width: 24px;
+  padding: 3px 7px;
+  border-radius: 6px;
+  border: 1px solid rgba(237, 189, 137, 0.38);
+  background: rgba(237, 189, 137, 0.12);
+  color: #edbd89;
+  font-size: 0.76rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  text-align: center;
+}
+
+.section-head-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* --------------------------------------------------------------------------
+   Responsive & Reduced Motion Guarantees (Strict 0px Mobile Overflow)
+   -------------------------------------------------------------------------- */
+@media (max-width: 960px) {
+  .profile-editor-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .live-preview-shell {
+    position: static;
+  }
+}
+
+@media (max-width: 760px) {
+  .payout-stepper {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .event-sim-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .wallet-filter-input {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .shortcuts-trigger-btn {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-preview-device {
+    transition: none;
+  }
+}

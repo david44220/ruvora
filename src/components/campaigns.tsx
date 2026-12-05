@@ -33,6 +33,7 @@ import { PromoQrBox } from "./pass04-creator";
 import { CreatorInvitationsAndUgcPanel } from "./pass05-creator";
 import { WorkspaceSwitcherBar } from "./pass05-advertiser";
 import { CampaignTopUpBox } from "./pass10-advertiser-pro";
+import type { AdvertiserTemplateDto } from "./pass13-advertiser";
 
 const AdvertiserCampaignsTab = dynamic(
   () => import("./advertiser/AdvertiserCampaignsTab").then((m) => m.AdvertiserCampaignsTab),
@@ -64,22 +65,65 @@ interface AudienceEstimate {
 export function CampaignForm({
   onCreated,
   workspaceId,
+  initialPersonalTemplate = null,
 }: {
   onCreated: () => void;
   workspaceId?: string;
+  initialPersonalTemplate?: AdvertiserTemplateDto | null;
 }) {
   const { t, locale } = useLocale();
   const action = useAction();
   const estimateAction = useAction();
   const events = useResource<{ events: ManagedEvent[] }>("/events/manage");
   const formRef = useRef<HTMLFormElement | null>(null);
-  const [budgetVal, setBudgetVal] = useState("");
-  const [dailyVal, setDailyVal] = useState("");
-  const [unitVal, setUnitVal] = useState("");
-  const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>([]);
+  const [budgetVal, setBudgetVal] = useState(
+    () => initialPersonalTemplate?.suggestedBudgetMinor || "",
+  );
+  const [dailyVal, setDailyVal] = useState(() => initialPersonalTemplate?.dailyCapMinor || "");
+  const [unitVal, setUnitVal] = useState(() => initialPersonalTemplate?.unitPriceMinor || "");
+  const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>(
+    () => initialPersonalTemplate?.targetPlatforms ?? [],
+  );
   const [estimate, setEstimate] = useState<AudienceEstimate | null>(null);
-  const [templateNotice, setTemplateNotice] = useState<string | null>(null);
+  const [templateNotice, setTemplateNotice] = useState<string | null>(() =>
+    initialPersonalTemplate ? t("p13PersonalTplApplied") : null,
+  );
   const wsQuery = workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : "";
+
+  useEffect(() => {
+    if (!initialPersonalTemplate || !formRef.current) return;
+    const form = formRef.current;
+    const setField = (name: string, val: string) => {
+      const el = form.elements.namedItem(name) as
+        HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null;
+      if (el) el.value = val;
+    };
+    const now = new Date();
+    const end = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
+    const pad = (n: number) => String(n).padStart(2, "0");
+    const fmt = (d: Date) =>
+      `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+
+    setField("name", initialPersonalTemplate.name);
+    setField("objective", initialPersonalTemplate.objective);
+    setField("deliveryMode", initialPersonalTemplate.deliveryMode);
+    if (initialPersonalTemplate.description) {
+      setField("description", initialPersonalTemplate.description);
+    }
+    setField("budgetMinor", initialPersonalTemplate.suggestedBudgetMinor);
+    setField("dailyBudgetMinor", initialPersonalTemplate.dailyCapMinor);
+    setField("unitCostMinor", initialPersonalTemplate.unitPriceMinor);
+    setField("allowedCountries", initialPersonalTemplate.targetCountries.join(", "));
+    setField("creatorCategories", initialPersonalTemplate.category);
+    if (initialPersonalTemplate.minFollowers > 0) {
+      setField("minimumCreatorFollowers", String(initialPersonalTemplate.minFollowers));
+    }
+    if (initialPersonalTemplate.creativeBrief) {
+      setField("briefHeadline", initialPersonalTemplate.creativeBrief.slice(0, 140));
+    }
+    setField("startAt", fmt(now));
+    setField("endAt", fmt(end));
+  }, [initialPersonalTemplate]);
 
   const previewEur = (raw: string) => {
     if (!/^\d+$/.test(raw.trim())) return null;
@@ -1038,6 +1082,7 @@ export function AdvertiserScreen({
           creating={creating}
           fundingEnabled={data.fundingEnabled}
           workspaceId={selectedWorkspaceId}
+          onStartCreate={() => setCreating(true)}
           onCreated={() => {
             setCreating(false);
             void refreshAll();
@@ -1048,7 +1093,12 @@ export function AdvertiserScreen({
       {activeTab === "creators" && (
         <AdvertiserCreatorsTab campaigns={displayedCampaigns} workspaceId={selectedWorkspaceId} />
       )}
-      {activeTab === "analytics" && <AdvertiserAnalyticsTab workspaceId={selectedWorkspaceId} />}
+      {activeTab === "analytics" && (
+        <AdvertiserAnalyticsTab
+          workspaceId={selectedWorkspaceId}
+          onJumpToCampaigns={() => switchTab("campaigns")}
+        />
+      )}
       {activeTab === "ops" && (
         <AdvertiserOpsTab campaigns={displayedCampaigns} workspaceId={selectedWorkspaceId} />
       )}

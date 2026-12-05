@@ -1,68 +1,51 @@
 # Architecture
 
-Ruvora starts as a modular monolith: one Next.js application and one PostgreSQL database, with explicit domain services. The goal is a coherent product slice whose financial rules can be tested independently from the UI and whose persistence can enforce transactional integrity.
+Ruvora is a modular monolith: one Next.js `16.4.6` (React `19.3.0`, TypeScript `5.9.3`) application and one PostgreSQL `18` database (`Prisma 7.10.1` + `@prisma/adapter-pg`), organized around explicit domain and server application services without Redis. Financial rules are tested independently from the UI, and persistence enforces transactional and database-level integrity.
 
 ## Layers
 
-| Layer        | Location                                    | Responsibility                                                                                     |
-| ------------ | ------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| Web          | `src/app`, `src/components`                 | Pages, navigation, accessible forms, dictionary-backed copy and HTTP adaptation                    |
-| Application  | `src/server`                                | Authentication, authorization, request validation, database transactions and use-case coordination |
-| Economy      | `src/domains/economy`                       | Deterministic exact-money, RU, XP, Event Point, distribution and margin calculations               |
-| Policy       | `src/domains/policy`                        | Versioned eligibility decisions with explicit reasons                                              |
-| Persistence  | `prisma/schema.prisma`, `prisma/migrations` | Relations, unique keys, exact numeric fields, indexes and integrity constraints                    |
-| Localization | `src/i18n`                                  | EN/FR messages and locale helpers                                                                  |
-| Assets       | `public`, asset manifest                    | Reused canonical raster artwork and delivery encodings                                             |
-| Operations   | `scripts`, Dockerfile, Compose, CI          | Local database, seed, migrations, build/test/deploy contract                                       |
+| Layer        | Location                                    | Responsibility                                                                                                  |
+| ------------ | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Web          | `src/app`, `src/components`                 | Pages, URL-synced lazy tabs (`/app/promote`, `/app/advertiser`, `/admin`), accessible forms, keyboard shortcuts |
+| Proxy        | `src/proxy.ts`                              | Next.js 16 proxy enforcing CSP, security headers, and locale resolution                                         |
+| Application  | `src/server`                                | Auth, RBAC, request validation, PostgreSQL `SERIALIZABLE` transactions, SSE, PDFs, Satori cards, GDPR           |
+| Economy      | `src/domains/economy`                       | Pure deterministic exact-money, RU, XP, Event Point, largest-remainder distribution, and margin calculations    |
+| Policy       | `src/domains/policy`                        | Versioned eligibility decisions with explicit reason codes                                                      |
+| Persistence  | `prisma/schema.prisma`, `prisma/migrations` | 60 models, 8 enums, 17 forward-only SQL migrations, unique keys, CHECK constraints, and immutability triggers   |
+| Localization | `src/i18n`                                  | Synchronized EN/FR dictionaries (`messages.ts` + `pass02..pass13.ts`) and localized error codes (`errors.ts`)   |
+| Assets       | `public`, `VISUAL_ASSET_MANIFEST.md`        | Canonical Luxury Warm Futurism artwork + Sharp-optimized user avatars                                           |
+| Operations   | `scripts`, Dockerfile, Compose, CI          | Local PostgreSQL 18.4, seed, `worker:once`, `ops:preflight`, `verify-migrations.mjs`, multi-stage container     |
 
-Request handlers should remain adapters: validate inputs, resolve the actor, enforce permissions, call a use case, and return a stable response. Business calculations do not belong in React components. Browser-provided amounts, roles, event scores or “validated” flags cannot grant economic authority.
+Request handlers remain thin adapters: validate inputs with strict Zod schemas, resolve the actor, enforce permissions, invoke a server service, and return a stable JSON/stream/binary response. Browser-provided amounts, roles, event scores, or validation flags never grant economic authority.
 
-## Identity and authorization
+## Identity, security, and authorization
 
-Accounts may carry several roles simultaneously. Ordinary registration cannot grant ADMIN. Passwords are salted and hashed with scrypt; session credentials are random opaque tokens with only their SHA-256 digests stored in PostgreSQL. Login checks suspension, session lookup checks expiry, and logout revokes the current database session. Production cookies use the secure host-prefixed form.
+- Accounts can carry multiple roles simultaneously (`USER`, `CREATOR`, `ADVERTISER`, `ADMIN`). Ordinary registration cannot grant `ADMIN`.
+- Passwords use salted `scrypt2` hashes; session tokens are opaque random secrets stored only as SHA-256 digests (`Session`). Production cookies use `__Host-` secure attributes.
+- Mutations enforce `Origin === APP_URL`, server-side role/workspace authorization, and PostgreSQL-persisted rate limits (`RateLimit`).
+- Account security includes email verification, password reset (revoking all sessions), TOTP MFA enrollment & single-use recovery codes, WebAuthn Passkeys (`UserPasskey`), and session revocation.
+- Critical administrator mutations enforce fresh MFA step-up (password + unreplayed TOTP within 15 minutes) and independent four-eyes approval (`FinancialApproval`) for event settlement and dispute resolution.
+- Sensitive PII at rest (TOTP secrets, `MailOutbox` bodies, `AudienceSubscriber` emails, `BrandInquiry` brand contact emails) is authenticated-encrypted with AES-256-GCM (`src/server/security/crypto.ts`).
+- GDPR Art. 20 export (`GET /api/security/gdpr/export`) and Art. 17 anonymization/erasure (`POST /api/security/gdpr/anonymize`) scrub personal data, avatars, shortlists, templates, inquiries, and sessions while preserving pseudonymized append-only ledger and audit integrity.
 
-Mutations enforce the configured request origin and server-side role/ownership checks. Identifier-based rate-limit counters persist in PostgreSQL, supporting multiple application instances without introducing Redis. Broader edge traffic controls, expiry cleanup and operational tuning remain required.
+## Economic data flow & four separate systems
 
-The separate `scripts/bootstrap-admin.ts` creates the first non-demo administrator from explicit operator environment values, refuses an existing admin or existing email, and writes an audit event. It initializes no economic rules or money.
+1. **Money (EUR exact integer minor cents):** Backed exclusively by the append-only double-entry ledger (`LedgerAccount`, `LedgerTransaction`, `LedgerEntry`) enforcing `SUM(entries) = 0` per currency and transaction. Balances are always derived from postings.
+2. **Reward Units (RU, exact integer micros):** Non-monetary participation weight (`USER`, `CREATOR`, `ADVERTISER`, `REFERRAL`) with no fixed cash value.
+3. **XP:** Account progression from validated activities (`XpEntry`) and non-activity progression milestones/quests/goals (`QuestClaim`, e.g., monthly creator goals `+60 XP`).
+4. **Event Points:** Scoped strictly to individual event leaderboards and deterministic prize ranking (`EventPoint`, `EventSettlement`).
 
-Email verification, password reset, TOTP enrollment/recovery and session revocation are implemented. Single-use tokens and recovery codes are stored as digests; TOTP and outbox bodies are authenticated-encrypted using a separate server key. Password reset revokes all sessions. Administrators need a recent password plus unreplayed TOTP for critical HTTP mutations. Independent approval requests snapshot operation, target, payload and version; event settlement consumes a separately approved request inside its financial transaction. Other operation types have the foundation and MFA gate, with broader dual-approval enforcement reserved for Pass 03.
+Growth, creator, and agency productivity features — including public `/@handle` Spotlight banners, indicative Creator Rate Cards, Brand Partnership Inquiries, Agency Creator Shortlists, Personal Campaign Templates, Multi-Offer Collections (`/c/[handle]/[slug]`), Audience Capture & Drops, Post-Tags (`subId`), and Event `.ics` exports — generate **0 EUR and 0 RU**.
 
-Provider callbacks have a separate raw-body route. HMAC covers provider, timestamp and exact body; bounded timestamps and immutable provider/event keys reject replay mismatches. The durable inbox and encrypted mail outbox use leases, bounded retries and dead-letter states. A scheduled worker runs bounded batches; no Redis is required. Real external adapters are intentionally unavailable.
+## Domains and persistence (60 models, 17 migrations)
 
-## Economic data flow
+All schema changes are delivered exclusively through forward-only SQL migrations in `prisma/migrations/` (`202609130001` through `202612040017`), verified on both clean and upgrade databases by `node scripts/verify-migrations.mjs`. Raw SQL triggers enforce append-only financial origins, finalized state freezes, sponsored-event independent approval, and balanced accounting. Never replace committed migrations with `prisma db push`.
 
-1. An advertiser prepares and submits a campaign for review.
-2. Campaign funding is recorded through a ledger operation. The current development adapter emits simulated credits only.
-3. A public creator Link establishes an opaque, visitor-bound first-touch context from a server-owned entry. Authentication binds it to one account. Participants submit eligible activity using only the trusted HttpOnly cookie context; creator handles in financial requests are rejected.
-4. An authorized independent review validates or rejects evidence. Validation applies deduplication, eligibility, frequency/budget controls and rule versions inside the application transaction.
-5. Validated activity can independently create monetary postings, participant-class RU, XP and Event Points. A deposit alone creates no final RU.
-6. A distribution preview snapshots period eligibility and rule inputs and applies the Margin Governor.
-7. Finalization records the immutable distribution and ledger postings, consuming the relevant RU. Corrections remain auditable and cannot silently rewrite finalized history.
+PostgreSQL `SERIALIZABLE` retries inside `atomic()` cover `P2034`, `P2010` (`40001`/`40P01`), and `DriverAdapterError`. Multi-step writes for the same actor (such as bulk shortlist invitations or default share link provisioning) execute sequentially to avoid SIREAD contention.
 
-Money uses exact minor units, with exact domain arithmetic. RU is participation weight with no guaranteed monetary value. XP is durable account progression. Event Points determine an individual event's ranking. The single Global Distribution Pool is partitioned into configurable participant categories. Deterministic rounding and stable tie-breaking are required so repeated calculations agree.
+For the full file-by-file module and API endpoint registry, consult [.memory/ARCHITECTURE.md](.memory/ARCHITECTURE.md) and [.memory/DECISIONS.md](.memory/DECISIONS.md).
 
-The ledger is the source of monetary truth. Balances are derived from postings; no service may write an unrelated mutable balance as the authority. Idempotency keys, unique constraints and transactional persistence prevent repeated requests from duplicating value. See [LEDGER.md](LEDGER.md) for the exact posting and database invariants.
+## Operational boundaries & known launch gates
 
-## Domains and persistence
-
-The schema covers users/sessions/rate limits, campaigns/activity, versioned economic rules, RU entries, XP entries, events/memberships/points, ledger accounts/transactions/entries, distributions, referrals, risk events and audit logs. Public profiles reuse the user identity and explicit public projection; password hashes and sessions never belong in profile payloads.
-
-Social URLs and follower counts begin as self-declared information. They are distinguished from manual review or trusted external verification. Provider-neutral social connectors may be introduced later; scraping and unofficial verification are not dependencies.
-
-Referrals are direct, versioned and bounded by per-action, per-referral and period caps. Registration records acquisition but grants no RU or money. Creator and advertiser analytics aggregate actual acquisition, activity, RU and ledger records. Sponsored event ownership, media approval, prize reservation, deterministic ranking freeze and independent settlement are transactional services. Quests, a full achievement catalog, delegated co-hosting, nonzero event RU bonuses and external payouts remain future work.
-
-## Operational decisions
-
-PostgreSQL is also the initial transactional coordination boundary. There is no Redis or microservice dependency. Durable inbox/outbox records run through `pnpm worker:once`; the host must schedule it and monitor failures. Extract a domain only after its boundaries and scale justify the complexity.
-
-Next standalone output keeps runtime deployment portable. Production migrations run in a separate job. The embedded PostgreSQL package is an optional local development convenience and never the production database. Configuration lives in environment or versioned database rules; public-domain defaults do not govern economics.
-
-## Known limits
-
-This architecture provides a foundation, not a payment license, fraud-proof measurement system or compliance certification. Live payment/payout and email delivery adapters, external social verification, automated retention/deletion operations, monitoring integrations and target recovery drills are launch work. Signed conversion processing is implemented, but provider deployment and trust agreements are not verified. Automated checks and browser verification must be reported by actual execution in [RELEASE_REPORT.md](RELEASE_REPORT.md).
-
-## Pass 02 persistence
-
-Four forward migrations add attribution/share/growth and direct-referral credits, event configuration/reserves/settlements, MFA/tokens/approvals/providers, and public-module/campaign-discovery fields. Prisma models include the corresponding restrictive foreign keys. Raw SQL also enforces append-only financial origins, finalized state freezes and deferred accounting reconciliation. Never replace these migrations with `db push`. PostgreSQL serialization retries cover Prisma P2034 and the pg adapter’s P2010 SQLSTATE 40001/40P01 wrappers.
-
-Public profile modules store order and visibility separately from user-authored links. Server projections choose eligible funded opportunities. Dynamic profile/event/earned-milestone cards use escaped database text and one canonical PNG derivative; no remote image fetch or new artwork model is involved.
+- PostgreSQL is the sole stateful runtime dependency (no Redis required). `pnpm worker:once` executes bounded, advisory-locked batches for encrypted mail outbox delivery, scheduled audience drops, webhook retries, approval expiry, and rate-limit pruning.
+- Production-safe provider contracts exist for Stripe, Resend, and signed conversion webhooks, and `pnpm ops:preflight` verifies schema state and ledger balance. However, live third-party vendor credentials (Stripe Connect payouts, verified Resend domain, S3 object storage for uploads/avatars, external KYC/KYB, legal/VAT review, target cloud deployment/restore drills, and independent penetration testing) remain explicit launch gates and are not claimed as production-certified.

@@ -22,6 +22,7 @@ import { useLocale } from "@/i18n/provider";
 import { errorMessage } from "@/i18n/errors";
 import { api, ApiError } from "@/lib/api";
 import type { CockpitSummary, CreatorGoalProgress } from "@/lib/types";
+import { buildInquiryReplyTemplates } from "@/lib/pass13";
 import { useToast } from "./toast";
 import { Empty, Eyebrow, Notice } from "./ui";
 
@@ -471,24 +472,38 @@ interface BrandInquiryItem {
   network: string;
   budgetRange: string;
   message: string;
-  status: string;
+  status: "NEW" | "REPLIED" | "ARCHIVED";
   creatorNote: string | null;
   createdAt: string;
 }
 
-export function BrandInquiriesInboxPanel({ onChanged }: { onChanged?: () => void }) {
+export function BrandInquiriesInboxPanel({
+  onChanged,
+  creatorName,
+  creatorHandle,
+}: {
+  onChanged?: () => void;
+  creatorName?: string;
+  creatorHandle?: string | null;
+}) {
   const { t, locale } = useLocale();
   const { showToast } = useToast();
   const [items, setItems] = useState<BrandInquiryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [filterStatus, setFilterStatus] = useState<"ALL" | "NEW" | "REPLIED" | "ARCHIVED">("ALL");
+  const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
 
   useEffect(() => {
     let active = true;
     api<{ inquiries: BrandInquiryItem[] }>("/creator/inquiries")
       .then((res) => {
-        if (active) setItems(res.inquiries);
+        if (!active) return;
+        setItems(res.inquiries);
+        const drafts: Record<string, string> = {};
+        for (const it of res.inquiries) drafts[it.id] = it.creatorNote ?? "";
+        setNoteDrafts(drafts);
       })
       .catch((ex) => {
         if (active) {
@@ -503,14 +518,32 @@ export function BrandInquiriesInboxPanel({ onChanged }: { onChanged?: () => void
     };
   }, [locale]);
 
-  async function updateStatus(id: string, status: "REPLIED" | "ARCHIVED") {
+  async function updateStatus(
+    id: string,
+    status: "NEW" | "REPLIED" | "ARCHIVED",
+    creatorNote?: string,
+  ) {
     setBusyId(id);
     setError(null);
     try {
-      await api(`/creator/inquiries/${encodeURIComponent(id)}/status`, { status });
-      setItems((prev) => prev.map((it) => (it.id === id ? { ...it, status } : it)));
+      const updated = await api<{ status: "NEW" | "REPLIED" | "ARCHIVED"; creatorNote: string }>(
+        `/creator/inquiries/${encodeURIComponent(id)}/status`,
+        {
+          status,
+          ...(creatorNote !== undefined ? { creatorNote } : {}),
+        },
+      );
+      setItems((prev) =>
+        prev.map((it) =>
+          it.id === id ? { ...it, status: updated.status, creatorNote: updated.creatorNote } : it,
+        ),
+      );
       showToast(
-        status === "REPLIED" ? t("p12InquiryStatusReplied") : t("p12InquiryStatusArchived"),
+        creatorNote !== undefined
+          ? t("p13InquiryNoteSaved")
+          : status === "REPLIED"
+            ? t("p12InquiryStatusReplied")
+            : t("p12InquiryStatusArchived"),
         "success",
       );
       onChanged?.();
@@ -518,6 +551,15 @@ export function BrandInquiriesInboxPanel({ onChanged }: { onChanged?: () => void
       setError(errorMessage(ex instanceof ApiError ? ex.code : "REQUEST_FAILED", locale));
     } finally {
       setBusyId(null);
+    }
+  }
+
+  async function copyReplyTemplate(text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast(t("p13InquiryTplCopied"), "success");
+    } catch {
+      showToast(t("p13InquiryTplCopied"), "info");
     }
   }
 
@@ -535,6 +577,11 @@ export function BrandInquiriesInboxPanel({ onChanged }: { onChanged?: () => void
     return t("p12InquiryStatusNew");
   };
 
+  const filteredItems = items.filter((it) => filterStatus === "ALL" || it.status === filterStatus);
+  const mediaKitUrl = creatorHandle
+    ? `https://ruvora.app/api/media-kit/${encodeURIComponent(creatorHandle)}`
+    : "https://ruvora.app";
+
   return (
     <section className="panel brand-inquiries-inbox" data-testid="brand-inquiries-inbox">
       <div className="section-head-inline">
@@ -545,71 +592,174 @@ export function BrandInquiriesInboxPanel({ onChanged }: { onChanged?: () => void
           </h3>
           <p className="muted-copy">{t("p12InquiryInboxDesc")}</p>
         </div>
-        <span className="pill-tag">{items.length}</span>
+        <div className="button-row">
+          <span className="pill-tag">{items.length}</span>
+          <a
+            href="/api/creator/inquiries/export"
+            download="ruvora-brand-inquiries.csv"
+            className="button button-small button-secondary"
+            data-testid="export-inquiries-csv"
+          >
+            <ArrowUpRight size={14} />
+            {t("p13InquiryExportCsv")}
+          </a>
+        </div>
+      </div>
+
+      <div
+        className="pill-row inquiry-filter-row"
+        role="tablist"
+        aria-label={t("p12InquiryInboxTitle")}
+      >
+        {(
+          [
+            { id: "ALL", label: t("p13InquiryFilterAll") },
+            { id: "NEW", label: t("p13InquiryFilterNew") },
+            { id: "REPLIED", label: t("p13InquiryFilterReplied") },
+            { id: "ARCHIVED", label: t("p13InquiryFilterArchived") },
+          ] as const
+        ).map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            aria-selected={filterStatus === tab.id}
+            className={`pill-btn ${filterStatus === tab.id ? "is-active" : ""}`}
+            onClick={() => setFilterStatus(tab.id)}
+            data-testid={`inquiry-filter-${tab.id.toLowerCase()}`}
+          >
+            {tab.label}
+          </button>
+        ))}
       </div>
 
       {error && <Notice message={error} error />}
 
       {loading ? (
         <p className="muted-copy">{t("loading")}</p>
-      ) : items.length === 0 ? (
+      ) : filteredItems.length === 0 ? (
         <Empty>{t("p12InquiryEmpty")}</Empty>
       ) : (
         <div className="inquiries-list">
-          {items.map((item) => (
-            <article key={item.id} className="inquiry-card">
-              <div className="inquiry-card-head">
-                <div>
-                  <strong>{item.brandName}</strong>
-                  <span className="inquiry-meta">
-                    {item.network} · {budgetLabel(item.budgetRange)} ·{" "}
-                    {new Date(item.createdAt).toLocaleDateString(
-                      locale === "fr" ? "fr-FR" : "en-US",
-                    )}
+          {filteredItems.map((item) => {
+            const replyTemplates = buildInquiryReplyTemplates({
+              locale,
+              creatorName: creatorName || "Creator",
+              handle: creatorHandle || "creator",
+              brandName: item.brandName,
+              mediaKitUrl,
+            });
+            return (
+              <article key={item.id} className="inquiry-card">
+                <div className="inquiry-card-head">
+                  <div>
+                    <strong>{item.brandName}</strong>
+                    <span className="inquiry-meta">
+                      {item.network} · {budgetLabel(item.budgetRange)} ·{" "}
+                      {new Date(item.createdAt).toLocaleDateString(
+                        locale === "fr" ? "fr-FR" : "en-US",
+                      )}
+                    </span>
+                  </div>
+                  <span className={`status status-${item.status.toLowerCase()}`}>
+                    {statusLabel(item.status)}
                   </span>
                 </div>
-                <span className={`status status-${item.status.toLowerCase()}`}>
-                  {statusLabel(item.status)}
-                </span>
-              </div>
-              <p className="inquiry-message">{item.message}</p>
-              <div className="inquiry-card-foot">
-                {item.contactEmail && (
-                  <a
-                    href={`mailto:${encodeURIComponent(item.contactEmail)}`}
-                    className="button button-small button-secondary"
-                  >
-                    <Mail size={14} />
-                    {item.contactEmail}
-                  </a>
-                )}
-                <div className="button-row">
-                  {item.status !== "REPLIED" && (
-                    <button
-                      type="button"
-                      className="button button-small"
-                      disabled={busyId === item.id}
-                      onClick={() => updateStatus(item.id, "REPLIED")}
-                    >
-                      <Check size={14} />
-                      {t("p12InquiryMarkReplied")}
-                    </button>
-                  )}
-                  {item.status !== "ARCHIVED" && (
-                    <button
-                      type="button"
-                      className="button button-small button-secondary"
-                      disabled={busyId === item.id}
-                      onClick={() => updateStatus(item.id, "ARCHIVED")}
-                    >
-                      <Archive size={14} />
-                      {t("p12InquiryArchive")}
-                    </button>
-                  )}
+                <p className="inquiry-message">{item.message}</p>
+
+                <div className="inquiry-templates-box">
+                  <span className="inquiry-meta">{t("p13InquiryTemplatesLabel")}</span>
+                  <div className="button-row">
+                    {replyTemplates.map((tpl) => {
+                      const label =
+                        tpl.key === "ACCEPT_MEDIA_KIT"
+                          ? t("p13InquiryTplAccept")
+                          : tpl.key === "ASK_BRIEF"
+                            ? t("p13InquiryTplBrief")
+                            : t("p13InquiryTplDecline");
+                      return (
+                        <button
+                          key={tpl.key}
+                          type="button"
+                          className="pill-btn"
+                          onClick={() => void copyReplyTemplate(`${tpl.subject}\n\n${tpl.body}`)}
+                          data-testid={`inquiry-tpl-${tpl.key.toLowerCase()}`}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
-            </article>
-          ))}
+
+                <div className="inquiry-note-row">
+                  <input
+                    type="text"
+                    maxLength={500}
+                    value={noteDrafts[item.id] ?? item.creatorNote ?? ""}
+                    onChange={(e) =>
+                      setNoteDrafts((prev) => ({ ...prev, [item.id]: e.target.value }))
+                    }
+                    placeholder={t("p13InquiryNotePlaceholder")}
+                    aria-label={t("p13InquiryNoteLabel")}
+                    data-testid={`inquiry-note-input-${item.id}`}
+                  />
+                  <button
+                    type="button"
+                    className="button button-small button-secondary"
+                    disabled={busyId === item.id}
+                    onClick={() =>
+                      void updateStatus(
+                        item.id,
+                        item.status,
+                        noteDrafts[item.id] ?? item.creatorNote ?? "",
+                      )
+                    }
+                    data-testid={`inquiry-note-save-${item.id}`}
+                  >
+                    <Edit3 size={13} />
+                    {t("p13InquiryNoteSave")}
+                  </button>
+                </div>
+
+                <div className="inquiry-card-foot">
+                  {item.contactEmail && (
+                    <a
+                      href={`mailto:${encodeURIComponent(item.contactEmail)}?subject=${encodeURIComponent(replyTemplates[0]!.subject)}&body=${encodeURIComponent(replyTemplates[0]!.body)}`}
+                      className="button button-small button-secondary"
+                    >
+                      <Mail size={14} />
+                      {item.contactEmail}
+                    </a>
+                  )}
+                  <div className="button-row">
+                    {item.status !== "REPLIED" && (
+                      <button
+                        type="button"
+                        className="button button-small"
+                        disabled={busyId === item.id}
+                        onClick={() => void updateStatus(item.id, "REPLIED")}
+                      >
+                        <Check size={14} />
+                        {t("p12InquiryMarkReplied")}
+                      </button>
+                    )}
+                    {item.status !== "ARCHIVED" && (
+                      <button
+                        type="button"
+                        className="button button-small button-secondary"
+                        disabled={busyId === item.id}
+                        onClick={() => void updateStatus(item.id, "ARCHIVED")}
+                      >
+                        <Archive size={14} />
+                        {t("p12InquiryArchive")}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </article>
+            );
+          })}
         </div>
       )}
     </section>

@@ -58,6 +58,20 @@ export interface User {
   audienceCapturePrompt?: string;
   avatarUrl?: string | null;
   brandInquiriesEnabled?: boolean;
+  spotlightBanner?: {
+    title: string;
+    ctaLabel?: string;
+    ctaUrl?: string;
+    expiresAt?: string | null;
+  } | null;
+  serviceOffers?: {
+    id: string;
+    title: string;
+    platform: string;
+    turnaroundDays: number;
+    indicativePriceLabel: string;
+    description?: string;
+  }[];
   notificationPrefs?: NotificationPrefs | null;
   kycStatus?: string;
   billingEntityName?: string | null;

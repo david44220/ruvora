@@ -225,9 +225,11 @@ export function SocialOgPreviewCard({
 export function PublicBrandInquiryBox({
   handle,
   displayName,
+  prefill,
 }: {
   handle: string;
   displayName: string;
+  prefill?: { network: string; message: string; nonce: number } | null;
 }) {
   const { t, locale } = useLocale();
   const { showToast } = useToast();
@@ -237,9 +239,17 @@ export function PublicBrandInquiryBox({
   const [network, setNetwork] = useState("Instagram");
   const [budgetRange, setBudgetRange] = useState("500_2000");
   const [message, setMessage] = useState("");
+  const [appliedNonce, setAppliedNonce] = useState(0);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  if (prefill && prefill.nonce !== appliedNonce) {
+    setAppliedNonce(prefill.nonce);
+    setOpen(true);
+    setNetwork(prefill.network || "Instagram");
+    setMessage(prefill.message);
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();

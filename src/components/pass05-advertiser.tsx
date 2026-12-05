@@ -101,15 +101,20 @@ interface DirectoryCreator {
 export function CreatorDirectoryPanel({
   campaigns,
   workspaceId,
+  shortlists = [],
+  onAddToShortlist,
 }: {
   campaigns: Campaign[];
   workspaceId?: string;
+  shortlists?: { id: string; name: string }[];
+  onAddToShortlist?: (shortlistId: string, creatorId: string) => Promise<void>;
 }) {
   const { t, locale } = useLocale();
   const [city, setCity] = useState("");
   const [platform, setPlatform] = useState("");
   const [maxFollowers, setMaxFollowers] = useState("");
   const [verifiedOnly, setVerifiedOnly] = useState(false);
+  const [targetShortlistId, setTargetShortlistId] = useState("");
   const [queryPath, setQueryPath] = useState(() =>
     workspaceId
       ? `/directory/creators?workspaceId=${encodeURIComponent(workspaceId)}`
@@ -148,6 +153,7 @@ export function CreatorDirectoryPanel({
   const activeCampaigns = campaigns.filter(
     (c) => c.state === "ACTIVE" || c.state === "PENDING_REVIEW",
   );
+  const activeShortlistId = targetShortlistId || shortlists[0]?.id || "";
 
   return (
     <section className="panel admin-section">
@@ -195,21 +201,39 @@ export function CreatorDirectoryPanel({
         </button>
       </form>
 
-      {activeCampaigns.length > 0 && (
-        <label className="field" style={{ maxWidth: 360 }}>
-          {t("p5DirectoryInviteBtn")}
-          <select
-            value={inviteCampaignId || activeCampaigns[0]!.id}
-            onChange={(e) => setInviteCampaignId(e.target.value)}
-          >
-            {activeCampaigns.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
+      <div className="directory-selectors-row">
+        {activeCampaigns.length > 0 && (
+          <label className="field" style={{ maxWidth: 320 }}>
+            {t("p5DirectoryInviteBtn")}
+            <select
+              value={inviteCampaignId || activeCampaigns[0]!.id}
+              onChange={(e) => setInviteCampaignId(e.target.value)}
+            >
+              {activeCampaigns.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {shortlists.length > 0 && onAddToShortlist && (
+          <label className="field" style={{ maxWidth: 280 }}>
+            {t("p13ShortlistsTitle")}
+            <select
+              value={activeShortlistId}
+              onChange={(e) => setTargetShortlistId(e.target.value)}
+              data-testid="directory-shortlist-select"
+            >
+              {shortlists.map((sl) => (
+                <option key={sl.id} value={sl.id}>
+                  {sl.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+      </div>
 
       {action.notice && <Notice message={action.notice} error={action.failed} />}
 
@@ -241,16 +265,29 @@ export function CreatorDirectoryPanel({
                   </span>
                 ))}
               </div>
-              {activeCampaigns.length > 0 && (
-                <button
-                  type="button"
-                  className="button button-small"
-                  disabled={action.busy}
-                  onClick={() => inviteCreator(creator.id)}
-                >
-                  <Send size={14} aria-hidden="true" /> {t("p5DirectoryInviteBtn")}
-                </button>
-              )}
+              <div className="button-row">
+                {activeCampaigns.length > 0 && (
+                  <button
+                    type="button"
+                    className="button button-small"
+                    disabled={action.busy}
+                    onClick={() => inviteCreator(creator.id)}
+                  >
+                    <Send size={14} aria-hidden="true" /> {t("p5DirectoryInviteBtn")}
+                  </button>
+                )}
+                {shortlists.length > 0 && onAddToShortlist && activeShortlistId && (
+                  <button
+                    type="button"
+                    className="button button-small button-secondary"
+                    disabled={action.busy}
+                    onClick={() => void onAddToShortlist(activeShortlistId, creator.id)}
+                    data-testid={`add-creator-shortlist-${creator.handle || creator.id}`}
+                  >
+                    {t("p13ShortlistAddCreator")}
+                  </button>
+                )}
+              </div>
             </article>
           ))}
         </div>
