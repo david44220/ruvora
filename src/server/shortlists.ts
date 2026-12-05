@@ -5,6 +5,7 @@ import { assert } from "./errors";
 import { resolveAdvertiserWorkspace } from "./workspaces";
 import { sendCampaignInvitation } from "./directory-ugc";
 import { userAvatarUrl } from "./avatars";
+import { buildCsv } from "./export";
 
 const createShortlistSchema = z
   .object({
@@ -403,4 +404,161 @@ export async function deleteAdvertiserTemplate(
   );
   await db.advertiserCampaignTemplate.delete({ where: { id: templateId } });
   return { deleted: true, id: templateId };
+}
+
+/** Inline update of shortlist name and description for workspace editors. */
+export async function updateCreatorShortlist(
+  user: User,
+  shortlistId: string,
+  input: unknown,
+  workspaceId?: string,
+) {
+  const ws = await resolveAdvertiserWorkspace(user, workspaceId, "MANAGE_CAMPAIGNS");
+  const value = createShortlistSchema.parse(input);
+  const existing = await db.creatorShortlist.findUnique({ where: { id: shortlistId } });
+  assert(
+    existing && existing.ownerId === ws.ownerId,
+    "SHORTLIST_NOT_FOUND",
+    "Shortlist not found in this workspace.",
+    404,
+  );
+  const updated = await db.creatorShortlist.update({
+    where: { id: shortlistId },
+    data: { name: value.name, description: value.description },
+  });
+  return {
+    shortlist: {
+      id: updated.id,
+      name: updated.name,
+      description: updated.description,
+      updatedAt: updated.updatedAt.toISOString(),
+    },
+  };
+}
+
+/** Formula-safe CSV export of all creators in a workspace shortlist. */
+export async function exportCreatorShortlistCsv(
+  user: User,
+  shortlistId: string,
+  workspaceId?: string,
+): Promise<{ filename: string; csv: string }> {
+  const ws = await resolveAdvertiserWorkspace(user, workspaceId, "VIEW");
+  const shortlist = await db.creatorShortlist.findUnique({
+    where: { id: shortlistId },
+    include: {
+      items: {
+        orderBy: { createdAt: "desc" },
+        include: {
+          creator: {
+            select: {
+              handle: true,
+              displayName: true,
+              category: true,
+              country: true,
+              followers: true,
+              audienceStatus: true,
+            },
+          },
+        },
+      },
+    },
+  });
+  assert(
+    shortlist && shortlist.ownerId === ws.ownerId,
+    "SHORTLIST_NOT_FOUND",
+    "Shortlist not found in this workspace.",
+    404,
+  );
+  const safeSlug = shortlist.name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 40);
+  const csv = buildCsv(
+    [
+      "creator_handle",
+      "display_name",
+      "category",
+      "country",
+      "followers",
+      "audience_status",
+      "shortlist_note",
+      "profile_path",
+      "media_kit_path",
+    ],
+    shortlist.items.map((item) => [
+      item.creator.handle ? `@${item.creator.handle}` : "",
+      item.creator.displayName,
+      item.creator.category ?? "",
+      item.creator.country ?? "",
+      String(item.creator.followers),
+      item.creator.audienceStatus,
+      item.note,
+      item.creator.handle ? `/@${item.creator.handle}` : "",
+      item.creator.handle ? `/media-kit/${item.creator.handle}` : "",
+    ]),
+  );
+  return {
+    filename: `ruvora-shortlist-${safeSlug || shortlist.id.slice(0, 8)}.csv`,
+    csv,
+  };
+}
+
+/** 1-click duplicate of a personal reusable advertiser campaign template. */
+export async function duplicateAdvertiserTemplate(
+  user: User,
+  templateId: string,
+  workspaceId?: string,
+) {
+  const ws = await resolveAdvertiserWorkspace(user, workspaceId, "MANAGE_CAMPAIGNS");
+  const existing = await db.advertiserCampaignTemplate.findUnique({ where: { id: templateId } });
+  assert(
+    existing && existing.ownerId === ws.ownerId,
+    "TEMPLATE_NOT_FOUND",
+    "Personal campaign template not found.",
+    404,
+  );
+  const count = await db.advertiserCampaignTemplate.count({ where: { ownerId: ws.ownerId } });
+  assert(
+    count < 25,
+    "TEMPLATE_LIMIT_REACHED",
+    "Maximum 25 personal campaign templates per workspace.",
+    409,
+  );
+  const copyName = `${existing.name.slice(0, 72)} (Copy)`;
+  const created = await db.advertiserCampaignTemplate.create({
+    data: {
+      ownerId: ws.ownerId,
+      name: copyName,
+      category: existing.category,
+      objective: existing.objective,
+      deliveryMode: existing.deliveryMode,
+      description: existing.description,
+      creativeBrief: existing.creativeBrief,
+      unitPriceMinor: existing.unitPriceMinor,
+      dailyCapMinor: existing.dailyCapMinor,
+      suggestedBudgetMinor: existing.suggestedBudgetMinor,
+      targetCountries: existing.targetCountries,
+      targetPlatforms: existing.targetPlatforms,
+      minFollowers: existing.minFollowers,
+    },
+  });
+  return {
+    template: {
+      id: created.id,
+      name: created.name,
+      category: created.category,
+      objective: created.objective,
+      deliveryMode: created.deliveryMode,
+      description: created.description,
+      creativeBrief: created.creativeBrief,
+      unitPriceMinor: created.unitPriceMinor.toString(),
+      dailyCapMinor: created.dailyCapMinor.toString(),
+      suggestedBudgetMinor: created.suggestedBudgetMinor.toString(),
+      targetCountries: created.targetCountries,
+      targetPlatforms: created.targetPlatforms,
+      minFollowers: created.minFollowers,
+      createdAt: created.createdAt.toISOString(),
+    },
+  };
 }

@@ -24,7 +24,13 @@ import type { MobileBridgeCardData, PublicCampaignOffer } from "@/server/offers"
 import { Eyebrow, Footer, LanguageSwitch, Notice, Orb, PublicNav } from "./ui";
 import { ShareQrModalButton } from "./pass12-visibility";
 
-export function PublicOfferSheet({ offer }: { offer: PublicCampaignOffer }) {
+export function PublicOfferSheet({
+  offer,
+  initialSignedIn = false,
+}: {
+  offer: PublicCampaignOffer;
+  initialSignedIn?: boolean;
+}) {
   const { locale, t } = useLocale();
   const [copied, setCopied] = useState(false);
   const [saved, setSaved] = useState<boolean | null>(null);
@@ -32,6 +38,7 @@ export function PublicOfferSheet({ offer }: { offer: PublicCampaignOffer }) {
   const [shareMsg, setShareMsg] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!initialSignedIn) return;
     let active = true;
     void api<{ savedIds: string[] }>("/saved-campaigns")
       .then((res) => {
@@ -43,7 +50,7 @@ export function PublicOfferSheet({ offer }: { offer: PublicCampaignOffer }) {
     return () => {
       active = false;
     };
-  }, [offer.id]);
+  }, [offer.id, initialSignedIn]);
 
   const brief = offer.creativeBrief;
   const endDate = new Date(offer.endAt).toLocaleDateString(locale === "fr" ? "fr-FR" : "en-US", {

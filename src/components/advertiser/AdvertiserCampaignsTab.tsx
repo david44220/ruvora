@@ -6,6 +6,7 @@ import type { Campaign } from "@/lib/types";
 import { Empty } from "../ui";
 import { CampaignCard, CampaignForm } from "../campaigns";
 import { AdvertiserPersonalTemplatesPanel, type AdvertiserTemplateDto } from "../pass13-advertiser";
+import { ReachBudgetEstimator } from "../pass14-workspace";
 
 export function AdvertiserCampaignsTab({
   campaigns,
@@ -66,6 +67,7 @@ export function AdvertiserCampaignsTab({
           ))}
         </div>
       )}
+      <ReachBudgetEstimator compact />
     </div>
   );
 }

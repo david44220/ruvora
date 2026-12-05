@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { messages } from "@/i18n/messages";
+import { getCurrentUser } from "@/server/auth";
 import { AppError } from "@/server/errors";
 import { getPublicCampaignOffer } from "@/server/offers";
 import { buildOfferJsonLd, publicSiteOrigin, serializeJsonLd } from "@/lib/seo";
@@ -51,7 +52,7 @@ export async function generateMetadata({
 
 export default async function PublicOfferPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const offer = await loadOffer(id);
+  const [offer, user] = await Promise.all([loadOffer(id), getCurrentUser()]);
   const jsonLd = buildOfferJsonLd({
     origin: publicSiteOrigin(),
     id: offer.id,
@@ -67,7 +68,7 @@ export default async function PublicOfferPage({ params }: { params: Promise<{ id
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
-      <PublicOfferSheet offer={offer} />
+      <PublicOfferSheet offer={offer} initialSignedIn={Boolean(user)} />
     </>
   );
 }

@@ -465,6 +465,8 @@ export function OverviewCockpit({
   );
 }
 
+import { BRAND_INQUIRY_STATUSES, type BrandInquiryStatus } from "@/lib/pass14";
+
 interface BrandInquiryItem {
   id: string;
   brandName: string;
@@ -472,8 +474,11 @@ interface BrandInquiryItem {
   network: string;
   budgetRange: string;
   message: string;
-  status: "NEW" | "REPLIED" | "ARCHIVED";
+  status: BrandInquiryStatus;
   creatorNote: string | null;
+  agreedEstimateLabel?: string | null;
+  followUpAt?: string | null;
+  linkedPostPlanId?: string | null;
   createdAt: string;
 }
 
@@ -492,8 +497,11 @@ export function BrandInquiriesInboxPanel({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [filterStatus, setFilterStatus] = useState<"ALL" | "NEW" | "REPLIED" | "ARCHIVED">("ALL");
+  const [filterStatus, setFilterStatus] = useState<"ALL" | BrandInquiryStatus>("ALL");
   const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
+  const [estimateDrafts, setEstimateDrafts] = useState<Record<string, string>>({});
+  const [followUpDrafts, setFollowUpDrafts] = useState<Record<string, string>>({});
+  const [followUpDueCutoffMs] = useState(() => Date.now() + 2 * 86_400_000);
 
   useEffect(() => {
     let active = true;
@@ -501,9 +509,17 @@ export function BrandInquiriesInboxPanel({
       .then((res) => {
         if (!active) return;
         setItems(res.inquiries);
-        const drafts: Record<string, string> = {};
-        for (const it of res.inquiries) drafts[it.id] = it.creatorNote ?? "";
-        setNoteDrafts(drafts);
+        const notes: Record<string, string> = {};
+        const estimates: Record<string, string> = {};
+        const followUps: Record<string, string> = {};
+        for (const it of res.inquiries) {
+          notes[it.id] = it.creatorNote ?? "";
+          estimates[it.id] = it.agreedEstimateLabel ?? "";
+          followUps[it.id] = it.followUpAt ? it.followUpAt.slice(0, 10) : "";
+        }
+        setNoteDrafts(notes);
+        setEstimateDrafts(estimates);
+        setFollowUpDrafts(followUps);
       })
       .catch((ex) => {
         if (active) {
@@ -518,34 +534,75 @@ export function BrandInquiriesInboxPanel({
     };
   }, [locale]);
 
-  async function updateStatus(
+  async function updateInquiry(
     id: string,
-    status: "NEW" | "REPLIED" | "ARCHIVED",
-    creatorNote?: string,
+    status: BrandInquiryStatus,
+    extra?: {
+      creatorNote?: string;
+      agreedEstimateLabel?: string;
+      followUpAt?: string | null;
+    },
   ) {
     setBusyId(id);
     setError(null);
     try {
-      const updated = await api<{ status: "NEW" | "REPLIED" | "ARCHIVED"; creatorNote: string }>(
-        `/creator/inquiries/${encodeURIComponent(id)}/status`,
-        {
-          status,
-          ...(creatorNote !== undefined ? { creatorNote } : {}),
-        },
+      const updated = await api<{
+        status: BrandInquiryStatus;
+        creatorNote: string;
+        agreedEstimateLabel: string;
+        followUpAt: string | null;
+        linkedPostPlanId: string | null;
+      }>(`/creator/inquiries/${encodeURIComponent(id)}/status`, {
+        status,
+        ...(extra?.creatorNote !== undefined ? { creatorNote: extra.creatorNote } : {}),
+        ...(extra?.agreedEstimateLabel !== undefined
+          ? { agreedEstimateLabel: extra.agreedEstimateLabel }
+          : {}),
+        ...(extra?.followUpAt !== undefined ? { followUpAt: extra.followUpAt } : {}),
+      });
+      setItems((prev) =>
+        prev.map((it) =>
+          it.id === id
+            ? {
+                ...it,
+                status: updated.status,
+                creatorNote: updated.creatorNote,
+                agreedEstimateLabel: updated.agreedEstimateLabel,
+                followUpAt: updated.followUpAt,
+                linkedPostPlanId: updated.linkedPostPlanId,
+              }
+            : it,
+        ),
+      );
+      showToast(extra ? t("p13InquiryNoteSaved") : statusLabel(status), "success");
+      onChanged?.();
+    } catch (ex) {
+      setError(errorMessage(ex instanceof ApiError ? ex.code : "REQUEST_FAILED", locale));
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function schedulePost(id: string) {
+    setBusyId(id);
+    setError(null);
+    try {
+      const res = await api<{ linkedPostPlanId: string }>(
+        `/creator/inquiries/${encodeURIComponent(id)}/schedule-post`,
+        {},
       );
       setItems((prev) =>
         prev.map((it) =>
-          it.id === id ? { ...it, status: updated.status, creatorNote: updated.creatorNote } : it,
+          it.id === id
+            ? {
+                ...it,
+                linkedPostPlanId: res.linkedPostPlanId,
+                status: it.status === "NEW" || it.status === "REPLIED" ? "ACCEPTED" : it.status,
+              }
+            : it,
         ),
       );
-      showToast(
-        creatorNote !== undefined
-          ? t("p13InquiryNoteSaved")
-          : status === "REPLIED"
-            ? t("p12InquiryStatusReplied")
-            : t("p12InquiryStatusArchived"),
-        "success",
-      );
+      showToast(t("p14InquiryScheduledToast"), "success");
       onChanged?.();
     } catch (ex) {
       setError(errorMessage(ex instanceof ApiError ? ex.code : "REQUEST_FAILED", locale));
@@ -573,14 +630,30 @@ export function BrandInquiriesInboxPanel({
 
   const statusLabel = (status: string) => {
     if (status === "REPLIED") return t("p12InquiryStatusReplied");
+    if (status === "NEGOTIATING") return t("p14InquiryStatusNEGOTIATING");
+    if (status === "ACCEPTED") return t("p14InquiryStatusACCEPTED");
+    if (status === "COMPLETED") return t("p14InquiryStatusCOMPLETED");
     if (status === "ARCHIVED") return t("p12InquiryStatusArchived");
     return t("p12InquiryStatusNew");
   };
 
+  const countByStatus = (st: "ALL" | BrandInquiryStatus) =>
+    st === "ALL" ? items.length : items.filter((it) => it.status === st).length;
+
   const filteredItems = items.filter((it) => filterStatus === "ALL" || it.status === filterStatus);
   const mediaKitUrl = creatorHandle
-    ? `https://ruvora.app/api/media-kit/${encodeURIComponent(creatorHandle)}`
+    ? `https://ruvora.app/media-kit/${encodeURIComponent(creatorHandle)}`
     : "https://ruvora.app";
+
+  const filterTabs: { id: "ALL" | BrandInquiryStatus; label: string }[] = [
+    { id: "ALL", label: t("p13InquiryFilterAll") },
+    { id: "NEW", label: t("p13InquiryFilterNew") },
+    { id: "REPLIED", label: t("p13InquiryFilterReplied") },
+    { id: "NEGOTIATING", label: t("p14InquiryFilterNegotiating") },
+    { id: "ACCEPTED", label: t("p14InquiryFilterAccepted") },
+    { id: "COMPLETED", label: t("p14InquiryFilterCompleted") },
+    { id: "ARCHIVED", label: t("p13InquiryFilterArchived") },
+  ];
 
   return (
     <section className="panel brand-inquiries-inbox" data-testid="brand-inquiries-inbox">
@@ -611,14 +684,7 @@ export function BrandInquiriesInboxPanel({
         role="tablist"
         aria-label={t("p12InquiryInboxTitle")}
       >
-        {(
-          [
-            { id: "ALL", label: t("p13InquiryFilterAll") },
-            { id: "NEW", label: t("p13InquiryFilterNew") },
-            { id: "REPLIED", label: t("p13InquiryFilterReplied") },
-            { id: "ARCHIVED", label: t("p13InquiryFilterArchived") },
-          ] as const
-        ).map((tab) => (
+        {filterTabs.map((tab) => (
           <button
             key={tab.id}
             type="button"
@@ -628,7 +694,7 @@ export function BrandInquiriesInboxPanel({
             onClick={() => setFilterStatus(tab.id)}
             data-testid={`inquiry-filter-${tab.id.toLowerCase()}`}
           >
-            {tab.label}
+            {tab.label} ({countByStatus(tab.id)})
           </button>
         ))}
       </div>
@@ -649,8 +715,17 @@ export function BrandInquiriesInboxPanel({
               brandName: item.brandName,
               mediaKitUrl,
             });
+            const isFollowUpDue = Boolean(
+              item.followUpAt &&
+              new Date(item.followUpAt).getTime() <= followUpDueCutoffMs &&
+              !["COMPLETED", "ARCHIVED"].includes(item.status),
+            );
             return (
-              <article key={item.id} className="inquiry-card">
+              <article
+                key={item.id}
+                className="inquiry-card"
+                data-testid={`inquiry-card-${item.id}`}
+              >
                 <div className="inquiry-card-head">
                   <div>
                     <strong>{item.brandName}</strong>
@@ -661,9 +736,16 @@ export function BrandInquiriesInboxPanel({
                       )}
                     </span>
                   </div>
-                  <span className={`status status-${item.status.toLowerCase()}`}>
-                    {statusLabel(item.status)}
-                  </span>
+                  <div className="button-row">
+                    {isFollowUpDue && (
+                      <span className="pill-tag pacing-status-fast_burn">
+                        <CalendarClock size={12} /> {t("p14InquiryFollowUpDue")}
+                      </span>
+                    )}
+                    <span className={`status status-${item.status.toLowerCase()}`}>
+                      {statusLabel(item.status)}
+                    </span>
+                  </div>
                 </div>
                 <p className="inquiry-message">{item.message}</p>
 
@@ -692,6 +774,53 @@ export function BrandInquiriesInboxPanel({
                   </div>
                 </div>
 
+                <div className="inquiry-crm-fields">
+                  <label className="field">
+                    <span>{t("p14InquiryPipelineLabel")}</span>
+                    <select
+                      value={item.status}
+                      disabled={busyId === item.id}
+                      onChange={(e) =>
+                        void updateInquiry(item.id, e.target.value as BrandInquiryStatus)
+                      }
+                      data-testid={`inquiry-stage-select-${item.id}`}
+                    >
+                      {BRAND_INQUIRY_STATUSES.map((st) => (
+                        <option key={st} value={st}>
+                          {statusLabel(st)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="field">
+                    <span>{t("p14InquiryAgreedLabel")}</span>
+                    <input
+                      type="text"
+                      maxLength={120}
+                      value={estimateDrafts[item.id] ?? item.agreedEstimateLabel ?? ""}
+                      onChange={(e) =>
+                        setEstimateDrafts((prev) => ({ ...prev, [item.id]: e.target.value }))
+                      }
+                      placeholder={t("p14InquiryAgreedPlaceholder")}
+                      data-testid={`inquiry-estimate-input-${item.id}`}
+                    />
+                  </label>
+                  <label className="field">
+                    <span>{t("p14InquiryFollowUpLabel")}</span>
+                    <input
+                      type="date"
+                      value={
+                        followUpDrafts[item.id] ??
+                        (item.followUpAt ? item.followUpAt.slice(0, 10) : "")
+                      }
+                      onChange={(e) =>
+                        setFollowUpDrafts((prev) => ({ ...prev, [item.id]: e.target.value }))
+                      }
+                      data-testid={`inquiry-followup-input-${item.id}`}
+                    />
+                  </label>
+                </div>
+
                 <div className="inquiry-note-row">
                   <input
                     type="text"
@@ -709,11 +838,12 @@ export function BrandInquiriesInboxPanel({
                     className="button button-small button-secondary"
                     disabled={busyId === item.id}
                     onClick={() =>
-                      void updateStatus(
-                        item.id,
-                        item.status,
-                        noteDrafts[item.id] ?? item.creatorNote ?? "",
-                      )
+                      void updateInquiry(item.id, item.status, {
+                        creatorNote: noteDrafts[item.id] ?? item.creatorNote ?? "",
+                        agreedEstimateLabel:
+                          estimateDrafts[item.id] ?? item.agreedEstimateLabel ?? "",
+                        followUpAt: followUpDrafts[item.id] || null,
+                      })
                     }
                     data-testid={`inquiry-note-save-${item.id}`}
                   >
@@ -733,12 +863,33 @@ export function BrandInquiriesInboxPanel({
                     </a>
                   )}
                   <div className="button-row">
-                    {item.status !== "REPLIED" && (
+                    {item.linkedPostPlanId ? (
+                      <Link
+                        href="/app/promote?tab=audience"
+                        className="pill-tag"
+                        data-testid={`inquiry-scheduled-badge-${item.id}`}
+                      >
+                        <CalendarClock size={12} />
+                        {t("p14InquiryScheduledBadge")}
+                      </Link>
+                    ) : (
+                      <button
+                        type="button"
+                        className="button button-small button-secondary"
+                        disabled={busyId === item.id}
+                        onClick={() => void schedulePost(item.id)}
+                        data-testid={`inquiry-schedule-post-${item.id}`}
+                      >
+                        <CalendarClock size={14} />
+                        {t("p14InquirySchedulePostBtn")}
+                      </button>
+                    )}
+                    {item.status !== "REPLIED" && item.status !== "COMPLETED" && (
                       <button
                         type="button"
                         className="button button-small"
                         disabled={busyId === item.id}
-                        onClick={() => void updateStatus(item.id, "REPLIED")}
+                        onClick={() => void updateInquiry(item.id, "REPLIED")}
                       >
                         <Check size={14} />
                         {t("p12InquiryMarkReplied")}
@@ -749,7 +900,7 @@ export function BrandInquiriesInboxPanel({
                         type="button"
                         className="button button-small button-secondary"
                         disabled={busyId === item.id}
-                        onClick={() => void updateStatus(item.id, "ARCHIVED")}
+                        onClick={() => void updateInquiry(item.id, "ARCHIVED")}
                       >
                         <Archive size={14} />
                         {t("p12InquiryArchive")}

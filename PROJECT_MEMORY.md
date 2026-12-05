@@ -23,10 +23,10 @@ Ruvora is an independent creator economy platform unifying **public Ruvora Links
    - **XP:** Nonnegative integer long-term progression (`XpEntry` + idempotent `QuestClaim`). Never converts to money or RU.
    - **Event Points:** Event-scoped integer leaderboard scores (`EventPoint`). Never converts to money.
 3. **Zero RU on deposit / funding:** Deposits, campaign funding, and event prize reservations never mint final RU. Advertiser RU follows independently validated, billable campaign delivery only.
-4. **Immutable finalized history:** Finalized distributions, settled events, ledger journals, rejected activities (`ruvora_guard_activity`), and reviewed approval states are protected by PostgreSQL triggers (15 forward migrations under `prisma/migrations/`, verified via `node scripts/verify-migrations.mjs`). Corrections require explicit audited compensating entries (e.g., `PAYOUT_REFUND`, linked compensating `Activity` on overturned appeals), never silent edits or deletes.
+4. **Immutable finalized history:** Finalized distributions, settled events, ledger journals, rejected activities (`ruvora_guard_activity`), and reviewed approval states are protected by PostgreSQL triggers (18 forward migrations under `prisma/migrations/`, verified via `node scripts/verify-migrations.mjs`). Corrections require explicit audited compensating entries (e.g., `PAYOUT_REFUND`, linked compensating `Activity` on overturned appeals), never silent edits or deletes.
 5. **Margin Governor & Event Prize isolation:** Campaign escrow, advertiser available funds, `EVENT_PRIZE` reserves, `PAYOUT_PENDING` / `PAYOUT_SETTLED`, `GLOBAL_DISTRIBUTION_POOL`, and `platform:revenue` are distinct ledger buckets. Only uncovered event prize shortfalls reduce Global Distribution Pool capacity.
 6. **Trusted attribution & direct bounded referrals:** Server-owned opaque `ShareLink` slugs (plus optional owner-customizable kebab-case vanity slugs, Post-Tag `subId` links, mobile offer bridge `/go-card/[slug]`, and channel-tagged direct referrals `/r/[handle]?channel=...`) and `HttpOnly` `AttributionContext` / visitor cookies (`FIRST_ELIGIBLE_CREATOR`) with deterministic weighted A/B destination split-testing (`abVariantId`) and optional OS/locale Smart Routing (`Campaign.smartRouting`). Single-level direct referrals only, capped per activity and per referrer period; registration alone creates zero RU or money.
-7. **Bilingual EN/FR UI contract:** Every UI string lives in `src/i18n/messages.ts`, `src/i18n/pass02.ts`, `src/i18n/pass04.ts`, `src/i18n/pass05.ts`, `src/i18n/pass06.ts`, `src/i18n/pass07.ts`, `src/i18n/pass08.ts`, `src/i18n/pass09.ts`, `src/i18n/pass10.ts`, `src/i18n/pass11.ts`, and `src/i18n/errors.ts` with strict key parity enforced by `tests/unit/i18n.test.ts` and `tests/unit/pass05..11.test.ts`. User-authored names, bios, URLs, creative briefs, collection notes, audience prompts, UGC pitches/messages, and campaign/event texts are never auto-translated.
+7. **Bilingual EN/FR UI contract:** Every UI string lives in `src/i18n/messages.ts`, `src/i18n/pass02.ts`, `src/i18n/pass04..pass14.ts`, and `src/i18n/errors.ts` with strict key parity enforced by `tests/unit/i18n.test.ts` and `tests/unit/pass05..14.test.ts`. User-authored names, bios, URLs, creative briefs, collection notes, audience prompts, UGC pitches/messages, and campaign/event texts are never auto-translated.
 8. **Git & Branching discipline (Golden Rule — Automatic GitHub Push):** Canonical repository is `david44220/ruvora`. Work on dedicated `feature/*` / `chore/*` branches targeting `develop`. **Pushing verified changes to GitHub (branch push, PR targeting `develop`, green GitHub Actions CI verification, and merge into `develop`) is automatic by default unless the user explicitly instructs not to push.** Never promote to `main` without explicit user instruction.
 
 ---
@@ -38,7 +38,7 @@ Ruvora is an independent creator economy platform unifying **public Ruvora Links
 | Framework       | Next.js `16.4.6` (App Router, Turbopack, `src/proxy.ts` per-request nonce CSP, standalone)       |
 | Database & ORM  | PostgreSQL `18.4` (`127.0.0.1:54329` locally), Prisma `7.10.1` + `@prisma/adapter-pg` (tuned)    |
 | Validation      | Zod `4.6.7` (strict request schemas, SSRF-hardened `safeUrl`, magic-byte image verification)     |
-| Styling & Icons | Tailwind CSS `4.3.3`, modular CSS (`src/app/globals.css` → `src/app/styles/01..06*.css`), Lucide |
+| Styling & Icons | Tailwind CSS `4.3.3`, modular CSS (`src/app/globals.css` → `src/app/styles/01..09*.css`), Lucide |
 | Media & PDF     | Sharp `0.35.5` (canonical WebP/PNG delivery derivatives), zero-dependency PDF 1.4 (`pdf.ts`)     |
 | Testing         | Vitest `5.1.1` (unit & PostgreSQL integration), Playwright `1.63.0` (Chromium/Chrome)            |
 | Package Manager | `pnpm@11.19.0`, target Node.js `24 LTS` (dev VM verified on Node `22.23.5` with warning)         |
@@ -254,6 +254,44 @@ Delivered all 13 Pass 13 upgrades across Packs A–D without mutating finalized 
 - `DATABASE_URL=postgresql://build:build@127.0.0.1:5432/build pnpm build` — **PASS**
 - Playwright E2E (`tests/e2e/*.spec.ts`, including `pass13-live-editor-shortlists-admin.spec.ts`) — **28/28 tests PASS** (0 retries, 0 console errors, strict `0px` horizontal overflow on desktop & `390×844` mobile)
 - Live French visual QA: 15 screenshots captured and visually inspected via `view_file`; 4 subtle visual polishes caught, fixed, and re-verified (`PublicSpotlightBanner` repositioned cleanly below hero avatar, `.live-preview-notch` pill bar, dark glass input/select chrome on inquiry/shortlist/template rows, and vertical `.pacing-metrics` label/value stacking).
+
+### 6l. Pass 14 — Creators Directory, Interactive Web Media Kit, Agency Client Share Reports, Reach Estimator, Studio/Settings/Opportunities UI Refactors, CRM V3, Security Center V2, Events V3 & Shortlists/Templates Pro (2026-12-05)
+
+- **Schema & Migration #18 (`202612050018_pass14_reports_crm_pro`):**
+  - Expanded `BrandInquiry` with `agreedEstimateLabel`, `followUpAt`, and `linkedPostPlanId`, replacing `brand_inquiry_status_valid` CHECK constraint for all 6 CRM stages (`NEW | REPLIED | NEGOTIATING | ACCEPTED | COMPLETED | ARCHIVED`).
+  - Added `CampaignShareReport` model (61 Prisma models, 8 enums total) storing only SHA-256 `tokenHash`, `tokenPrefix`, `label`, `includeBudget`, `expiresAt`, `revokedAt`, and non-negative `viewCount` CHECK with cascade FKs to `Campaign` and `User`.
+  - Updated `src/server/gdpr.ts` (Art. 20 export & Art. 17 anonymization include/delete `CampaignShareReport` and `BrandInquiry` CRM fields).
+- **Pack A — Major UI/UX Refactors (Zero Regression):**
+  - Refactored `/app/creator` into 4 URL-synced (`?tab=inquiries|audience|monetization|analytics`) lazy `next/dynamic` tabs (`src/components/creator/*`) while keeping attributed campaign summary cards accessible on the default view.
+  - Added segmented focus pills (`All | Identity & Theme | Socials & Links | Spotlight & Rate Card | Visibility & Billing`) to `ProfileForm` beside sticky `LiveProfilePreview` (CSS-toggled so `FormData` submits all fields intact) plus Up/Down reordering on Custom Links and Rate Card formats.
+  - Refactored `/app/opportunities` into 3 URL-synced tabs (`?tab=offers|invitations|ugc`) with badge counts, live search, filters (objective, delivery mode, category, saved-only), sort (`Smart Match | Unit payout | Recent`), and visual remaining-budget bars.
+  - Added topbar breadcrumbs and a persisted Comfort/Compact table density toggle (`useSyncExternalStore` + `localStorage` `ruvora_density`, `data-density="comfort|compact"`) in `AppShell`.
+- **Pack B — Four High-Value Non-Redundant Features (Strictly 0 EUR / 0 RU):**
+  - Public SEO Creators Directory `/creators` (`GET /api/creators`, Schema.org `ItemList` JSON-LD, `robots.txt` + `sitemap.xml`, filters for search/niche/country/platform/verified/open-to-brands/has-rate-card/sort; upgraded `PublicNav` `Créateurs` link to `/creators` + Footer & `⌘K`).
+  - Public Interactive Web Media Kit `/media-kit/[handle]` (printable `@media print`, responsive, verified stats, Spotlight, Rate Card with 1-click Inquiry prefill, pinned packs/showcase, SVG QR code, official PDF download, copy link; linked from `/@handle`, `/creators`, `/app/creator`, `⌘K`, `sitemap.xml`).
+  - Revocable Agency Client Campaign Share Reports `/reports/[token]` (`src/server/campaign-reports.ts`, `GET/POST /api/advertiser/reports`, `POST /api/advertiser/reports/[id]/revoke`, `GET /api/public/reports/[token]`, zero PII / zero internal ledger IDs, `noindex, nofollow`, disallowed in `robots.txt`).
+  - Interactive Live Reach & Budget Estimator (`GET /api/public/reach-estimator`, exact `BigInt` action capacity against live opt-in creator supply) mounted on `/explore` and `/app/advertiser?tab=campaigns`.
+- **Pack C — Upgrades to Existing Platform Modules:**
+  - Creator Partnerships CRM V3: 6 pipeline stages, `agreedEstimateLabel`, `followUpAt` due badge, 1-click idempotent `POST /api/creator/inquiries/[id]/schedule-post` into `CreatorPostPlan`, updated formula-safe CSV export.
+  - Security Center V2 (`/app/security`): 0–100 `SecurityPostureCard` checklist, scoped Personal Security Activity Log (`GET /api/security/activity`), and 1-click `POST /api/security/sessions/revoke-others`.
+  - Live Events V3 (`/events`, `/app/events`, `/events/[slug]`): lifecycle filter tabs (`ALL | ACTIVE | UPCOMING | ENDED`) + search, and personal visual `EventMilestoneProgressCard` (strictly Event Points).
+  - Shortlists & Templates Pro: inline shortlist editing (`POST /api/advertiser/shortlists/[id]/update`), formula-safe CSV export (`GET /api/advertiser/shortlists/[id]/export`), and 1-click personal template duplication (`POST /api/advertiser/templates/[id]/duplicate`).
+  - Public UX hygiene fix: SSR `getCurrentUser()` guard on `/explore` and `/offers/[id]` prevents anonymous visitors from triggering spurious 401 console errors on `/api/saved-campaigns` while keeping the endpoint fail-closed.
+
+### Verified checks on `feature/pass-14-creators-mediakit-reports-crm` (2026-12-05)
+
+- `node scripts/verify-migrations.mjs` — **PASS** (`cleanMigrations: 18`, `upgradeMigrations: 18`, `exactEconomicHistoryPreserved: true`, digest `525afbc795dab13cbf1db03f87ea8010d455a98e1cdd9e6c14938455d8c56a6b`)
+- `pnpm format:check` — **PASS**
+- `pnpm lint` (`eslint . --max-warnings 0`) — **PASS (0 warnings, 0 errors)**
+- `pnpm typecheck` (`prisma generate && next typegen && tsc --noEmit`) — **PASS**
+- `pnpm audit --prod --audit-level=high` — **PASS (0 production vulnerabilities)**
+- `APP_URL=http://localhost:3000 pnpm test` (Vitest unit + provider contracts) — **25/25 files, 364/364 tests PASS** (including `tests/unit/pass14.test.ts` 8/8)
+- `DATABASE_URL="$TEST_DATABASE_URL" pnpm test:integration` (isolated PostgreSQL 18.4 `ruvora_test`) — **17/17 files, 126/126 tests PASS** (including `tests/integration/pass14-creators-mediakit-reports-crm.test.ts` 6/6)
+- `pnpm worker:once` — **PASS**
+- `pnpm ops:preflight` — **PASS** (`18 migrations applied`, `Ledger balanced (netSum=0, transactions=215, unbalanced=0)`)
+- `DATABASE_URL=postgresql://build:build@127.0.0.1:5432/build pnpm build` — **PASS**
+- Playwright E2E (`tests/e2e/*.spec.ts`, including `pass14-creators-mediakit-reports-crm.spec.ts`) — **13/13 specs, 29/29 tests PASS** (0 retries, 0 console errors, strict `0px` horizontal overflow on desktop & `390×844` mobile)
+- Live French visual QA: 17 screenshots captured and visually inspected via `view_file`; 5 visual polishes caught, fixed, and re-verified (`0px` mobile overflow fix on `/media-kit/mira`, inline `.pill-btn` icon alignment, flush-left Media Kit hero bio & stacked desktop header rows, `.events-search-box` glass pill border, scrollable `.security-sessions-scroll` cap, and fallback Event Points visual milestones on joined events).
 
 ---
 

@@ -1,5 +1,13 @@
 import type { Locale } from "./messages";
 const errors: Record<string, [string, string]> = {
+  REPORT_NOT_FOUND: [
+    "This client campaign report is unavailable, expired, or has been revoked.",
+    "Ce rapport de campagne client est indisponible, expiré ou a été révoqué.",
+  ],
+  REPORT_LIMIT_REACHED: [
+    "Maximum 50 active client share reports per workspace.",
+    "Maximum 50 rapports clients actifs par espace annonceur.",
+  ],
   PROMO_CODE_EXPIRED: [
     "This promo code has expired and can no longer be redeemed.",
     "Ce code promo a expiré et ne peut plus être utilisé.",

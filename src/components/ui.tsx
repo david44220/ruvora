@@ -53,7 +53,7 @@ export function PublicNav() {
           <Link onClick={() => setOpen(false)} href="/deals">
             {t("p12NavDeals")}
           </Link>
-          <Link onClick={() => setOpen(false)} href="/#creators">
+          <Link onClick={() => setOpen(false)} href="/creators">
             {t("navCreators")}
           </Link>
           <Link onClick={() => setOpen(false)} href="/events">
@@ -230,6 +230,7 @@ export function Footer() {
         <p>{t("footerNote")}</p>
       </div>
       <div className="footer-links">
+        <Link href="/creators">{t("p14NavCreatorsDir")}</Link>
         <Link href="/deals">{t("p12NavDeals")}</Link>
         <Link href="/privacy">{t("privacy")}</Link>
         <Link href="/terms">{t("terms")}</Link>

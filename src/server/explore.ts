@@ -4,6 +4,8 @@ import { isDevelopment } from "./environment";
 import { activeRules } from "./rules";
 import { normalizeSmartRouting } from "../lib/smart-routing";
 import { userAvatarUrl } from "./avatars";
+import { isSpotlightActive, normalizeServiceOffers, normalizeSpotlightBanner } from "../lib/pass13";
+import { computeReachBudgetEstimate, type ReachBudgetEstimateResult } from "../lib/pass14";
 
 const exploreQuerySchema = z.object({
   q: z.string().trim().max(80).optional(),
@@ -576,6 +578,274 @@ export async function getLandingShowcase(): Promise<LandingShowcaseData> {
       advertiserName: c.advertiser.displayName,
     })),
     events: rawEvents,
+    development: dev,
+  };
+}
+
+export interface PublicCreatorDirectoryItem {
+  handle: string;
+  displayName: string;
+  bio: string;
+  category: string;
+  city: string | null;
+  country: string | null;
+  followers: number;
+  audienceStatus: string;
+  audienceVerifiedPlatform: string | null;
+  profileTheme: string;
+  avatarUrl: string | null;
+  socialPlatforms: string[];
+  brandInquiriesEnabled: boolean;
+  serviceOffersCount: number;
+  serviceOffersPreview: { title: string; platform: string; indicativePriceLabel: string }[];
+  hasSpotlight: boolean;
+  showcaseCount: number;
+  updatedAt: string;
+  isDemo: boolean;
+}
+
+export interface PublicCreatorsDirectoryData {
+  creators: PublicCreatorDirectoryItem[];
+  categories: string[];
+  countries: string[];
+  platforms: string[];
+  totalMatching: number;
+  development: boolean;
+}
+
+/**
+ * Open-access SEO directory of opt-in Ruvora creators (/creators & GET /api/creators).
+ * Strictly public fields; zero private PII or monetary ledger data exposed.
+ */
+export async function getPublicCreatorsDirectory(
+  rawFilters: Record<string, string | undefined> = {},
+): Promise<PublicCreatorsDirectoryData> {
+  const dev = isDevelopment();
+  const qLower = (rawFilters.q ?? "").trim().toLowerCase();
+  const catLower = (rawFilters.category ?? "").trim().toLowerCase();
+  const countryUpper = (rawFilters.country ?? "").trim().toUpperCase();
+  const platLower = (rawFilters.platform ?? "").trim().toLowerCase();
+  const verifiedOnly = rawFilters.verified === "1" || rawFilters.verified === "true";
+  const openToBrandsOnly = rawFilters.openToBrands === "1" || rawFilters.openToBrands === "true";
+  const hasRateCardOnly = rawFilters.hasRateCard === "1" || rawFilters.hasRateCard === "true";
+  const sort =
+    rawFilters.sort === "followers" || rawFilters.sort === "recent" ? rawFilters.sort : "trust";
+
+  const rows = await db.user.findMany({
+    where: {
+      suspended: false,
+      economicHold: false,
+      directoryOptIn: true,
+      onboarded: true,
+      handle: { not: null },
+      roles: { has: "CREATOR" },
+      ...(dev ? {} : { isDemo: false }),
+    },
+    select: {
+      handle: true,
+      displayName: true,
+      bio: true,
+      category: true,
+      city: true,
+      country: true,
+      followers: true,
+      audienceStatus: true,
+      audienceVerifiedPlatform: true,
+      profileTheme: true,
+      avatarStorageKey: true,
+      socialLinks: true,
+      brandInquiriesEnabled: true,
+      serviceOffers: true,
+      spotlightBanner: true,
+      updatedAt: true,
+      isDemo: true,
+      _count: { select: { showcaseItems: { where: { pinned: true } } } },
+    },
+    orderBy: [{ followers: "desc" }, { updatedAt: "desc" }],
+    take: 120,
+  });
+
+  const allCategories = new Set<string>();
+  const allCountries = new Set<string>();
+  const allPlatforms = new Set<string>();
+  const matched: PublicCreatorDirectoryItem[] = [];
+
+  for (const u of rows) {
+    if (!u.handle) continue;
+    const socials = Array.isArray(u.socialLinks)
+      ? (u.socialLinks as { platform?: string }[])
+          .map((s) => (typeof s?.platform === "string" ? s.platform.trim() : ""))
+          .filter(Boolean)
+      : [];
+    const uniquePlatforms = [...new Set(socials)];
+    const offers = normalizeServiceOffers(u.serviceOffers);
+    const spotlight = normalizeSpotlightBanner(u.spotlightBanner);
+
+    if (u.category) allCategories.add(u.category);
+    if (u.country) allCountries.add(u.country);
+    for (const p of uniquePlatforms) allPlatforms.add(p);
+
+    if (verifiedOnly && u.audienceStatus !== "VERIFIED") continue;
+    if (openToBrandsOnly && !u.brandInquiriesEnabled) continue;
+    if (hasRateCardOnly && offers.length === 0) continue;
+    if (countryUpper && /^[A-Z]{2}$/.test(countryUpper) && u.country !== countryUpper) continue;
+    if (catLower && u.category.toLowerCase() !== catLower) continue;
+    if (platLower && !uniquePlatforms.some((p) => p.toLowerCase() === platLower)) continue;
+    if (
+      qLower &&
+      !u.displayName.toLowerCase().includes(qLower) &&
+      !u.handle.toLowerCase().includes(qLower) &&
+      !u.bio.toLowerCase().includes(qLower) &&
+      !u.category.toLowerCase().includes(qLower) &&
+      !(u.city ?? "").toLowerCase().includes(qLower)
+    ) {
+      continue;
+    }
+
+    matched.push({
+      handle: u.handle,
+      displayName: u.displayName,
+      bio: u.bio,
+      category: u.category,
+      city: u.city,
+      country: u.country,
+      followers: u.followers,
+      audienceStatus: u.audienceStatus,
+      audienceVerifiedPlatform: u.audienceVerifiedPlatform,
+      profileTheme: u.profileTheme,
+      avatarUrl: userAvatarUrl(u.handle, u.avatarStorageKey),
+      socialPlatforms: uniquePlatforms,
+      brandInquiriesEnabled: u.brandInquiriesEnabled,
+      serviceOffersCount: offers.length,
+      serviceOffersPreview: offers.slice(0, 2).map((o) => ({
+        title: o.title,
+        platform: o.platform,
+        indicativePriceLabel: o.indicativePriceLabel,
+      })),
+      hasSpotlight: isSpotlightActive(spotlight),
+      showcaseCount: u._count.showcaseItems,
+      updatedAt: u.updatedAt.toISOString(),
+      isDemo: u.isDemo,
+    });
+  }
+
+  matched.sort((a, b) => {
+    if (sort === "followers") return b.followers - a.followers;
+    if (sort === "recent") return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
+    const aVer = Number(a.audienceStatus === "VERIFIED");
+    const bVer = Number(b.audienceStatus === "VERIFIED");
+    if (aVer !== bVer) return bVer - aVer;
+    return b.followers - a.followers;
+  });
+
+  return {
+    creators: matched,
+    categories: [...allCategories].sort(),
+    countries: [...allCountries].sort(),
+    platforms: [...allPlatforms].sort(),
+    totalMatching: matched.length,
+    development: dev,
+  };
+}
+
+const reachEstimatorQuerySchema = z.object({
+  country: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z]{2}$/)
+    .optional(),
+  category: z.string().trim().max(40).optional(),
+  platform: z.string().trim().max(30).optional(),
+  verifiedOnly: z.boolean().optional().default(false),
+  objective: z
+    .enum(["CLICK", "QUALIFIED_VIEW", "CONVERSION", "SPONSORED_MISSION"])
+    .optional()
+    .default("CLICK"),
+  budgetMinor: z.coerce.bigint().min(100n).max(1_000_000_000n).optional().default(50000n),
+  unitCostMinor: z.coerce.bigint().min(1n).max(10_000_000n).optional().default(50n),
+});
+
+/**
+ * Live Reach & Budget Estimator querying real public opt-in creator supply.
+ * Strictly indicative planning estimate — 0 EUR / 0 RU created.
+ */
+export async function estimatePublicReachBudget(
+  rawInput: Record<string, string | boolean | undefined> = {},
+): Promise<ReachBudgetEstimateResult & { development: boolean }> {
+  const cleaned = Object.fromEntries(
+    Object.entries(rawInput).filter(([, v]) => v !== undefined && v !== ""),
+  );
+  const parsed = reachEstimatorQuerySchema.safeParse({
+    ...cleaned,
+    verifiedOnly:
+      cleaned.verifiedOnly === true ||
+      cleaned.verifiedOnly === "1" ||
+      cleaned.verifiedOnly === "true",
+  });
+  const q = parsed.success
+    ? parsed.data
+    : {
+        country: undefined,
+        category: undefined,
+        platform: undefined,
+        verifiedOnly: false,
+        objective: "CLICK" as const,
+        budgetMinor: 50000n,
+        unitCostMinor: 50n,
+      };
+
+  const dev = isDevelopment();
+  const rows = await db.user.findMany({
+    where: {
+      suspended: false,
+      economicHold: false,
+      directoryOptIn: true,
+      onboarded: true,
+      handle: { not: null },
+      roles: { has: "CREATOR" },
+      ...(dev ? {} : { isDemo: false }),
+      ...(q.country ? { country: q.country } : {}),
+      ...(q.verifiedOnly ? { audienceStatus: "VERIFIED" } : {}),
+    },
+    select: {
+      followers: true,
+      audienceStatus: true,
+      category: true,
+      socialLinks: true,
+    },
+    take: 500,
+  });
+
+  const catLower = q.category?.toLowerCase();
+  const platLower = q.platform?.toLowerCase();
+
+  let matchingCreators = 0;
+  let verifiedCreators = 0;
+  let totalFollowersReach = 0;
+
+  for (const row of rows) {
+    if (catLower && !row.category.toLowerCase().includes(catLower)) continue;
+    if (platLower) {
+      const platforms = Array.isArray(row.socialLinks)
+        ? (row.socialLinks as { platform?: string }[]).map((s) => (s?.platform ?? "").toLowerCase())
+        : [];
+      if (!platforms.includes(platLower)) continue;
+    }
+    matchingCreators += 1;
+    if (row.audienceStatus === "VERIFIED") verifiedCreators += 1;
+    totalFollowersReach += Math.max(0, row.followers);
+  }
+
+  return {
+    ...computeReachBudgetEstimate({
+      matchingCreators,
+      verifiedCreators,
+      totalFollowersReach,
+      budgetMinor: q.budgetMinor,
+      unitCostMinor: q.unitCostMinor,
+      objective: q.objective,
+    }),
     development: dev,
   };
 }

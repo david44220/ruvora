@@ -27,11 +27,18 @@ import type { MessageKey } from "@/i18n/messages";
 import { api, ruNumber } from "@/lib/api";
 import type { ExploreMarketplaceData } from "@/server/explore";
 import { AvatarBadge, Empty, Eyebrow, Footer, Notice, Orb, PublicNav } from "./ui";
+import { ReachBudgetEstimator } from "./pass14-workspace";
 
 const PLATFORMS = ["Instagram", "TikTok", "YouTube", "Twitch", "X", "Discord"] as const;
 const OBJECTIVES = ["CLICK", "QUALIFIED_VIEW", "CONVERSION", "SPONSORED_MISSION"] as const;
 
-export function ExploreMarketplace({ initialData }: { initialData: ExploreMarketplaceData }) {
+export function ExploreMarketplace({
+  initialData,
+  initialSignedIn = false,
+}: {
+  initialData: ExploreMarketplaceData;
+  initialSignedIn?: boolean;
+}) {
   const { t, locale } = useLocale();
   const [data, setData] = useState<ExploreMarketplaceData>(initialData);
   const [tab, setTab] = useState<"campaigns" | "creators">("campaigns");
@@ -47,6 +54,7 @@ export function ExploreMarketplace({ initialData }: { initialData: ExploreMarket
   const [exploreNotice, setExploreNotice] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!initialSignedIn) return;
     let active = true;
     void api<{ savedIds: string[] }>("/saved-campaigns")
       .then((res) => {
@@ -58,7 +66,7 @@ export function ExploreMarketplace({ initialData }: { initialData: ExploreMarket
     return () => {
       active = false;
     };
-  }, []);
+  }, [initialSignedIn]);
 
   async function toggleSaved(campaignId: string) {
     try {
@@ -698,6 +706,10 @@ export function ExploreMarketplace({ initialData }: { initialData: ExploreMarket
               </div>
             )}
           </div>
+        </section>
+
+        <section className="wrap" style={{ marginTop: 28 }}>
+          <ReachBudgetEstimator />
         </section>
       </main>
       <Footer />

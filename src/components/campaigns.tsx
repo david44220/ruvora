@@ -16,6 +16,8 @@ import {
   Megaphone,
   Smartphone,
   FileText,
+  Search,
+  Bookmark,
 } from "lucide-react";
 import Link from "next/link";
 import { useLocale } from "@/i18n/provider";
@@ -24,6 +26,7 @@ import { api, minorMoney, ruNumber } from "@/lib/api";
 import { useAction, useResource } from "@/lib/hooks";
 import { type Campaign, type Dashboard } from "@/lib/types";
 import { CAMPAIGN_TEMPLATES, type CampaignTemplatePreset } from "@/lib/campaign-templates";
+import { filterAndSortOpportunities, type OpportunitySortKey } from "@/lib/pass14";
 import { Notice, Status, Empty, Loading, Skeleton } from "./ui";
 import { PageTitle, Stat } from "./workspace-ui";
 import { TrackedShare } from "./growth";
@@ -1430,55 +1433,195 @@ function UgcBriefApplyBox({ campaignId }: { campaignId: string }) {
     </details>
   );
 }
+type OpportunityTabKey = "offers" | "invitations" | "ugc";
+const OPP_TABS: readonly OpportunityTabKey[] = ["offers", "invitations", "ugc"];
+
+function parseOppTab(raw: string | null): OpportunityTabKey {
+  return raw && (OPP_TABS as readonly string[]).includes(raw)
+    ? (raw as OpportunityTabKey)
+    : "offers";
+}
+
 export function OpportunitiesScreen({ preferredCampaignId }: { preferredCampaignId?: string }) {
   const { t } = useLocale();
+  const [activeTab, setActiveTab] = useState<OpportunityTabKey>(() => {
+    if (typeof window === "undefined") return "offers";
+    return parseOppTab(new URLSearchParams(window.location.search).get("tab"));
+  });
   const [objective, setObjective] = useState("");
   const [category, setCategory] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [deliveryMode, setDeliveryMode] = useState("");
+  const [savedOnly, setSavedOnly] = useState(false);
+  const [sortBy, setSortBy] = useState<OpportunitySortKey>("SMART_MATCH");
+
   const result = useResource<{ campaigns: Campaign[] }>(
     `/campaigns?objective=${encodeURIComponent(objective)}&category=${encodeURIComponent(category)}`,
   );
-  const eligible =
-    result.data?.campaigns
-      .filter((c) => c.canParticipate === true)
-      .sort(
-        (a, b) => Number(b.id === preferredCampaignId) - Number(a.id === preferredCampaignId),
-      ) || [];
+  const savedRes = useResource<{ savedIds: string[] }>("/saved-campaigns");
+  const invCountRes = useResource<{ items: { id: string; state: string }[] }>("/invitations");
+  const ugcCountRes = useResource<{ items: { id: string }[] }>("/ugc?scope=creator");
+
+  function switchTab(next: OpportunityTabKey) {
+    setActiveTab(next);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      url.searchParams.set("tab", next);
+      window.history.replaceState(null, "", url.pathname + url.search);
+    }
+  }
+
+  const savedSet = new Set(savedRes.data?.savedIds ?? []);
+  const pendingInvCount = (invCountRes.data?.items ?? []).filter(
+    (i) => i.state === "PENDING",
+  ).length;
+  const ugcCount = (ugcCountRes.data?.items ?? []).length;
+
+  const eligibleBase = (result.data?.campaigns ?? []).filter((c) => c.canParticipate === true);
+  const eligible = filterAndSortOpportunities(eligibleBase, {
+    query: searchQuery,
+    deliveryMode,
+    savedOnly,
+    savedIds: savedSet,
+    sortBy,
+    preferredCampaignId,
+  });
+
   return (
     <>
       <PageTitle title={t("opportunities")} description={t("activityDisclaimer")} />
-      <CreatorInvitationsAndUgcPanel />
-      <div className="panel discovery-filters">
-        <label className="field">
-          {t("p2FilterObjective")}
-          <select value={objective} onChange={(e) => setObjective(e.target.value)}>
-            <option value="">{t("p2All")}</option>
-            {(["CLICK", "QUALIFIED_VIEW", "CONVERSION", "SPONSORED_MISSION"] as const).map(
-              (type) => (
-                <option value={type} key={type}>
-                  {t(`objective${type}`)}
-                </option>
-              ),
-            )}
-          </select>
-        </label>
-        <label className="field">
-          {t("p2FilterCategory")}
-          <input value={category} onChange={(e) => setCategory(e.target.value)} maxLength={40} />
-        </label>
-      </div>
-      {result.loading ? (
-        <Loading />
-      ) : result.error ? (
-        <Notice error message={t("unavailable")} />
-      ) : !eligible.length ? (
-        <Empty>{t("noOpportunities")}</Empty>
-      ) : (
-        <div className="campaign-grid">
-          {eligible.map((c) => (
-            <Opportunity key={c.id} campaign={c} />
-          ))}
+
+      <nav
+        className="promote-tabs opportunities-tabs"
+        role="tablist"
+        aria-label={t("opportunities")}
+        data-testid="opportunities-tabs"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "offers"}
+          className={`promote-tab ${activeTab === "offers" ? "is-active" : ""}`}
+          onClick={() => switchTab("offers")}
+          data-testid="opp-tab-offers"
+        >
+          <span>{t("p14OppTabOffers")}</span>
+          <span className="pill-tag">{eligibleBase.length}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "invitations"}
+          className={`promote-tab ${activeTab === "invitations" ? "is-active" : ""}`}
+          onClick={() => switchTab("invitations")}
+          data-testid="opp-tab-invitations"
+        >
+          <span>{t("p14OppTabInvitations")}</span>
+          {pendingInvCount > 0 && <span className="side-nav-badge">{pendingInvCount}</span>}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "ugc"}
+          className={`promote-tab ${activeTab === "ugc" ? "is-active" : ""}`}
+          onClick={() => switchTab("ugc")}
+          data-testid="opp-tab-ugc"
+        >
+          <span>{t("p14OppTabUgc")}</span>
+          {ugcCount > 0 && <span className="pill-tag">{ugcCount}</span>}
+        </button>
+      </nav>
+
+      {activeTab === "offers" && (
+        <div data-testid="opp-panel-offers">
+          <div className="panel discovery-filters opportunities-filter-grid">
+            <label className="field">
+              <span className="sr-only">{t("p14OppSearchPlaceholder")}</span>
+              <div className="input-with-icon">
+                <Search size={15} />
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder={t("p14OppSearchPlaceholder")}
+                  maxLength={80}
+                  data-testid="opp-search-input"
+                />
+              </div>
+            </label>
+            <label className="field">
+              {t("p2FilterObjective")}
+              <select value={objective} onChange={(e) => setObjective(e.target.value)}>
+                <option value="">{t("p2All")}</option>
+                {(["CLICK", "QUALIFIED_VIEW", "CONVERSION", "SPONSORED_MISSION"] as const).map(
+                  (type) => (
+                    <option value={type} key={type}>
+                      {t(`objective${type}`)}
+                    </option>
+                  ),
+                )}
+              </select>
+            </label>
+            <label className="field">
+              {t("p4DeliveryMode")}
+              <select value={deliveryMode} onChange={(e) => setDeliveryMode(e.target.value)}>
+                <option value="">{t("p14OppFilterAllModes")}</option>
+                <option value="OPEN">{t("p4ModeOPEN")}</option>
+                <option value="UGC_BRIEF">{t("p4ModeUGC_BRIEF")}</option>
+              </select>
+            </label>
+            <label className="field">
+              {t("p2FilterCategory")}
+              <input
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                maxLength={40}
+              />
+            </label>
+            <label className="field">
+              {t("p14OppSortLabel")}
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as OpportunitySortKey)}
+                data-testid="opp-sort-select"
+              >
+                <option value="SMART_MATCH">{t("p14OppSortSmart")}</option>
+                <option value="UNIT_PAYOUT">{t("p14OppSortPayout")}</option>
+                <option value="RECENT">{t("p14OppSortRecent")}</option>
+              </select>
+            </label>
+            <div className="field" style={{ justifyContent: "flex-end" }}>
+              <button
+                type="button"
+                className={`pill-btn ${savedOnly ? "is-active" : ""}`}
+                onClick={() => setSavedOnly((v) => !v)}
+                data-testid="opp-saved-only-toggle"
+              >
+                <Bookmark size={14} />
+                {t("p14OppFilterSavedOnly")} ({savedSet.size})
+              </button>
+            </div>
+          </div>
+
+          {result.loading ? (
+            <Loading />
+          ) : result.error ? (
+            <Notice error message={t("unavailable")} />
+          ) : !eligible.length ? (
+            <Empty>{t("noOpportunities")}</Empty>
+          ) : (
+            <div className="campaign-grid">
+              {eligible.map((c) => (
+                <Opportunity key={c.id} campaign={c} />
+              ))}
+            </div>
+          )}
         </div>
       )}
+
+      {activeTab === "invitations" && <CreatorInvitationsAndUgcPanel mode="invitations" />}
+      {activeTab === "ugc" && <CreatorInvitationsAndUgcPanel mode="ugc" />}
+
       <div className="form-actions">
         <Link className="text-link" href="/app/events">
           {t("eventLink")}

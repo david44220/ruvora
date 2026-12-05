@@ -41,6 +41,12 @@ import { PublicAudienceCaptureCard } from "./pass09-collections";
 import { PublicBrandInquiryBox, ShareQrModalButton } from "./pass12-visibility";
 import { PublicRateCardSection, PublicSpotlightBanner } from "./pass13-creator";
 import { EventCountdownBar, EventTop3Podium } from "./pass13-wallet-events";
+import { EventMilestoneProgressCard, EventsFilterStrip } from "./pass14-public";
+import {
+  classifyEventLifecycle,
+  filterEventsByLifecycle,
+  type EventLifecycleFilter,
+} from "@/lib/pass14";
 import type { CreatorServiceOffer, SpotlightBanner } from "@/lib/pass13";
 import { useToast } from "./toast";
 export interface PublicProfileData {
@@ -232,6 +238,15 @@ export function PublicProfile({
                 </div>
               )}
               <div className="profile-mediakit-bar">
+                <Link
+                  className="text-link"
+                  href={`/media-kit/${encodeURIComponent(p.handle)}`}
+                  data-testid="profile-web-mediakit-link"
+                >
+                  <FileText size={14} />
+                  {t("p14CreatorsOpenMediaKit")}
+                  <ArrowUpRight size={13} />
+                </Link>
                 <a className="text-link" href={`/api/media-kit/${encodeURIComponent(p.handle)}`}>
                   <FileText size={14} />
                   {t("p7MediaKitBtn")}
@@ -542,6 +557,16 @@ export function PublicProfile({
 export function EventsPage() {
   const { t } = useLocale();
   const result = useResource<{ events: RuvoraEvent[] }>("/events");
+  const [filter, setFilter] = useState<EventLifecycleFilter>("ALL");
+  const [query, setQuery] = useState("");
+  const allEvents = result.data?.events ?? [];
+  const counts: Record<EventLifecycleFilter, number> = {
+    ALL: allEvents.length,
+    ACTIVE: allEvents.filter((ev) => classifyEventLifecycle(ev) === "ACTIVE").length,
+    UPCOMING: allEvents.filter((ev) => classifyEventLifecycle(ev) === "UPCOMING").length,
+    ENDED: allEvents.filter((ev) => classifyEventLifecycle(ev) === "ENDED").length,
+  };
+  const visible = filterEventsByLifecycle(allEvents, filter, query);
   return (
     <>
       <PublicNav />
@@ -550,13 +575,22 @@ export function EventsPage() {
           <Eyebrow>{t("eventEyebrow")}</Eyebrow>
           <h1>{t("navEvents")}</h1>
           <p className="section-copy">{t("eventDescription")}</p>
+          {!result.loading && !result.error && (
+            <EventsFilterStrip
+              filter={filter}
+              onFilterChange={setFilter}
+              query={query}
+              onQueryChange={setQuery}
+              counts={counts}
+            />
+          )}
           {result.loading ? (
             <Loading />
           ) : result.error ? (
             <Notice error message={t("unavailable")} />
-          ) : result.data?.events.length ? (
+          ) : visible.length ? (
             <div className="events-grid">
-              {result.data.events.map((e) => (
+              {visible.map((e) => (
                 <EventCard key={e.id} event={e} />
               ))}
             </div>
@@ -624,6 +658,20 @@ export function EventPage({ slug, entryUrl }: { slug: string; entryUrl?: string 
                 </div>
                 {e.isDemo && <p className="profile-disclaimer">{t("development")}</p>}
                 <EventCountdownBar slug={e.slug} startAt={e.startAt} endAt={e.endAt} />
+                {(e.configuration?.milestones?.length || result.data?.personal) && (
+                  <EventMilestoneProgressCard
+                    points={result.data?.personal?.points || 0}
+                    milestones={
+                      e.configuration?.milestones && e.configuration.milestones.length > 0
+                        ? e.configuration.milestones
+                        : [
+                            { points: 20, title: { en: "Starter", fr: "Départ" } },
+                            { points: 60, title: { en: "Momentum", fr: "Élan" } },
+                            { points: 150, title: { en: "Champion", fr: "Champion" } },
+                          ]
+                    }
+                  />
+                )}
                 <TrackedShare
                   surface="EVENT"
                   targetId={e.id}
