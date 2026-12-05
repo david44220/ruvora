@@ -578,6 +578,22 @@ const errors: Record<string, [string, string]> = {
     "Complete at least one monthly goal target before claiming the XP milestone.",
     "Atteignez au moins un objectif mensuel avant de réclamer le jalon XP.",
   ],
+  SHORTLIST_NOT_FOUND: [
+    "This creator shortlist could not be found in your workspace.",
+    "Cette shortlist de créateurs est introuvable dans votre espace.",
+  ],
+  SHORTLIST_LIMIT_REACHED: [
+    "You have reached the maximum number of saved shortlists for this workspace.",
+    "Vous avez atteint le nombre maximal de shortlists pour cet espace.",
+  ],
+  TEMPLATE_NOT_FOUND: [
+    "This personal campaign template could not be found.",
+    "Ce modèle de campagne personnel est introuvable.",
+  ],
+  TEMPLATE_LIMIT_REACHED: [
+    "You have reached the maximum number of personal templates for this workspace.",
+    "Vous avez atteint le nombre maximal de modèles personnels pour cet espace.",
+  ],
 };
 export function errorMessage(code: string, locale: Locale) {
   return (

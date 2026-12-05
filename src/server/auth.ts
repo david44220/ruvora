@@ -51,6 +51,8 @@ export function publicUser(user: User) {
     audienceCapturePrompt: user.audienceCapturePrompt,
     avatarUrl: userAvatarUrl(user.handle, user.avatarStorageKey),
     brandInquiriesEnabled: user.brandInquiriesEnabled,
+    spotlightBanner: user.spotlightBanner,
+    serviceOffers: user.serviceOffers,
     notificationPrefs: user.notificationPrefs,
     kycStatus: user.kycStatus,
     billingEntityName: user.billingEntityName,

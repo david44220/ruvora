@@ -18,6 +18,7 @@ import type { Activity, User } from "@/lib/types";
 import { useLocale } from "@/i18n/provider";
 import { Empty, Notice } from "./ui";
 import { UgcThreadDrawer } from "./pass10-advertiser-pro";
+import { PayoutProgressStepper } from "./pass13-wallet-events";
 
 interface PayoutItem {
   id: string;
@@ -151,6 +152,7 @@ export function WalletPayoutsAndStatementPanel({
                     {item.externalReference ? ` · ${item.externalReference}` : ""}
                   </p>
                   {item.reviewReason && <p className="field-hint">{item.reviewReason}</p>}
+                  <PayoutProgressStepper state={item.state} />
                 </div>
               ))}
             </div>

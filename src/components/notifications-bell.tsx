@@ -1,10 +1,11 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { Bell, CheckCheck } from "lucide-react";
+import { Bell, Check, CheckCheck } from "lucide-react";
 import { useLocale } from "@/i18n/provider";
 import type { MessageKey } from "@/i18n/messages";
 import { api } from "@/lib/api";
+import { notificationCategory, notificationTargetHref } from "@/lib/pass13";
 
 interface NotificationRow {
   id: string;
@@ -15,6 +16,8 @@ interface NotificationRow {
   readAt: string | null;
   createdAt: string;
 }
+
+type NotifTab = "ALL" | "UNREAD" | "PARTNERSHIPS" | "ECONOMY";
 
 export function NotificationsBell({
   initialUnread = 0,
@@ -30,6 +33,7 @@ export function NotificationsBell({
   const [unreadOverride, setUnreadOverride] = useState<number | null>(null);
   const [liveConnected, setLiveConnected] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [tab, setTab] = useState<NotifTab>("ALL");
   const boxRef = useRef<HTMLDivElement | null>(null);
   const unread = unreadOverride ?? initialUnread;
 
@@ -85,7 +89,7 @@ export function NotificationsBell({
           notifications: NotificationRow[];
           unreadCount: number;
           nextCursor?: string | null;
-        }>("/notifications?limit=15");
+        }>("/notifications?limit=25");
         setItems(res.notifications);
         setNextCursor(res.nextCursor ?? null);
         setUnreadOverride(res.unreadCount);
@@ -104,7 +108,7 @@ export function NotificationsBell({
         notifications: NotificationRow[];
         unreadCount: number;
         nextCursor?: string | null;
-      }>(`/notifications?limit=15&cursor=${encodeURIComponent(nextCursor)}`);
+      }>(`/notifications?limit=25&cursor=${encodeURIComponent(nextCursor)}`);
       setItems((prev) => [...prev, ...res.notifications]);
       setNextCursor(res.nextCursor ?? null);
       setUnreadOverride(res.unreadCount);
@@ -126,6 +130,21 @@ export function NotificationsBell({
     }
   }
 
+  async function markSingleRead(id: string) {
+    try {
+      const res = await api<{ unreadCount: number }>("/notifications/read", { ids: [id] });
+      setUnreadOverride(res.unreadCount);
+      setItems((prev) =>
+        prev.map((row) =>
+          row.id === id ? { ...row, readAt: row.readAt ?? new Date().toISOString() } : row,
+        ),
+      );
+      onChanged?.();
+    } catch {
+      // ignore
+    }
+  }
+
   function renderSubtitle(params: Record<string, string | number> | null) {
     if (!params) return null;
     const parts = Object.entries(params)
@@ -134,6 +153,20 @@ export function NotificationsBell({
     return parts.length ? parts.join(" · ") : null;
   }
 
+  const visibleItems = items.filter((item) => {
+    if (tab === "UNREAD") return !item.readAt;
+    if (tab === "PARTNERSHIPS") return notificationCategory(item.kind) === "PARTNERSHIPS";
+    if (tab === "ECONOMY") return notificationCategory(item.kind) === "ECONOMY";
+    return true;
+  });
+
+  const tabs: { key: NotifTab; label: string }[] = [
+    { key: "ALL", label: t("p13NotifTabAll") },
+    { key: "UNREAD", label: t("p13NotifTabUnread") },
+    { key: "PARTNERSHIPS", label: t("p13NotifTabPartnerships") },
+    { key: "ECONOMY", label: t("p13NotifTabEconomy") },
+  ];
+
   return (
     <div className="notif-wrapper" ref={boxRef}>
       <button
@@ -141,13 +174,19 @@ export function NotificationsBell({
         className="icon-button notif-trigger"
         aria-label={t("p4NotificationsTitle")}
         aria-expanded={open}
+        data-testid="notif-bell-btn"
         onClick={() => void toggle()}
       >
         <Bell size={17} />
         {unread > 0 && <span className="notif-badge">{unread > 9 ? "9+" : unread}</span>}
       </button>
       {open && (
-        <div className="notif-drawer" role="region" aria-label={t("p4NotificationsTitle")}>
+        <div
+          className="notif-drawer"
+          role="region"
+          aria-label={t("p4NotificationsTitle")}
+          data-testid="notif-drawer"
+        >
           <div className="notif-header">
             <div>
               <strong>{t("p4NotificationsTitle")}</strong>
@@ -169,14 +208,29 @@ export function NotificationsBell({
               </button>
             )}
           </div>
+          <div className="notif-tabs" role="tablist" data-testid="notif-category-tabs">
+            {tabs.map((entry) => (
+              <button
+                key={entry.key}
+                type="button"
+                role="tab"
+                aria-selected={tab === entry.key}
+                className={`notif-tab-pill ${tab === entry.key ? "is-active" : ""}`}
+                onClick={() => setTab(entry.key)}
+                data-testid={`notif-tab-${entry.key.toLowerCase()}`}
+              >
+                {entry.label}
+              </button>
+            ))}
+          </div>
           {loading ? (
             <p className="notif-empty">{t("loading")}</p>
-          ) : !items.length ? (
+          ) : !visibleItems.length ? (
             <p className="notif-empty">{t("p4NotificationsEmpty")}</p>
           ) : (
             <>
               <ul className="notif-list">
-                {items.map((item) => {
+                {visibleItems.map((item) => {
                   const rawLabel = t(item.titleKey as MessageKey) || item.kind;
                   const usedKeys = new Set<string>();
                   const label = rawLabel.replace(/\{([a-zA-Z0-9_]+)\}/g, (match, key: string) => {
@@ -193,6 +247,7 @@ export function NotificationsBell({
                       )
                     : null;
                   const subtitle = renderSubtitle(remainingParams);
+                  const targetHref = notificationTargetHref({ kind: item.kind, href: item.href });
                   const inner = (
                     <>
                       <div className="notif-item-top">
@@ -207,13 +262,34 @@ export function NotificationsBell({
                   );
                   return (
                     <li key={item.id} className={item.readAt ? "notif-item" : "notif-item unread"}>
-                      {item.href ? (
-                        <Link href={item.href} onClick={() => setOpen(false)}>
-                          {inner}
-                        </Link>
-                      ) : (
-                        <div>{inner}</div>
-                      )}
+                      <div className="notif-item-row">
+                        {targetHref ? (
+                          <Link
+                            href={targetHref}
+                            className="notif-item-link"
+                            onClick={() => {
+                              if (!item.readAt) void markSingleRead(item.id);
+                              setOpen(false);
+                            }}
+                          >
+                            {inner}
+                          </Link>
+                        ) : (
+                          <div className="notif-item-link">{inner}</div>
+                        )}
+                        {!item.readAt && (
+                          <button
+                            type="button"
+                            className="icon-button notif-single-read"
+                            title={t("p13NotifMarkSingle")}
+                            aria-label={t("p13NotifMarkSingle")}
+                            data-testid={`notif-mark-read-${item.id}`}
+                            onClick={() => void markSingleRead(item.id)}
+                          >
+                            <Check size={14} />
+                          </button>
+                        )}
+                      </div>
                     </li>
                   );
                 })}

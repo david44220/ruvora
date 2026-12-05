@@ -14,7 +14,7 @@
 
 ## ADR-003 — Fonctionnalités de croissance à 0 € / 0 RU & jalons XP via `QuestClaim`
 
-- **Décision** : toutes les fonctionnalités de croissance/productivité (Packs `/c/`, Capture & Drops d'audience, Demandes de partenariat `BrandInquiry`, Objectifs mensuels `CreatorGoal`, Post-Tags `subId`) génèrent **0 € et 0 RU**.
+- **Décision** : toutes les fonctionnalités de croissance/productivité (Packs `/c/`, Capture & Drops d'audience, Demandes de partenariat `BrandInquiry`, Objectifs mensuels `CreatorGoal`, Post-Tags `subId`, bannières Spotlight `User.spotlightBanner`, grilles tarifaires indicatives `User.serviceOffers`, Shortlists créateurs `CreatorShortlist` et Templates personnels `AdvertiserCampaignTemplate`) génèrent **0 € et 0 RU**.
 - **Détail technique critique** : `XpEntry` exige une clé étrangère `activityId`. Tout jalon XP hors activité de campagne (quêtes, objectifs mensuels `MONTHLY_GOAL_YYYY-MM` = `+60 XP`) DOIT passer par `QuestClaim` (`@@unique([userId, questCode])`), agrégé automatiquement par `views.ts`, `profiles.ts`, `share-card.tsx` et `gdpr.ts`.
 
 ## ADR-004 — Sécurité Fail-Closed, Autorisation Serveur & Double Approbation MFA
@@ -25,7 +25,7 @@
 ## ADR-005 — Migrations SQL forward-only & Concurrence PostgreSQL `SERIALIZABLE`
 
 - **Décision** : toute évolution de schéma passe par une migration SQL forward-only committée dans `prisma/migrations/` (vérifiée par `node scripts/verify-migrations.mjs`). **Interdit d'utiliser `prisma db push`** en remplacement des migrations.
-- **Concurrence** : les transactions critiques utilisent `atomic()` (`IsolationLevel.Serializable`) avec retries bornés sur `P2034`, `P2010` (`40001`/`40P01`) et `DriverAdapterError`. Ne jamais lancer plusieurs `createShareLink` en parallèle (`Promise.all`) pour un même utilisateur (cause de contention SIREAD corrigée en `0a4179d` dans `getPromoteHub`).
+- **Concurrence** : les transactions critiques utilisent `atomic()` (`IsolationLevel.Serializable`) avec retries bornés sur `P2034`, `P2010` (`40001`/`40P01`) et `DriverAdapterError`. Ne jamais lancer plusieurs `createShareLink` ou `sendCampaignInvitation` (`bulkInviteShortlistToCampaign`) en parallèle (`Promise.all`) pour un même acteur afin d'éviter toute contention SIREAD.
 
 ## ADR-006 — Monolithe modulaire PostgreSQL-first (zéro Redis)
 

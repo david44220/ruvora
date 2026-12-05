@@ -43,6 +43,8 @@ export async function exportUserGdprData(user: User) {
     audienceBroadcasts,
     brandInquiries,
     creatorGoals,
+    creatorShortlists,
+    advertiserTemplates,
   ] = await Promise.all([
     db.user.findUniqueOrThrow({
       where: { id: user.id },
@@ -71,6 +73,8 @@ export async function exportUserGdprData(user: User) {
         leaderboardOptIn: true,
         audienceCaptureEnabled: true,
         audienceCapturePrompt: true,
+        spotlightBanner: true,
+        serviceOffers: true,
         notificationPrefs: true,
         kycStatus: true,
         billingEntityName: true,
@@ -265,6 +269,31 @@ export async function exportUserGdprData(user: User) {
       orderBy: { periodMonth: "desc" },
       take: 36,
     }),
+    db.creatorShortlist.findMany({
+      where: { ownerId: user.id },
+      select: {
+        id: true,
+        name: true,
+        description: true,
+        createdAt: true,
+        items: { select: { creatorId: true, note: true, createdAt: true } },
+      },
+      orderBy: { createdAt: "desc" },
+      take: 50,
+    }),
+    db.advertiserCampaignTemplate.findMany({
+      where: { ownerId: user.id },
+      select: {
+        id: true,
+        name: true,
+        category: true,
+        objective: true,
+        deliveryMode: true,
+        createdAt: true,
+      },
+      orderBy: { createdAt: "desc" },
+      take: 50,
+    }),
   ]);
 
   return jsonValue({
@@ -301,6 +330,8 @@ export async function exportUserGdprData(user: User) {
     audienceBroadcasts,
     brandInquiries,
     creatorGoals,
+    creatorShortlists,
+    advertiserTemplates,
   });
 }
 
@@ -374,6 +405,9 @@ export async function anonymizeUserAccount(
     await tx.audienceBroadcast.deleteMany({ where: { creatorId: user.id } });
     await tx.brandInquiry.deleteMany({ where: { creatorId: user.id } });
     await tx.creatorGoal.deleteMany({ where: { userId: user.id } });
+    await tx.creatorShortlistItem.deleteMany({ where: { creatorId: user.id } });
+    await tx.creatorShortlist.deleteMany({ where: { ownerId: user.id } });
+    await tx.advertiserCampaignTemplate.deleteMany({ where: { ownerId: user.id } });
     await tx.savedCampaign.deleteMany({ where: { userId: user.id } });
     await tx.ugcMessage.deleteMany({ where: { authorId: user.id } });
     await tx.shareLink.updateMany({ where: { ownerId: user.id }, data: { active: false } });
@@ -404,6 +438,8 @@ export async function anonymizeUserAccount(
         audienceCapturePrompt: "",
         avatarStorageKey: null,
         brandInquiriesEnabled: false,
+        spotlightBanner: jsonValue(null),
+        serviceOffers: jsonValue(null),
         notificationPrefs: jsonValue(null),
         lastWeeklyDigestAt: null,
         autoMonetize: false,

@@ -7,6 +7,7 @@ import { limitRate } from "./auth";
 import { isDevelopment } from "./environment";
 import { openSecret, sealSecret, validateEncryptionKey } from "./security/crypto";
 import { notifyUser } from "./notifications";
+import { buildCsv } from "./export";
 
 export const BUDGET_RANGES = ["UNDER_500", "500_2000", "2000_5000", "OVER_5000", "CUSTOM"] as const;
 
@@ -158,4 +159,33 @@ export async function updateBrandInquiryStatus(user: User, inquiryId: string, in
     creatorNote: updated.creatorNote,
     updatedAt: updated.updatedAt.toISOString(),
   };
+}
+
+/** Formula-safe CSV export of the creator's inbound brand partnership inquiries. */
+export async function exportBrandInquiriesCsv(user: User): Promise<string> {
+  const { inquiries } = await listCreatorBrandInquiries(user);
+  return buildCsv(
+    [
+      "inquiry_id",
+      "brand_name",
+      "contact_email",
+      "network",
+      "budget_range",
+      "status",
+      "message",
+      "creator_note",
+      "created_at",
+    ],
+    inquiries.map((inq) => [
+      inq.id,
+      inq.brandName,
+      inq.contactEmail,
+      inq.network,
+      inq.budgetRange,
+      inq.status,
+      inq.message,
+      inq.creatorNote,
+      inq.createdAt,
+    ]),
+  );
 }

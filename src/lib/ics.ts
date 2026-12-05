@@ -73,3 +73,47 @@ export function buildPostPlanIcs(input: PostPlanIcsInput, now = new Date()): str
   ];
   return lines.join("\r\n") + "\r\n";
 }
+
+export interface EventIcsInput {
+  id: string;
+  slug: string;
+  title: string;
+  description?: string | null;
+  startAt: Date;
+  endAt: Date;
+  appUrl?: string;
+}
+
+export function buildEventIcs(input: EventIcsInput, now = new Date()): string {
+  const safeId = input.id.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 48) || "event";
+  const eventUrl = input.appUrl ? `${input.appUrl.replace(/\/$/, "")}/events/${input.slug}` : "";
+  const descriptionParts: string[] = [];
+  if (input.description && input.description.trim()) {
+    descriptionParts.push(input.description.trim());
+  }
+  if (eventUrl) descriptionParts.push(`Ruvora Event: ${eventUrl}`);
+
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Ruvora//Community & Sponsored Events//EN",
+    "CALSCALE:GREGORIAN",
+    "METHOD:PUBLISH",
+    "BEGIN:VEVENT",
+    `UID:ruvora-event-${safeId}@ruvora.app`,
+    `DTSTAMP:${formatUtcIcsDate(now)}`,
+    `DTSTART:${formatUtcIcsDate(input.startAt)}`,
+    `DTEND:${formatUtcIcsDate(input.endAt)}`,
+    `SUMMARY:${escapeIcsText(input.title.trim())}`,
+    `DESCRIPTION:${escapeIcsText(descriptionParts.join("\n") || input.title.trim())}`,
+    ...(eventUrl ? [`URL:${eventUrl}`] : []),
+    "BEGIN:VALARM",
+    "TRIGGER:-PT30M",
+    "ACTION:DISPLAY",
+    `DESCRIPTION:${escapeIcsText(input.title.trim())}`,
+    "END:VALARM",
+    "END:VEVENT",
+    "END:VCALENDAR",
+  ];
+  return lines.join("\r\n") + "\r\n";
+}

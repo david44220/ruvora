@@ -544,7 +544,7 @@ test("administrator previews a closed distribution period and persists its rule 
       finalizationRequests.push(request.method());
   });
   await login(page, "admin@ruvora.test", demoPassword);
-  await page.goto("/admin");
+  await page.goto("/admin?tab=economy");
   const beforeResponse = await page.request.get("/api/admin");
   expect(beforeResponse.status()).toBe(200);
   const before = await beforeResponse.json();

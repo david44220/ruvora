@@ -39,6 +39,9 @@ import type { MessageKey } from "@/i18n/messages";
 import { EventCard } from "./workspace-ui";
 import { PublicAudienceCaptureCard } from "./pass09-collections";
 import { PublicBrandInquiryBox, ShareQrModalButton } from "./pass12-visibility";
+import { PublicRateCardSection, PublicSpotlightBanner } from "./pass13-creator";
+import { EventCountdownBar, EventTop3Podium } from "./pass13-wallet-events";
+import type { CreatorServiceOffer, SpotlightBanner } from "@/lib/pass13";
 import { useToast } from "./toast";
 export interface PublicProfileData {
   entry?: { slug: string; url: string } | null;
@@ -87,6 +90,8 @@ export interface PublicProfileData {
     profileTheme?: string | null;
     avatarUrl?: string | null;
     brandInquiriesEnabled?: boolean;
+    spotlightBanner?: SpotlightBanner | null;
+    serviceOffers?: CreatorServiceOffer[];
     audienceStatus?: string;
     audienceVerifiedPlatform?: string | null;
     audienceCaptureEnabled?: boolean;
@@ -116,6 +121,12 @@ export function PublicProfile({
   const [activeTab, setActiveTab] = useState<"all" | "links" | "offers" | "packs" | "events">(
     "all",
   );
+  const [inquiryPrefill, setInquiryPrefill] = useState<{
+    network: string;
+    message: string;
+    nonce: number;
+  } | null>(null);
+  const inquiryAnchorRef = useRef<HTMLDivElement | null>(null);
   const tracked = useRef(false);
   useEffect(() => {
     if (tracked.current || !data.entry) return;
@@ -233,6 +244,7 @@ export function PublicProfile({
                   ? `${t("p4AudienceVerifiedBadge")}${p.audienceVerifiedPlatform ? ` · ${p.audienceVerifiedPlatform}` : ""}`
                   : t("selfDeclared")}
               </p>
+              <PublicSpotlightBanner banner={p.spotlightBanner ?? null} />
               <div
                 className="profile-filter-tabs"
                 role="tablist"
@@ -472,6 +484,25 @@ export function PublicProfile({
                     </div>
                   </section>
                 )}
+              {p.serviceOffers && p.serviceOffers.length > 0 && (
+                <div className="public-module" style={{ textAlign: "left" }}>
+                  <PublicRateCardSection
+                    offers={p.serviceOffers}
+                    onRequestFormat={(offer) => {
+                      const msg =
+                        locale === "fr"
+                          ? `Bonjour ${p.displayName}, nous sommes intéressés par votre format « ${offer.title} » (${offer.indicativePriceLabel}, délai ${offer.turnaroundDays}j).`
+                          : `Hi ${p.displayName}, we are interested in your "${offer.title}" format (${offer.indicativePriceLabel}, ${offer.turnaroundDays}d turnaround).`;
+                      setInquiryPrefill({
+                        network: offer.platform,
+                        message: msg,
+                        nonce: Date.now(),
+                      });
+                      inquiryAnchorRef.current?.scrollIntoView({ behavior: "smooth" });
+                    }}
+                  />
+                </div>
+              )}
               {p.audienceCaptureEnabled !== false && (
                 <div className="public-module" style={{ textAlign: "left" }}>
                   <PublicAudienceCaptureCard
@@ -482,8 +513,12 @@ export function PublicProfile({
                 </div>
               )}
               {p.brandInquiriesEnabled !== false && (
-                <div className="public-module" style={{ textAlign: "left" }}>
-                  <PublicBrandInquiryBox handle={p.handle} displayName={p.displayName} />
+                <div ref={inquiryAnchorRef} className="public-module" style={{ textAlign: "left" }}>
+                  <PublicBrandInquiryBox
+                    handle={p.handle}
+                    displayName={p.displayName}
+                    prefill={inquiryPrefill}
+                  />
                 </div>
               )}
               <p className="profile-disclaimer">{t("noGuarantee")}</p>
@@ -588,12 +623,16 @@ export function EventPage({ slug, entryUrl }: { slug: string; entryUrl?: string 
                   </div>
                 </div>
                 {e.isDemo && <p className="profile-disclaimer">{t("development")}</p>}
+                <EventCountdownBar slug={e.slug} startAt={e.startAt} endAt={e.endAt} />
                 <TrackedShare
                   surface="EVENT"
                   targetId={e.id}
                   entryUrl={entryUrl}
                   cardUrl={"/share-card/event/" + e.slug}
                 />
+                {result.data && result.data.leaderboard.length > 0 && (
+                  <EventTop3Podium leaderboard={result.data.leaderboard} />
+                )}
                 <div className="event-detail-stats">
                   <div>
                     <small>{t("p2PrizePool")}</small>

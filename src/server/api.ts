@@ -173,11 +173,24 @@ import { listSavedCampaigns, toggleSavedCampaign } from "./saved-campaigns";
 import { getAdminOpsHealth, retryFailedMailOutbox } from "./ops-health";
 import { deleteUserAvatar } from "./avatars";
 import {
+  exportBrandInquiriesCsv,
   listCreatorBrandInquiries,
   submitBrandInquiry,
   updateBrandInquiryStatus,
 } from "./brand-inquiries";
 import { claimGoalMilestoneXp, getCreatorGoalProgress, upsertCreatorGoal } from "./goals";
+import { getPublicEventIcs } from "./events";
+import {
+  addCreatorToShortlist,
+  bulkInviteShortlistToCampaign,
+  createCreatorShortlist,
+  deleteAdvertiserTemplate,
+  deleteCreatorShortlist,
+  listAdvertiserTemplates,
+  listCreatorShortlists,
+  removeCreatorFromShortlist,
+  saveAdvertiserTemplate,
+} from "./shortlists";
 export async function readJson(request: Request): Promise<unknown> {
   assert(
     request.headers.get("content-type")?.split(";")[0] === "application/json",
@@ -387,6 +400,16 @@ export async function handleApi(request: NextRequest, path: string[]) {
       if (route === "creator/inquiries") {
         return response(await listCreatorBrandInquiries(await requireUser()), requestId);
       }
+      if (route === "creator/inquiries/export") {
+        const csv = await exportBrandInquiriesCsv(await requireUser());
+        return csvResponse(csv, "ruvora-brand-inquiries.csv", requestId);
+      }
+      if (route === "advertiser/shortlists") {
+        return response(await listCreatorShortlists(await requireUser(), workspaceId), requestId);
+      }
+      if (route === "advertiser/templates") {
+        return response(await listAdvertiserTemplates(await requireUser(), workspaceId), requestId);
+      }
       if (route === "creator/goals") {
         return response(await getCreatorGoalProgress((await requireUser()).id), requestId);
       }
@@ -514,6 +537,19 @@ export async function handleApi(request: NextRequest, path: string[]) {
         return response(await listCreatorAudienceBroadcasts(await requireUser()), requestId);
       }
       if (route === "events") return response(await listEvents(), requestId);
+      if (path[0] === "events" && path.length === 3 && path[2] === "ics") {
+        const ics = await getPublicEventIcs(path[1]!);
+        return new NextResponse(ics.content, {
+          status: 200,
+          headers: {
+            "content-type": "text/calendar; charset=utf-8",
+            "content-disposition": `attachment; filename="${ics.filename}"`,
+            "cache-control": "public, max-age=300",
+            "x-content-type-options": "nosniff",
+            "x-request-id": requestId,
+          },
+        });
+      }
       if (path[0] === "events" && path.length === 2)
         return response(await getEvent(path[1]!, await getCurrentUser()), requestId);
       if (route === "campaigns")
@@ -746,6 +782,56 @@ export async function handleApi(request: NextRequest, path: string[]) {
         return response(await addWorkspaceMember(user, input), requestId, 201);
       if (route === "advertiser/team/remove")
         return response(await removeWorkspaceMember(user, input), requestId);
+      if (route === "advertiser/shortlists")
+        return response(await createCreatorShortlist(user, input, workspaceId), requestId, 201);
+      if (
+        path[0] === "advertiser" &&
+        path[1] === "shortlists" &&
+        path.length === 4 &&
+        path[3] === "delete"
+      )
+        return response(await deleteCreatorShortlist(user, path[2]!, workspaceId), requestId);
+      if (
+        path[0] === "advertiser" &&
+        path[1] === "shortlists" &&
+        path.length === 4 &&
+        path[3] === "items"
+      )
+        return response(
+          await addCreatorToShortlist(user, path[2]!, input, workspaceId),
+          requestId,
+          201,
+        );
+      if (
+        path[0] === "advertiser" &&
+        path[1] === "shortlists" &&
+        path.length === 6 &&
+        path[3] === "items" &&
+        path[5] === "remove"
+      )
+        return response(
+          await removeCreatorFromShortlist(user, path[2]!, path[4]!, workspaceId),
+          requestId,
+        );
+      if (
+        path[0] === "advertiser" &&
+        path[1] === "shortlists" &&
+        path.length === 4 &&
+        path[3] === "invite"
+      )
+        return response(
+          await bulkInviteShortlistToCampaign(user, path[2]!, input, workspaceId),
+          requestId,
+        );
+      if (route === "advertiser/templates")
+        return response(await saveAdvertiserTemplate(user, input, workspaceId), requestId, 201);
+      if (
+        path[0] === "advertiser" &&
+        path[1] === "templates" &&
+        path.length === 4 &&
+        path[3] === "delete"
+      )
+        return response(await deleteAdvertiserTemplate(user, path[2]!, workspaceId), requestId);
       if (route === "payouts") return response(await requestPayout(user, input), requestId, 201);
       if (path[0] === "admin" && path[1] === "payouts" && path.length === 4 && path[3] === "review")
         return response(await reviewPayout(user, sessionToken, path[2]!, input), requestId);

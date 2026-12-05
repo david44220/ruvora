@@ -130,7 +130,7 @@ test("Pass 11: SEO (robots/sitemap/JSON-LD), Embed Widgets, Media Kit ZIP, Event
   await page.locator("form button.button").first().click();
   await page.waitForURL("**/app", { timeout: 20_000 });
 
-  await page.goto("/admin");
+  await page.goto("/admin?tab=ops");
   await expect(page.locator(".admin-ops-health-panel")).toBeVisible({ timeout: 15_000 });
   await expect(page.locator(".admin-ops-health-panel")).toContainText(en.p11OpsLedgerBalanced, {
     timeout: 15_000,

@@ -298,6 +298,7 @@ export async function generateCreatorMediaKitPdf(handle: string) {
       audienceVerifiedPlatform: true,
       audienceVerifiedAt: true,
       socialLinks: true,
+      serviceOffers: true,
       isDemo: true,
       suspended: true,
       economicHold: true,
@@ -399,6 +400,31 @@ export async function generateCreatorMediaKitPdf(handle: string) {
     for (const s of socials.slice(0, 8)) {
       lines.push({
         text: `- ${s.platform}: ${(s.followers ?? 0).toLocaleString("en-US")} followers (${(s.url ?? "").slice(0, 62)})`,
+        size: 9,
+      });
+    }
+  }
+
+  const rateCard = Array.isArray(user.serviceOffers)
+    ? (
+        user.serviceOffers as {
+          title?: string;
+          platform?: string;
+          turnaroundDays?: number;
+          indicativePriceLabel?: string;
+        }[]
+      ).filter((o) => o && typeof o.title === "string")
+    : [];
+  if (rateCard.length > 0) {
+    lines.push({
+      text: "Indicative Collaboration Formats (Declarative Rate Card)",
+      size: 12,
+      bold: true,
+      gapBefore: 12,
+    });
+    for (const item of rateCard.slice(0, 6)) {
+      lines.push({
+        text: `- ${String(item.title).slice(0, 48)} [${String(item.platform ?? "Multi")}] | ${item.turnaroundDays ?? 5}d | ${String(item.indicativePriceLabel ?? "On quote")}`,
         size: 9,
       });
     }
