@@ -258,7 +258,11 @@ interface UgcDeliverableItem {
   campaign: { id: string; name: string; deliveryMode: string };
 }
 
-export function CreatorInvitationsAndUgcPanel() {
+export function CreatorInvitationsAndUgcPanel({
+  mode = "all",
+}: {
+  mode?: "all" | "invitations" | "ugc";
+} = {}) {
   const { t } = useLocale();
   const invRes = useResource<{ items: InvitationItem[] }>("/invitations");
   const ugcRes = useResource<{ items: UgcDeliverableItem[] }>("/ugc?scope=creator");
@@ -288,121 +292,136 @@ export function CreatorInvitationsAndUgcPanel() {
 
   const invitations = invRes.data?.items ?? [];
   const deliverables = ugcRes.data?.items ?? [];
-  if (invitations.length === 0 && deliverables.length === 0) return null;
+  const showInv = mode === "all" || mode === "invitations";
+  const showUgc = mode === "all" || mode === "ugc";
+
+  if (mode === "all" && invitations.length === 0 && deliverables.length === 0) return null;
 
   return (
     <div className="admin-section">
       {action.notice && <Notice message={action.notice} error={action.failed} />}
-      {invitations.length > 0 && (
-        <section className="panel admin-section">
+      {showInv && (mode === "invitations" || invitations.length > 0) && (
+        <section className="panel admin-section" data-testid="opp-invitations-panel">
           <div className="panel-header">
             <h3>{t("p5InvitationsTitle")}</h3>
             <Mail size={16} aria-hidden="true" />
           </div>
-          <div className="list-stack">
-            {invitations.map((inv) => (
-              <div className="ugc-row" key={inv.id}>
-                <div className="panel-header">
-                  <strong>{inv.campaign.name}</strong>
-                  <span className="tag">{inv.state}</span>
-                </div>
-                <p className="panel-description">
-                  {inv.advertiser.displayName}
-                  {inv.message ? ` — ${inv.message}` : ""}
-                </p>
-                {inv.state === "PENDING" && (
-                  <div className="form-actions">
-                    <button
-                      type="button"
-                      className="button button-small"
-                      disabled={action.busy}
-                      onClick={() => respond(inv.id, "ACCEPTED")}
-                    >
-                      {t("p5InviteAccept")}
-                    </button>
-                    <button
-                      type="button"
-                      className="button button-secondary button-small"
-                      disabled={action.busy}
-                      onClick={() => respond(inv.id, "DECLINED")}
-                    >
-                      {t("p5InviteDecline")}
-                    </button>
+          {invitations.length === 0 ? (
+            <Empty>{t("p14OppInvitationsEmpty")}</Empty>
+          ) : (
+            <div className="list-stack">
+              {invitations.map((inv) => (
+                <div className="ugc-row" key={inv.id}>
+                  <div className="panel-header">
+                    <strong>{inv.campaign.name}</strong>
+                    <span className="tag">{inv.state}</span>
                   </div>
-                )}
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {deliverables.length > 0 && (
-        <section className="panel admin-section">
-          <div className="panel-header">
-            <h3>{t("p5UgcMyDeliverables")}</h3>
-            <Sparkles size={16} aria-hidden="true" />
-          </div>
-          <div className="list-stack">
-            {deliverables.map((deliv) => (
-              <div className="ugc-row" key={deliv.id}>
-                <div className="panel-header">
-                  <strong>{deliv.campaign.name}</strong>
-                  <span className="tag">{deliv.state}</span>
-                </div>
-                <p className="panel-description">{deliv.pitch}</p>
-                {deliv.feedback && <p className="field-hint">{deliv.feedback}</p>}
-                {(deliv.state === "APPROVED_TO_CREATE" || deliv.state === "REVISION_REQUESTED") && (
-                  <div className="form-grid">
-                    <label className="field">
-                      {t("p5UgcDraftUrl")}
-                      <input
-                        type="url"
-                        placeholder="https://..."
-                        value={draftUrls[deliv.id]?.draft ?? ""}
-                        onChange={(e) =>
-                          setDraftUrls((prev) => ({
-                            ...prev,
-                            [deliv.id]: {
-                              draft: e.target.value,
-                              published: prev[deliv.id]?.published ?? "",
-                            },
-                          }))
-                        }
-                      />
-                    </label>
-                    <label className="field">
-                      {t("p5UgcPublishedUrl")}
-                      <input
-                        type="url"
-                        placeholder="https://..."
-                        value={draftUrls[deliv.id]?.published ?? ""}
-                        onChange={(e) =>
-                          setDraftUrls((prev) => ({
-                            ...prev,
-                            [deliv.id]: {
-                              draft: prev[deliv.id]?.draft ?? "",
-                              published: e.target.value,
-                            },
-                          }))
-                        }
-                      />
-                    </label>
-                    <div className="form-actions full-width">
+                  <p className="panel-description">
+                    {inv.advertiser.displayName}
+                    {inv.message ? ` — ${inv.message}` : ""}
+                  </p>
+                  {inv.state === "PENDING" && (
+                    <div className="form-actions">
                       <button
                         type="button"
                         className="button button-small"
                         disabled={action.busy}
-                        onClick={() => submitDraft(deliv.id)}
+                        onClick={() => respond(inv.id, "ACCEPTED")}
                       >
-                        <Send size={14} aria-hidden="true" /> {t("p5UgcSubmitDraft")}
+                        {t("p5InviteAccept")}
+                      </button>
+                      <button
+                        type="button"
+                        className="button button-secondary button-small"
+                        disabled={action.busy}
+                        onClick={() => respond(inv.id, "DECLINED")}
+                      >
+                        {t("p5InviteDecline")}
                       </button>
                     </div>
-                  </div>
-                )}
-                <UgcThreadDrawer deliverableId={deliv.id} initialCount={deliv.messageCount ?? 0} />
-              </div>
-            ))}
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {showUgc && (mode === "ugc" || deliverables.length > 0) && (
+        <section className="panel admin-section" data-testid="opp-ugc-panel">
+          <div className="panel-header">
+            <h3>{t("p5UgcMyDeliverables")}</h3>
+            <Sparkles size={16} aria-hidden="true" />
           </div>
+          {deliverables.length === 0 ? (
+            <Empty>{t("p14OppUgcEmpty")}</Empty>
+          ) : (
+            <div className="list-stack">
+              {deliverables.map((deliv) => (
+                <div className="ugc-row" key={deliv.id}>
+                  <div className="panel-header">
+                    <strong>{deliv.campaign.name}</strong>
+                    <span className="tag">{deliv.state}</span>
+                  </div>
+                  <p className="panel-description">{deliv.pitch}</p>
+                  {deliv.feedback && <p className="field-hint">{deliv.feedback}</p>}
+                  {(deliv.state === "APPROVED_TO_CREATE" ||
+                    deliv.state === "REVISION_REQUESTED") && (
+                    <div className="form-grid">
+                      <label className="field">
+                        {t("p5UgcDraftUrl")}
+                        <input
+                          type="url"
+                          placeholder="https://..."
+                          value={draftUrls[deliv.id]?.draft ?? ""}
+                          onChange={(e) =>
+                            setDraftUrls((prev) => ({
+                              ...prev,
+                              [deliv.id]: {
+                                draft: e.target.value,
+                                published: prev[deliv.id]?.published ?? "",
+                              },
+                            }))
+                          }
+                        />
+                      </label>
+                      <label className="field">
+                        {t("p5UgcPublishedUrl")}
+                        <input
+                          type="url"
+                          placeholder="https://..."
+                          value={draftUrls[deliv.id]?.published ?? ""}
+                          onChange={(e) =>
+                            setDraftUrls((prev) => ({
+                              ...prev,
+                              [deliv.id]: {
+                                draft: prev[deliv.id]?.draft ?? "",
+                                published: e.target.value,
+                              },
+                            }))
+                          }
+                        />
+                      </label>
+                      <div className="form-actions full-width">
+                        <button
+                          type="button"
+                          className="button button-small"
+                          disabled={action.busy}
+                          onClick={() => submitDraft(deliv.id)}
+                        >
+                          <Send size={14} aria-hidden="true" /> {t("p5UgcSubmitDraft")}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                  <UgcThreadDrawer
+                    deliverableId={deliv.id}
+                    initialCount={deliv.messageCount ?? 0}
+                  />
+                </div>
+              ))}
+            </div>
+          )}
         </section>
       )}
     </div>

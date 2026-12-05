@@ -166,10 +166,19 @@ export function MediaKitAndLinksPanel({
           <Eyebrow>{t("p7MediaKitTitle")}</Eyebrow>
           <h3>{t("p7MediaKitTitle")}</h3>
         </div>
-        <a className="button button-small" href={`/api/media-kit/${encodeURIComponent(handle)}`}>
-          <FileText size={15} />
-          {t("p7MediaKitBtn")}
-        </a>
+        <div className="button-row">
+          <Link
+            className="button button-small button-secondary"
+            href={`/media-kit/${encodeURIComponent(handle)}`}
+            data-testid="creator-open-web-mediakit"
+          >
+            {t("p14MediaKitOpenWeb")}
+          </Link>
+          <a className="button button-small" href={`/api/media-kit/${encodeURIComponent(handle)}`}>
+            <FileText size={15} />
+            {t("p7MediaKitBtn")}
+          </a>
+        </div>
       </div>
       <p className="panel-description">{t("p7MediaKitDesc")}</p>
 

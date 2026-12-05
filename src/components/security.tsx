@@ -9,12 +9,14 @@ import { useAction, useResource } from "@/lib/hooks";
 import { PageTitle } from "./workspace-ui";
 import { Notice, Loading, Empty, PublicNav, Footer } from "./ui";
 import { PasskeysAndGdprPanel } from "./pass05-security-admin";
+import { SecurityActivityLogPanel, SecurityPostureCard } from "./pass14-workspace";
 interface SecurityData {
   development: boolean;
   emailVerified: boolean;
   mfaEnabled: boolean;
   currentSessionId: string;
   recoveryCodesRemaining: number;
+  passkeysCount?: number;
   sessions: { id: string; createdAt: string; expiresAt: string; mfaVerifiedAt: string | null }[];
 }
 function PasswordField({
@@ -126,12 +128,37 @@ export function SecurityScreen() {
       }
     }
   }
+  const [activityRefresh, setActivityRefresh] = useState(0);
+  const otherSessionsCount = state.data
+    ? state.data.sessions.filter((s) => s.id !== state.data!.currentSessionId).length
+    : 0;
+
+  async function revokeOthersQuick() {
+    const res = await action.run(
+      () => api<{ ok: boolean; revoked: number }>("/security/sessions/revoke-others", {}),
+      otherSessionsCount > 0 ? t("p14SecRevokeOthersDone") : t("p14SecRevokeOthersNone"),
+    );
+    if (res) {
+      setActivityRefresh((n) => n + 1);
+      await state.reload();
+    }
+  }
+
   if (state.loading) return <Loading />;
   if (!state.data) return <Notice error message={t("unavailable")} />;
   return (
     <>
       <PageTitle title={t("p2AccountSecurity")} description={t("p2SecurityIntro")} />
       {action.notice && <Notice message={action.notice} error={action.failed} />}
+      <SecurityPostureCard
+        input={{
+          emailVerified: state.data.emailVerified,
+          mfaEnabled: state.data.mfaEnabled,
+          passkeyCount: state.data.passkeysCount ?? 0,
+          recoveryCodesRemaining: state.data.recoveryCodesRemaining,
+          activeSessionsCount: state.data.sessions.length,
+        }}
+      />
       <div className="security-grid">
         <section className="panel">
           <h3>{t("p2EmailVerification")}</h3>
@@ -210,8 +237,19 @@ export function SecurityScreen() {
           </form>
         </section>
         <section className="panel">
-          <h3>{t("p2Sessions")}</h3>
-          <div className="compact-list">
+          <div className="panel-header" style={{ marginBottom: 10 }}>
+            <h3>{t("p2Sessions")}</h3>
+            <button
+              type="button"
+              className="button button-secondary button-small"
+              disabled={action.busy || otherSessionsCount === 0}
+              onClick={() => void revokeOthersQuick()}
+              data-testid="revoke-other-sessions-btn"
+            >
+              {t("p14SecRevokeOthersBtn")}
+            </button>
+          </div>
+          <div className="compact-list security-sessions-scroll">
             {state.data.sessions.map((session) => (
               <div key={session.id}>
                 <span>
@@ -285,6 +323,7 @@ export function SecurityScreen() {
         </form>
       </details>
       <PasskeysAndGdprPanel />
+      <SecurityActivityLogPanel refreshKey={activityRefresh} />
       {state.data.development && (
         <DevMailbox
           messages={mail}

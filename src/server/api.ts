@@ -68,6 +68,8 @@ import {
   recoverMfa,
   securityStatus,
   revokeSessions,
+  revokeOtherSessions,
+  listPersonalSecurityActivity,
   requireAdminMfaSession,
   requireFreshMfa,
 } from "./security/mfa";
@@ -139,7 +141,13 @@ import {
   removeShowcaseItem,
   upsertShowcaseItem,
 } from "./social-promote";
-import { getExploreMarketplace, getLandingShowcase, getPublicDeals } from "./explore";
+import {
+  estimatePublicReachBudget,
+  getExploreMarketplace,
+  getLandingShowcase,
+  getPublicCreatorsDirectory,
+  getPublicDeals,
+} from "./explore";
 import { getPublicCampaignOffer } from "./offers";
 import {
   createPostPlan,
@@ -175,6 +183,7 @@ import { deleteUserAvatar } from "./avatars";
 import {
   exportBrandInquiriesCsv,
   listCreatorBrandInquiries,
+  schedulePostPlanFromInquiry,
   submitBrandInquiry,
   updateBrandInquiryStatus,
 } from "./brand-inquiries";
@@ -186,11 +195,20 @@ import {
   createCreatorShortlist,
   deleteAdvertiserTemplate,
   deleteCreatorShortlist,
+  duplicateAdvertiserTemplate,
+  exportCreatorShortlistCsv,
   listAdvertiserTemplates,
   listCreatorShortlists,
   removeCreatorFromShortlist,
   saveAdvertiserTemplate,
+  updateCreatorShortlist,
 } from "./shortlists";
+import {
+  createCampaignShareReport,
+  getPublicCampaignShareReport,
+  listCampaignShareReports,
+  revokeCampaignShareReport,
+} from "./campaign-reports";
 export async function readJson(request: Request): Promise<unknown> {
   assert(
     request.headers.get("content-type")?.split(";")[0] === "application/json",
@@ -306,6 +324,43 @@ export async function handleApi(request: NextRequest, path: string[]) {
           requestId,
         );
       }
+      if (route === "creators") {
+        await limitRate("creators-dir-ip", ip, 120, 60);
+        const sp = request.nextUrl.searchParams;
+        return response(
+          await getPublicCreatorsDirectory({
+            q: sp.get("q") || undefined,
+            category: sp.get("category") || undefined,
+            country: sp.get("country") || undefined,
+            platform: sp.get("platform") || undefined,
+            verified: sp.get("verified") || undefined,
+            openToBrands: sp.get("openToBrands") || undefined,
+            hasRateCard: sp.get("hasRateCard") || undefined,
+            sort: sp.get("sort") || undefined,
+          }),
+          requestId,
+        );
+      }
+      if (route === "public/reach-estimator") {
+        await limitRate("reach-est-ip", ip, 120, 60);
+        const sp = request.nextUrl.searchParams;
+        return response(
+          await estimatePublicReachBudget({
+            country: sp.get("country") || undefined,
+            category: sp.get("category") || undefined,
+            platform: sp.get("platform") || undefined,
+            verifiedOnly: sp.get("verifiedOnly") || undefined,
+            objective: sp.get("objective") || undefined,
+            budgetMinor: sp.get("budgetMinor") || undefined,
+            unitCostMinor: sp.get("unitCostMinor") || undefined,
+          }),
+          requestId,
+        );
+      }
+      if (path[0] === "public" && path[1] === "reports" && path.length === 3) {
+        await limitRate("public-report-ip", ip, 90, 60);
+        return response(await getPublicCampaignShareReport(path[2]!), requestId);
+      }
       if (route === "landing/showcase") {
         await limitRate("showcase-ip", ip, 120, 60);
         return response(await getLandingShowcase(), requestId);
@@ -333,6 +388,8 @@ export async function handleApi(request: NextRequest, path: string[]) {
           },
           requestId,
         );
+      if (route === "security/activity")
+        return response(await listPersonalSecurityActivity(await requireUser()), requestId);
       if (route === "security/mailbox")
         return response(await developmentMailbox(await requireUser()), requestId);
       if (route === "admin/approvals") {
@@ -407,8 +464,27 @@ export async function handleApi(request: NextRequest, path: string[]) {
       if (route === "advertiser/shortlists") {
         return response(await listCreatorShortlists(await requireUser(), workspaceId), requestId);
       }
+      if (
+        path[0] === "advertiser" &&
+        path[1] === "shortlists" &&
+        path.length === 4 &&
+        path[3] === "export"
+      ) {
+        const { filename, csv } = await exportCreatorShortlistCsv(
+          await requireUser(),
+          path[2]!,
+          workspaceId,
+        );
+        return csvResponse(csv, filename, requestId);
+      }
       if (route === "advertiser/templates") {
         return response(await listAdvertiserTemplates(await requireUser(), workspaceId), requestId);
+      }
+      if (route === "advertiser/reports") {
+        return response(
+          await listCampaignShareReports(await requireUser(), workspaceId),
+          requestId,
+        );
       }
       if (route === "creator/goals") {
         return response(await getCreatorGoalProgress((await requireUser()).id), requestId);
@@ -746,6 +822,13 @@ export async function handleApi(request: NextRequest, path: string[]) {
         path[3] === "status"
       )
         return response(await updateBrandInquiryStatus(user, path[2]!, input), requestId);
+      if (
+        path[0] === "creator" &&
+        path[1] === "inquiries" &&
+        path.length === 4 &&
+        path[3] === "schedule-post"
+      )
+        return response(await schedulePostPlanFromInquiry(user, path[2]!), requestId, 201);
       if (route === "creator/goals")
         return response(await upsertCreatorGoal(user, input), requestId);
       if (route === "creator/goals/claim")
@@ -784,6 +867,16 @@ export async function handleApi(request: NextRequest, path: string[]) {
         return response(await removeWorkspaceMember(user, input), requestId);
       if (route === "advertiser/shortlists")
         return response(await createCreatorShortlist(user, input, workspaceId), requestId, 201);
+      if (
+        path[0] === "advertiser" &&
+        path[1] === "shortlists" &&
+        path.length === 4 &&
+        path[3] === "update"
+      )
+        return response(
+          await updateCreatorShortlist(user, path[2]!, input, workspaceId),
+          requestId,
+        );
       if (
         path[0] === "advertiser" &&
         path[1] === "shortlists" &&
@@ -829,9 +922,29 @@ export async function handleApi(request: NextRequest, path: string[]) {
         path[0] === "advertiser" &&
         path[1] === "templates" &&
         path.length === 4 &&
+        path[3] === "duplicate"
+      )
+        return response(
+          await duplicateAdvertiserTemplate(user, path[2]!, workspaceId),
+          requestId,
+          201,
+        );
+      if (
+        path[0] === "advertiser" &&
+        path[1] === "templates" &&
+        path.length === 4 &&
         path[3] === "delete"
       )
         return response(await deleteAdvertiserTemplate(user, path[2]!, workspaceId), requestId);
+      if (route === "advertiser/reports")
+        return response(await createCampaignShareReport(user, input, workspaceId), requestId, 201);
+      if (
+        path[0] === "advertiser" &&
+        path[1] === "reports" &&
+        path.length === 4 &&
+        path[3] === "revoke"
+      )
+        return response(await revokeCampaignShareReport(user, path[2]!, workspaceId), requestId);
       if (route === "payouts") return response(await requestPayout(user, input), requestId, 201);
       if (path[0] === "admin" && path[1] === "payouts" && path.length === 4 && path[3] === "review")
         return response(await reviewPayout(user, sessionToken, path[2]!, input), requestId);
@@ -911,6 +1024,8 @@ export async function handleApi(request: NextRequest, path: string[]) {
         return response(await recoverMfa(user, sessionToken, input), requestId);
       if (route === "security/sessions/revoke")
         return response(await revokeSessions(user, sessionToken, input), requestId);
+      if (route === "security/sessions/revoke-others")
+        return response(await revokeOtherSessions(user, sessionToken), requestId);
       if (route === "admin/approvals")
         return response(await requestApproval(user, sessionToken, input), requestId, 201);
       if (

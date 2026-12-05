@@ -3,7 +3,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 
 import { usePathname, useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
 import {
   LayoutDashboard,
   Fingerprint,
@@ -26,12 +26,21 @@ import {
   Link2,
   Megaphone,
   Keyboard,
+  Rows3,
+  ChevronRight,
 } from "lucide-react";
 import { useLocale } from "@/i18n/provider";
 import { type MessageKey } from "@/i18n/messages";
 import { api, minorMoney, ruNumber } from "@/lib/api";
 import { useResource } from "@/lib/hooks";
 import { type User, type Dashboard, type RuvoraEvent } from "@/lib/types";
+import {
+  classifyEventLifecycle,
+  filterEventsByLifecycle,
+  normalizeDensity,
+  type EventLifecycleFilter,
+  type WorkspaceDensity,
+} from "@/lib/pass14";
 import {
   AvatarBadge,
   Brand,
@@ -47,27 +56,34 @@ import {
 } from "./ui";
 import { ProfileForm } from "./auth";
 import { AppContext, useDashboard } from "./app-context";
-import {
-  ActivityDisputePanel,
-  EmbeddableWidgetCard,
-  WalletPayoutsAndStatementPanel,
-} from "./pass05-creator";
-import { MediaKitAndLinksPanel, MobileBottomNav, PwaInstallBanner } from "./pwa-mobile";
+import { ActivityDisputePanel, WalletPayoutsAndStatementPanel } from "./pass05-creator";
+import { MobileBottomNav, PwaInstallBanner } from "./pwa-mobile";
 import { NotificationPrefsPanel } from "./pass08-retention";
-import { CreatorAnalytics } from "./growth";
 import { ProfileModulesEditor } from "./profile-modules";
 import { NotificationsBell } from "./notifications-bell";
 import { CommandPalette } from "./pass10-command-palette";
-import { BrandInquiriesInboxPanel, OverviewCockpit } from "./pass12-cockpit";
+import { OverviewCockpit } from "./pass12-cockpit";
 import { WalletBreakdownCharts } from "./pass13-wallet-events";
 import { KeyboardShortcutsController } from "./pass13-shortcuts";
-import {
-  AudienceVerificationCard,
-  CreatorPromoCodesPanel,
-  ReliabilityAndQuests,
-  WalletCyclePanel,
-} from "./pass04-creator";
+import { ReliabilityAndQuests, WalletCyclePanel } from "./pass04-creator";
+import { EventsFilterStrip } from "./pass14-public";
 
+const CreatorInquiriesTab = dynamic(
+  () => import("./creator/CreatorInquiriesTab").then((m) => m.CreatorInquiriesTab),
+  { loading: () => <Skeleton rows={2} /> },
+);
+const CreatorAudienceTab = dynamic(
+  () => import("./creator/CreatorAudienceTab").then((m) => m.CreatorAudienceTab),
+  { loading: () => <Skeleton rows={2} /> },
+);
+const CreatorMonetizationTab = dynamic(
+  () => import("./creator/CreatorMonetizationTab").then((m) => m.CreatorMonetizationTab),
+  { loading: () => <Skeleton rows={2} /> },
+);
+const CreatorAnalyticsTab = dynamic(
+  () => import("./creator/CreatorAnalyticsTab").then((m) => m.CreatorAnalyticsTab),
+  { loading: () => <Skeleton rows={2} /> },
+);
 const PromoteHubScreen = dynamic(() => import("./pass06-promote").then((m) => m.PromoteHubScreen), {
   loading: () => <Skeleton rows={3} />,
 });
@@ -101,6 +117,31 @@ interface NavGroup {
   items: NavItem[];
 }
 
+const DENSITY_EVENT = "ruvora-density-change";
+
+function subscribeDensity(onStoreChange: () => void) {
+  if (typeof window === "undefined") return () => {};
+  const handler = () => onStoreChange();
+  window.addEventListener("storage", handler);
+  window.addEventListener(DENSITY_EVENT, handler);
+  return () => {
+    window.removeEventListener("storage", handler);
+    window.removeEventListener(DENSITY_EVENT, handler);
+  };
+}
+
+function getDensitySnapshot(): WorkspaceDensity {
+  try {
+    return normalizeDensity(window.localStorage.getItem("ruvora_density"));
+  } catch {
+    return "comfort";
+  }
+}
+
+function getDensityServerSnapshot(): WorkspaceDensity {
+  return "comfort";
+}
+
 export function AppShell({
   children,
   user,
@@ -115,8 +156,23 @@ export function AppShell({
   const router = useRouter();
   const [menu, setMenu] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const density = useSyncExternalStore(
+    subscribeDensity,
+    getDensitySnapshot,
+    getDensityServerSnapshot,
+  );
   const resource = useResource<Dashboard>("/dashboard");
   const badges = resource.data?.navBadges;
+
+  function toggleDensity() {
+    const next: WorkspaceDensity = density === "comfort" ? "compact" : "comfort";
+    try {
+      window.localStorage.setItem("ruvora_density", next);
+      window.dispatchEvent(new Event(DENSITY_EVENT));
+    } catch {
+      // Ignore storage access restrictions
+    }
+  }
 
   const navGroups: NavGroup[] = [
     {
@@ -198,7 +254,7 @@ export function AppShell({
   const activeUser = resource.data?.user ?? user;
   return (
     <AppContext.Provider value={{ data: resource.data, reload: resource.reload }}>
-      <div className="app-layout">
+      <div className="app-layout" data-density={density}>
         <aside className={`sidebar ${menu ? "sidebar-open" : ""}`}>
           <Brand />
           <nav className="side-nav" aria-label={t("menu")}>
@@ -254,13 +310,31 @@ export function AppShell({
             >
               {menu ? <X size={19} /> : <Menu size={19} />}
             </button>
-            <span>{t(current)}</span>
+            <nav className="app-breadcrumbs" aria-label="Breadcrumb" data-testid="app-breadcrumbs">
+              <Link href="/app" className="breadcrumb-root">
+                {t("p14BreadcrumbRoot")}
+              </Link>
+              <ChevronRight size={13} aria-hidden="true" />
+              <span className="breadcrumb-current">{t(current)}</span>
+            </nav>
             <div className="topbar-actions">
               <CommandPalette
                 user={activeUser}
                 campaigns={resource.data?.campaigns ?? []}
                 paletteMeta={resource.data?.paletteMeta}
               />
+              <button
+                type="button"
+                className={`density-toggle-btn ${density === "compact" ? "is-compact" : ""}`}
+                title={t("p14DensityToggleLabel")}
+                aria-label={t("p14DensityToggleLabel")}
+                aria-pressed={density === "compact"}
+                data-testid="table-density-toggle"
+                onClick={toggleDensity}
+              >
+                <Rows3 size={14} />
+                <span>{t(density === "compact" ? "p14DensityCompact" : "p14DensityComfort")}</span>
+              </button>
               <button
                 type="button"
                 className="icon-button shortcuts-trigger-btn"
@@ -392,18 +466,62 @@ function OverviewScreen({ data, reload }: { data: Dashboard; reload: () => Promi
     </>
   );
 }
+type CreatorTabKey = "inquiries" | "audience" | "monetization" | "analytics";
+const CREATOR_TABS: readonly CreatorTabKey[] = [
+  "inquiries",
+  "audience",
+  "monetization",
+  "analytics",
+];
+
+function parseCreatorTab(raw: string | null): CreatorTabKey {
+  return raw && (CREATOR_TABS as readonly string[]).includes(raw)
+    ? (raw as CreatorTabKey)
+    : "inquiries";
+}
+
 function CreatorScreen({ data, reload }: { data: Dashboard; reload: () => Promise<void> }) {
   const { t, locale } = useLocale();
+  const [activeTab, setActiveTab] = useState<CreatorTabKey>(() => {
+    if (typeof window === "undefined") return "inquiries";
+    return parseCreatorTab(new URLSearchParams(window.location.search).get("tab"));
+  });
+
+  function switchTab(next: CreatorTabKey) {
+    setActiveTab(next);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      url.searchParams.set("tab", next);
+      window.history.replaceState(null, "", url.pathname + url.search);
+    }
+  }
+
   const creatorRU = data.rewardUnits
     .filter((r) => r.state === "VALIDATED" && r.category === "CREATOR")
     .reduce((sum, r) => sum + BigInt(r._sum.amountMicros || 0), 0n);
   const audienceVerified = data.user.audienceStatus === "VERIFIED";
+  const pendingInquiries = data.navBadges?.pendingBrandInquiries ?? 0;
+
+  const tabs: { key: CreatorTabKey; labelKey: MessageKey; badge?: number }[] = [
+    { key: "inquiries", labelKey: "p14CreatorTabInquiries", badge: pendingInquiries },
+    { key: "audience", labelKey: "p14CreatorTabAudience" },
+    { key: "monetization", labelKey: "p14CreatorTabMonetization" },
+    { key: "analytics", labelKey: "p14CreatorTabAnalytics" },
+  ];
+
   return (
     <>
       <PageTitle title={t("creatorStudio")} description={t("creatorIntro")}>
-        <ButtonLink href={`/@${data.user.handle}`} small secondary>
-          {t("openProfile")}
-        </ButtonLink>
+        <div className="button-row">
+          {data.user.handle && (
+            <ButtonLink href={`/media-kit/${encodeURIComponent(data.user.handle)}`} small secondary>
+              {t("p14CreatorsOpenMediaKit")}
+            </ButtonLink>
+          )}
+          <ButtonLink href={`/@${data.user.handle}`} small secondary>
+            {t("openProfile")}
+          </ButtonLink>
+        </div>
       </PageTitle>
       <div className="stats-grid">
         <Stat
@@ -426,59 +544,35 @@ function CreatorScreen({ data, reload }: { data: Dashboard; reload: () => Promis
           icon={<CircleDollarSign />}
         />
       </div>
-      <BrandInquiriesInboxPanel
-        onChanged={() => void reload()}
-        creatorName={data.user.displayName}
-        creatorHandle={data.user.handle}
-      />
-      <AudienceVerificationCard data={data} reload={reload} />
-      <MediaKitAndLinksPanel handle={data.user.handle} customLinks={data.user.customLinks ?? []} />
-      <CreatorPromoCodesPanel handle={data.user.handle} />
-      <EmbeddableWidgetCard handle={data.user.handle} />
-      <CreatorAnalytics />
-      <div className="profile-studio-card">
-        <div>
-          <Eyebrow>{t("publicLink")}</Eyebrow>
-          <h2>@{data.user.handle}</h2>
-          <p>{t("linkDescriptionLabel")}</p>
-          <ButtonLink href="/app/settings" small>
-            {t("manageProfile")}
-          </ButtonLink>
-        </div>
-        <Orb size={250} loading="eager" sizes="(max-width: 760px) 270px, 250px" />
-      </div>
-      <div className="dashboard-grid">
-        <section className="panel">
-          <h3>{t("eligibility")}</h3>
-          <p className="panel-description">
-            {t(data.eligibility.creatorEligible ? "eligible" : "notEligible")}
-          </p>
-          <div className="progress-track">
-            <span
-              style={{
-                width: `${Math.min(100, (data.user.followers / data.eligibility.followerThreshold) * 100)}%`,
-              }}
-            />
-          </div>
-          <p className="panel-description number">
-            {data.user.followers} / {data.eligibility.followerThreshold} · {t("followers")}
-          </p>
-          <p className="field-hint">{t("heroDisclaimer")}</p>
-        </section>
-        <section className="panel">
-          <h3>{t("activeEvents")}</h3>
-          <p className="panel-description">{t("eventDescription")}</p>
-          <ButtonLink href="/app/events" secondary small>
-            {t("eventLink")}
-          </ButtonLink>
-        </section>
-      </div>
-      <section className="panel">
-        <div className="panel-header">
-          <h3>{t("recentActivity")}</h3>
-        </div>
-        <ActivityTable items={data.activities} />
-      </section>
+
+      <nav
+        className="promote-tabs creator-tabs"
+        role="tablist"
+        aria-label={t("creatorStudio")}
+        data-testid="creator-tabs"
+      >
+        {tabs.map((tab) => (
+          <button
+            key={tab.key}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === tab.key}
+            className={`promote-tab ${activeTab === tab.key ? "is-active" : ""}`}
+            onClick={() => switchTab(tab.key)}
+            data-testid={`creator-tab-${tab.key}`}
+          >
+            <span>{t(tab.labelKey)}</span>
+            {typeof tab.badge === "number" && tab.badge > 0 && (
+              <span className="side-nav-badge">{tab.badge}</span>
+            )}
+          </button>
+        ))}
+      </nav>
+
+      {activeTab === "inquiries" && <CreatorInquiriesTab data={data} reload={reload} />}
+      {activeTab === "audience" && <CreatorAudienceTab data={data} reload={reload} />}
+      {activeTab === "monetization" && <CreatorMonetizationTab data={data} />}
+      {activeTab === "analytics" && <CreatorAnalyticsTab data={data} />}
     </>
   );
 }
@@ -679,16 +773,35 @@ function ActivityScreen({ data }: { data: Dashboard }) {
 function AppEvents() {
   const { t } = useLocale();
   const result = useResource<{ events: RuvoraEvent[] }>("/events");
+  const [filter, setFilter] = useState<EventLifecycleFilter>("ALL");
+  const [query, setQuery] = useState("");
+  const allEvents = result.data?.events ?? [];
+  const counts: Record<EventLifecycleFilter, number> = {
+    ALL: allEvents.length,
+    ACTIVE: allEvents.filter((ev) => classifyEventLifecycle(ev) === "ACTIVE").length,
+    UPCOMING: allEvents.filter((ev) => classifyEventLifecycle(ev) === "UPCOMING").length,
+    ENDED: allEvents.filter((ev) => classifyEventLifecycle(ev) === "ENDED").length,
+  };
+  const visible = filterEventsByLifecycle(allEvents, filter, query);
   return (
     <>
       <PageTitle title={t("navEvents")} description={t("eventDescription")} />
+      {!result.loading && !result.error && (
+        <EventsFilterStrip
+          filter={filter}
+          onFilterChange={setFilter}
+          query={query}
+          onQueryChange={setQuery}
+          counts={counts}
+        />
+      )}
       {result.loading ? (
         <Loading />
       ) : result.error ? (
         <Notice error message={t("unavailable")} />
-      ) : result.data?.events.length ? (
+      ) : visible.length ? (
         <div className="events-grid">
-          {result.data.events.map((e) => (
+          {visible.map((e) => (
             <EventCard key={e.id} event={e} />
           ))}
         </div>

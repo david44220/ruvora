@@ -94,6 +94,14 @@ export function CommandPalette({
         keywords: ["deals", "promo", "codes", "bons plans", "reduction"],
       },
       {
+        id: "nav-creators-dir",
+        section: "nav",
+        label: t("p14CmdActionOpenCreators"),
+        subtitle: "/creators",
+        href: "/creators",
+        keywords: ["creators", "createurs", "directory", "annuaire", "media kit"],
+      },
+      {
         id: "nav-wallet",
         section: "nav",
         label: t("rewards"),
@@ -210,14 +218,24 @@ export function CommandPalette({
       });
     }
     if (user.handle) {
-      list.push({
-        id: "nav-public-profile",
-        section: "nav",
-        label: `${t("openProfile")} (@${user.handle})`,
-        subtitle: `/@${user.handle}`,
-        href: `/@${user.handle}`,
-        keywords: ["bio", "link", "public", user.handle],
-      });
+      list.push(
+        {
+          id: "nav-public-profile",
+          section: "nav",
+          label: `${t("openProfile")} (@${user.handle})`,
+          subtitle: `/@${user.handle}`,
+          href: `/@${user.handle}`,
+          keywords: ["bio", "link", "public", user.handle],
+        },
+        {
+          id: "nav-web-mediakit",
+          section: "nav",
+          label: `${t("p14CmdActionOpenWebMediaKit")} (@${user.handle})`,
+          subtitle: `/media-kit/${user.handle}`,
+          href: `/media-kit/${user.handle}`,
+          keywords: ["media kit", "mediakit", "tarifs", "rate card", user.handle],
+        },
+      );
     }
 
     // Quick Actions (Pass 12 v2)

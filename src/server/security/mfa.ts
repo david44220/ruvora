@@ -330,6 +330,9 @@ export async function securityStatus(user: User, token?: string) {
       recoveryCodesRemaining: await tx.mfaRecoveryCode.count({
         where: { userId: user.id, consumedAt: null },
       }),
+      passkeysCount: await tx.passkeyCredential.count({
+        where: { userId: user.id },
+      }),
       sessions,
     };
   });
@@ -360,6 +363,78 @@ export async function revokeSessions(user: User, token: string | undefined, inpu
     });
     return { ok: true, revoked: result.count };
   });
+}
+
+/**
+ * 1-click revoke of all active sessions belonging to the authenticated user EXCEPT the current session.
+ * Audited in AuditLog; current session stays signed in.
+ */
+export async function revokeOtherSessions(user: User, token: string | undefined) {
+  await limitRate("session-revoke-others", user.id, 15, 900);
+  return atomic(async (tx) => {
+    const current = await liveSession(tx, user, token);
+    const result = await tx.session.deleteMany({
+      where: {
+        userId: user.id,
+        id: { not: current.id },
+      },
+    });
+    await tx.auditLog.create({
+      data: {
+        actorId: user.id,
+        action: "SESSIONS_REVOKED_OTHERS",
+        targetId: user.id,
+        details: { count: result.count },
+      },
+    });
+    return { ok: true, revoked: result.count };
+  });
+}
+
+const SAFE_PERSONAL_SECURITY_ACTIONS = [
+  "USER_REGISTERED",
+  "LOGIN",
+  "LOGOUT",
+  "PASSWORD_CHANGED",
+  "PASSWORD_RESET",
+  "EMAIL_VERIFIED",
+  "MFA_ENROLLMENT_STARTED",
+  "MFA_ENABLED",
+  "SESSION_MFA_VERIFIED",
+  "MFA_RECOVERED_SESSIONS_REVOKED",
+  "SESSIONS_REVOKED",
+  "SESSIONS_REVOKED_OTHERS",
+  "PASSKEY_REGISTERED",
+  "PASSKEY_AUTHENTICATED",
+  "PASSKEY_DELETED",
+  "GDPR_ACCOUNT_ANONYMIZED",
+] as const;
+
+/**
+ * Scoped, sanitized personal security activity log for the currently authenticated user.
+ * Never exposes internal admin notes, tokens, or other users' details.
+ */
+export async function listPersonalSecurityActivity(user: User) {
+  const rows = await db.auditLog.findMany({
+    where: {
+      action: { in: [...SAFE_PERSONAL_SECURITY_ACTIONS] },
+      OR: [{ actorId: user.id }, { targetId: user.id }],
+    },
+    orderBy: { createdAt: "desc" },
+    take: 25,
+    select: {
+      id: true,
+      action: true,
+      createdAt: true,
+    },
+  });
+  return {
+    events: rows.map((row) => ({
+      id: row.id,
+      action: row.action,
+      createdAt: row.createdAt.toISOString(),
+    })),
+  };
 }
 export function developmentTotpSecret(userId: string): string {
   assertDevelopment("Seeded authenticators");

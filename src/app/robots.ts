@@ -7,7 +7,17 @@ export default function robots(): MetadataRoute.Robots {
     rules: [
       {
         userAgent: "*",
-        allow: ["/", "/explore", "/deals", "/events", "/offers", "/c", "/@"],
+        allow: [
+          "/",
+          "/explore",
+          "/deals",
+          "/creators",
+          "/media-kit",
+          "/events",
+          "/offers",
+          "/c",
+          "/@",
+        ],
         disallow: [
           "/app",
           "/admin",
@@ -15,6 +25,7 @@ export default function robots(): MetadataRoute.Robots {
           "/go",
           "/go-card",
           "/embed",
+          "/reports",
           "/login",
           "/register",
           "/onboarding",

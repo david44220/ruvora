@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { messages } from "@/i18n/messages";
+import { getCurrentUser } from "@/server/auth";
 import { getExploreMarketplace } from "@/server/explore";
 import { ExploreMarketplace } from "@/components/pass07-explore";
 
@@ -29,6 +30,6 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function ExplorePage() {
-  const initialData = await getExploreMarketplace();
-  return <ExploreMarketplace initialData={initialData} />;
+  const [initialData, user] = await Promise.all([getExploreMarketplace(), getCurrentUser()]);
+  return <ExploreMarketplace initialData={initialData} initialSignedIn={Boolean(user)} />;
 }

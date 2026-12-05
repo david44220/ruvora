@@ -180,6 +180,8 @@ model User {
   creatorShortlists            CreatorShortlist[]         @relation("ShortlistOwner")
   shortlistMemberships         CreatorShortlistItem[]     @relation("ShortlistCreator")
   advertiserTemplates          AdvertiserCampaignTemplate[]
+  campaignShareReports         CampaignShareReport[]      @relation("CampaignReportOwner")
+  createdCampaignReports       CampaignShareReport[]      @relation("CampaignReportCreator")
 }
 
 model Session {
@@ -256,6 +258,7 @@ model Campaign {
   collectionItems         CreatorCollectionItem[]
   savedBy                 SavedCampaign[]
   audienceBroadcasts      AudienceBroadcast[]
+  shareReports            CampaignShareReport[]
 
   @@index([state, startAt, endAt])
   @@index([advertiserId, createdAt])
@@ -1221,18 +1224,21 @@ model SavedCampaign {
 }
 
 model BrandInquiry {
-  id                     String   @id @default(cuid())
+  id                     String    @id @default(cuid())
   creatorId              String
   brandName              String
   contactEmailCiphertext String
-  network                String   @default("Multi")
-  budgetRange            String   @default("CUSTOM")
+  network                String    @default("Multi")
+  budgetRange            String    @default("CUSTOM")
   message                String
-  status                 String   @default("NEW")
-  creatorNote            String   @default("")
-  createdAt              DateTime @default(now())
-  updatedAt              DateTime @updatedAt
-  creator                User     @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  status                 String    @default("NEW")
+  creatorNote            String    @default("")
+  agreedEstimateLabel    String    @default("")
+  followUpAt             DateTime?
+  linkedPostPlanId       String?
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+  creator                User      @relation(fields: [creatorId], references: [id], onDelete: Cascade)
 
   @@index([creatorId, status, createdAt])
 }
@@ -1299,4 +1305,26 @@ model AdvertiserCampaignTemplate {
   owner                User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
 
   @@index([ownerId, updatedAt])
+}
+
+model CampaignShareReport {
+  id            String    @id @default(cuid())
+  campaignId    String
+  ownerId       String
+  createdById   String
+  label         String    @default("")
+  tokenHash     String    @unique
+  tokenPrefix   String
+  includeBudget Boolean   @default(true)
+  expiresAt     DateTime?
+  revokedAt     DateTime?
+  viewCount     Int       @default(0)
+  lastViewedAt  DateTime?
+  createdAt     DateTime  @default(now())
+  campaign      Campaign  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  owner         User      @relation("CampaignReportOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  createdBy     User      @relation("CampaignReportCreator", fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@index([ownerId, createdAt])
+  @@index([campaignId, revokedAt])
 }

@@ -12,6 +12,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${origin}/`, lastModified: now, changeFrequency: "daily", priority: 1 },
     { url: `${origin}/explore`, lastModified: now, changeFrequency: "hourly", priority: 0.9 },
     { url: `${origin}/deals`, lastModified: now, changeFrequency: "hourly", priority: 0.9 },
+    { url: `${origin}/creators`, lastModified: now, changeFrequency: "hourly", priority: 0.9 },
     { url: `${origin}/events`, lastModified: now, changeFrequency: "daily", priority: 0.8 },
     { url: `${origin}/privacy`, lastModified: now, changeFrequency: "monthly", priority: 0.3 },
     { url: `${origin}/terms`, lastModified: now, changeFrequency: "monthly", priority: 0.3 },
@@ -27,7 +28,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
           onboarded: true,
           ...(dev ? {} : { isDemo: false }),
         },
-        select: { handle: true, updatedAt: true },
+        select: { handle: true, updatedAt: true, directoryOptIn: true },
         orderBy: { updatedAt: "desc" },
         take: 300,
       }),
@@ -80,6 +81,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         changeFrequency: "weekly",
         priority: 0.7,
       });
+      if (p.directoryOptIn) {
+        base.push({
+          url: `${origin}/media-kit/${encodeURIComponent(p.handle)}`,
+          lastModified: p.updatedAt,
+          changeFrequency: "weekly",
+          priority: 0.65,
+        });
+      }
     }
     for (const c of campaigns) {
       base.push({

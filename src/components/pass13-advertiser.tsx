@@ -4,6 +4,10 @@ import { useEffect, useState } from "react";
 import {
   ArrowUpRight,
   BookmarkPlus,
+  Check,
+  Copy,
+  Download,
+  Edit3,
   Flame,
   FolderHeart,
   Layers,
@@ -106,6 +110,9 @@ export function CreatorShortlistsPanel({
   const [loading, setLoading] = useState(true);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editDesc, setEditDesc] = useState("");
   const [selectedCampaignId, setSelectedCampaignId] = useState("");
   const [inviteMessage, setInviteMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -160,6 +167,25 @@ export function CreatorShortlistsPanel({
       setDescription("");
       setNotice(t("p13ShortlistCreated"));
       showToast(t("p13ShortlistCreated"), "success");
+      await reload();
+    } catch (ex) {
+      setError(errorMessage(ex instanceof ApiError ? ex.code : "REQUEST_FAILED", locale));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleUpdate(id: string) {
+    if (!editName.trim()) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await api(`/advertiser/shortlists/${encodeURIComponent(id)}/update${wsQuery}`, {
+        name: editName.trim(),
+        description: editDesc.trim(),
+      });
+      setEditingId(null);
+      showToast(t("p14ShortlistUpdatedToast"), "success");
       await reload();
     } catch (ex) {
       setError(errorMessage(ex instanceof ApiError ? ex.code : "REQUEST_FAILED", locale));
@@ -298,14 +324,75 @@ export function CreatorShortlistsPanel({
           {shortlists.map((list) => (
             <article key={list.id} className="shortlist-card" data-testid={`shortlist-${list.id}`}>
               <div className="shortlist-card-head">
-                <div>
-                  <strong>{list.name}</strong>
-                  {list.description && <p className="muted-copy">{list.description}</p>}
-                </div>
+                {editingId === list.id ? (
+                  <div className="shortlist-inline-edit">
+                    <input
+                      type="text"
+                      maxLength={80}
+                      value={editName}
+                      onChange={(e) => setEditName(e.target.value)}
+                      data-testid={`shortlist-edit-name-${list.id}`}
+                    />
+                    <input
+                      type="text"
+                      maxLength={240}
+                      value={editDesc}
+                      onChange={(e) => setEditDesc(e.target.value)}
+                      placeholder={t("p13ShortlistDescLabel")}
+                    />
+                    <div className="button-row">
+                      <button
+                        type="button"
+                        className="button button-small"
+                        disabled={busy}
+                        onClick={() => void handleUpdate(list.id)}
+                        data-testid={`shortlist-save-edit-${list.id}`}
+                      >
+                        <Check size={13} />
+                        {t("p14ShortlistSaveBtn")}
+                      </button>
+                      <button
+                        type="button"
+                        className="button button-small button-secondary"
+                        onClick={() => setEditingId(null)}
+                      >
+                        {t("close")}
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div>
+                    <strong>{list.name}</strong>
+                    {list.description && <p className="muted-copy">{list.description}</p>}
+                  </div>
+                )}
                 <div className="button-row">
                   <span className="pill-tag">
                     <Users size={12} /> {list.items.length} {t("p13ShortlistMembersCount")}
                   </span>
+                  <a
+                    href={`/api/advertiser/shortlists/${encodeURIComponent(list.id)}/export${wsQuery}`}
+                    download
+                    className="button button-small button-secondary"
+                    title={t("p14ShortlistExportCsv")}
+                    data-testid={`export-shortlist-csv-${list.id}`}
+                  >
+                    <Download size={13} />
+                  </a>
+                  <button
+                    type="button"
+                    className="button button-small button-secondary"
+                    disabled={busy}
+                    onClick={() => {
+                      setEditingId(list.id);
+                      setEditName(list.name);
+                      setEditDesc(list.description);
+                    }}
+                    aria-label={t("p14ShortlistEditBtn")}
+                    data-testid={`edit-shortlist-${list.id}`}
+                  >
+                    <Edit3 size={13} />
+                  </button>
                   <button
                     type="button"
                     className="button button-small button-secondary"
@@ -536,6 +623,20 @@ export function AdvertiserPersonalTemplatesPanel({
     }
   }
 
+  async function handleDuplicate(id: string) {
+    setBusy(true);
+    setError(null);
+    try {
+      await api(`/advertiser/templates/${encodeURIComponent(id)}/duplicate${wsQuery}`, {});
+      showToast(t("p14TemplateDuplicatedToast"), "success");
+      await reload();
+    } catch (ex) {
+      setError(errorMessage(ex instanceof ApiError ? ex.code : "REQUEST_FAILED", locale));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function handleDelete(id: string) {
     setBusy(true);
     try {
@@ -625,6 +726,16 @@ export function AdvertiserPersonalTemplatesPanel({
                     {t("p13PersonalTplApply")}
                   </button>
                 )}
+                <button
+                  type="button"
+                  className="button button-small button-secondary"
+                  disabled={busy}
+                  onClick={() => void handleDuplicate(tpl.id)}
+                  data-testid={`duplicate-personal-tpl-${tpl.id}`}
+                >
+                  <Copy size={13} />
+                  {t("p14TemplateDuplicateBtn")}
+                </button>
                 <button
                   type="button"
                   className="button button-small button-secondary"

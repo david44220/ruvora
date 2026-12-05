@@ -169,3 +169,22 @@ export function buildDealsItemListJsonLd(input: {
     })),
   };
 }
+
+export function buildCreatorsItemListJsonLd(input: {
+  origin: string;
+  items: { handle: string; displayName: string; category?: string | null }[];
+}) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    name: "Ruvora Verified Creators Directory",
+    url: `${input.origin}/creators`,
+    numberOfItems: input.items.length,
+    itemListElement: input.items.slice(0, 30).map((item, idx) => ({
+      "@type": "ListItem",
+      position: idx + 1,
+      name: `${item.displayName} (@${item.handle})${item.category ? ` · ${item.category}` : ""}`,
+      url: `${input.origin}/@${encodeURIComponent(item.handle)}`,
+    })),
+  };
+}

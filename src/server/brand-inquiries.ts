@@ -9,6 +9,8 @@ import { openSecret, sealSecret, validateEncryptionKey } from "./security/crypto
 import { notifyUser } from "./notifications";
 import { buildCsv } from "./export";
 
+import { BRAND_INQUIRY_STATUSES } from "../lib/pass14";
+
 export const BUDGET_RANGES = ["UNDER_500", "500_2000", "2000_5000", "OVER_5000", "CUSTOM"] as const;
 
 const submitInquirySchema = z
@@ -24,15 +26,36 @@ const submitInquirySchema = z
   })
   .strict();
 
+const optionalFollowUpDate = z
+  .union([z.iso.datetime(), z.string().regex(/^\d{4}-\d{2}-\d{2}$/), z.literal(""), z.null()])
+  .optional()
+  .transform((v) => {
+    if (v === undefined) return undefined;
+    if (v === null || v === "") return null;
+    return v.length === 10 ? new Date(`${v}T10:00:00.000Z`) : new Date(v);
+  });
+
 const updateInquirySchema = z
   .object({
-    status: z.enum(["NEW", "REPLIED", "ARCHIVED"]),
+    status: z.enum(BRAND_INQUIRY_STATUSES),
     creatorNote: z.string().trim().max(500).optional(),
+    agreedEstimateLabel: z.string().trim().max(120).optional(),
+    followUpAt: optionalFollowUpDate,
   })
   .strict();
 
 function inquiryAad(creatorId: string, inquiryId: string): string {
   return `brand-inquiry-email:${creatorId}:${inquiryId}`;
+}
+
+function mapNetworkToSocialChannel(network: string): string {
+  const n = network.toLowerCase();
+  if (n.includes("tiktok")) return "TIKTOK_BIO";
+  if (n.includes("youtube")) return "YOUTUBE_DESCRIPTION";
+  if (n.includes("twitch")) return "TWITCH_PANEL";
+  if (n.includes("discord")) return "DISCORD_COMMUNITY";
+  if (n.includes("x") || n.includes("twitter")) return "X_POST";
+  return "INSTAGRAM_STORY";
 }
 
 /**
@@ -127,6 +150,9 @@ export async function listCreatorBrandInquiries(user: User) {
         message: row.message,
         status: row.status,
         creatorNote: row.creatorNote,
+        agreedEstimateLabel: row.agreedEstimateLabel,
+        followUpAt: row.followUpAt?.toISOString() ?? null,
+        linkedPostPlanId: row.linkedPostPlanId,
         createdAt: row.createdAt.toISOString(),
         updatedAt: row.updatedAt.toISOString(),
       };
@@ -134,7 +160,7 @@ export async function listCreatorBrandInquiries(user: User) {
   };
 }
 
-/** Updates inquiry workflow status (NEW -> REPLIED -> ARCHIVED) for the creator owner. */
+/** Updates inquiry CRM V3 stage, private note, agreed indicative estimate, and follow-up date. */
 export async function updateBrandInquiryStatus(user: User, inquiryId: string, input: unknown) {
   const value = updateInquirySchema.parse(input);
   const existing = await db.brandInquiry.findUnique({ where: { id: inquiryId } });
@@ -150,6 +176,10 @@ export async function updateBrandInquiryStatus(user: User, inquiryId: string, in
     data: {
       status: value.status,
       ...(value.creatorNote !== undefined ? { creatorNote: value.creatorNote } : {}),
+      ...(value.agreedEstimateLabel !== undefined
+        ? { agreedEstimateLabel: value.agreedEstimateLabel }
+        : {}),
+      ...(value.followUpAt !== undefined ? { followUpAt: value.followUpAt } : {}),
     },
   });
 
@@ -157,7 +187,93 @@ export async function updateBrandInquiryStatus(user: User, inquiryId: string, in
     id: updated.id,
     status: updated.status,
     creatorNote: updated.creatorNote,
+    agreedEstimateLabel: updated.agreedEstimateLabel,
+    followUpAt: updated.followUpAt?.toISOString() ?? null,
+    linkedPostPlanId: updated.linkedPostPlanId,
     updatedAt: updated.updatedAt.toISOString(),
+  };
+}
+
+/**
+ * 1-click conversion from a Brand Inquiry to a pre-filled CreatorPostPlan entry in Post Planner.
+ * Idempotent if already linked to an existing post plan. Strictly 0 EUR / 0 RU.
+ */
+export async function schedulePostPlanFromInquiry(user: User, inquiryId: string) {
+  const existing = await db.brandInquiry.findUnique({ where: { id: inquiryId } });
+  assert(
+    existing && existing.creatorId === user.id,
+    "INQUIRY_NOT_FOUND",
+    "This collaboration inquiry could not be found.",
+    404,
+  );
+
+  if (existing.linkedPostPlanId) {
+    const existingPlan = await db.creatorPostPlan.findUnique({
+      where: { id: existing.linkedPostPlanId },
+    });
+    if (existingPlan && existingPlan.userId === user.id) {
+      return {
+        alreadyScheduled: true,
+        postPlan: {
+          id: existingPlan.id,
+          title: existingPlan.title,
+          socialChannel: existingPlan.socialChannel,
+          scheduledFor: existingPlan.scheduledFor.toISOString(),
+          status: existingPlan.status,
+        },
+        linkedPostPlanId: existingPlan.id,
+      };
+    }
+  }
+
+  const count = await db.creatorPostPlan.count({ where: { userId: user.id } });
+  assert(count < 100, "POST_PLAN_LIMIT", "Maximum 100 scheduled posts reached.", 409);
+
+  const scheduledFor =
+    existing.followUpAt && existing.followUpAt.getTime() > Date.now()
+      ? existing.followUpAt
+      : new Date(Date.now() + 3 * 86_400_000);
+
+  const title = `${existing.brandName} · ${existing.network}`.slice(0, 120);
+  const noteParts = [
+    existing.agreedEstimateLabel ? `Scope: ${existing.agreedEstimateLabel}` : null,
+    existing.creatorNote || existing.message.slice(0, 220),
+  ].filter(Boolean);
+
+  const plan = await db.creatorPostPlan.create({
+    data: {
+      userId: user.id,
+      socialChannel: mapNetworkToSocialChannel(existing.network),
+      title,
+      scheduledFor,
+      status: "PLANNED",
+      note: noteParts.join(" — ").slice(0, 400),
+      checklist: {
+        linkReady: false,
+        codeCopied: false,
+        disclosureIncluded: true,
+      },
+    },
+  });
+
+  await db.brandInquiry.update({
+    where: { id: existing.id },
+    data: {
+      linkedPostPlanId: plan.id,
+      ...(existing.status === "NEW" || existing.status === "REPLIED" ? { status: "ACCEPTED" } : {}),
+    },
+  });
+
+  return {
+    alreadyScheduled: false,
+    postPlan: {
+      id: plan.id,
+      title: plan.title,
+      socialChannel: plan.socialChannel,
+      scheduledFor: plan.scheduledFor.toISOString(),
+      status: plan.status,
+    },
+    linkedPostPlanId: plan.id,
   };
 }
 
@@ -174,6 +290,8 @@ export async function exportBrandInquiriesCsv(user: User): Promise<string> {
       "status",
       "message",
       "creator_note",
+      "agreed_estimate",
+      "follow_up_at",
       "created_at",
     ],
     inquiries.map((inq) => [
@@ -185,6 +303,8 @@ export async function exportBrandInquiriesCsv(user: User): Promise<string> {
       inq.status,
       inq.message,
       inq.creatorNote,
+      inq.agreedEstimateLabel,
+      inq.followUpAt ?? "",
       inq.createdAt,
     ]),
   );
