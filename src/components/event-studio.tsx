@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRef, useState, type FormEvent } from "react";
-import { Plus, ArrowUpRight, Trophy, Wallet, CalendarDays } from "lucide-react";
+import { Plus, ArrowUpRight, Trophy, Wallet, CalendarDays, Download } from "lucide-react";
 import { useLocale } from "@/i18n/provider";
 import { messages } from "@/i18n/messages";
 import { api, minorMoney } from "@/lib/api";
@@ -11,6 +11,7 @@ import { useDashboard } from "./app-context";
 import { PageTitle, Stat } from "./workspace-ui";
 import { Notice, Empty, Loading, Status, Eyebrow } from "./ui";
 import { EventPrizeSimulatorCard } from "./pass13-wallet-events";
+import { EventStandalonePrizeSimulator } from "./pass15-workspace";
 export interface ManagedEvent extends RuvoraEvent {
   ownerId: string | null;
   sponsorId: string | null;
@@ -421,6 +422,15 @@ function ManagedEventCard({ event, reload }: { event: ManagedEvent; reload: () =
                 {t("p2CancelEvent")}
               </button>
             )}
+            <a
+              href={`/api/events/${encodeURIComponent(event.slug)}/leaderboard/export`}
+              className="button button-small button-secondary"
+              download
+              data-testid={`event-leaderboard-csv-${event.slug}`}
+            >
+              <Download size={14} />
+              {t("p15EventLeaderboardCsv")}
+            </a>
           </div>
         </>
       )}
@@ -428,12 +438,34 @@ function ManagedEventCard({ event, reload }: { event: ManagedEvent; reload: () =
     </article>
   );
 }
+type EventStudioTab = "events" | "create" | "simulator";
+
+function initialEventStudioTab(): EventStudioTab {
+  if (typeof window === "undefined") return "events";
+  const param = new URLSearchParams(window.location.search).get("tab");
+  if (param === "create" || param === "simulator") return param;
+  return "events";
+}
+
 export function EventStudio() {
   const { t, locale } = useLocale();
   const { data, reload: reloadDashboard } = useDashboard();
   const result = useResource<{ events: ManagedEvent[]; availableMinor?: string }>("/events/manage");
-  const [creating, setCreating] = useState(false);
-  const funds = useResource<{ availableMinor: string; development: boolean }>("/payments/account");
+  const [activeTab, setActiveTab] = useState<EventStudioTab>(initialEventStudioTab);
+  const isAdvertiser = Boolean(data?.user.roles.includes("ADVERTISER"));
+  const funds = useResource<{ availableMinor: string; development: boolean }>(
+    isAdvertiser ? "/payments/account" : null,
+  );
+
+  function switchTab(next: EventStudioTab) {
+    setActiveTab(next);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      url.searchParams.set("tab", next);
+      window.history.replaceState(null, "", url.pathname + url.search);
+    }
+  }
+
   async function reload() {
     await Promise.all([result.reload(), funds.reload(), reloadDashboard()]);
   }
@@ -442,8 +474,12 @@ export function EventStudio() {
   return (
     <>
       <PageTitle title={t("p2EventStudio")} description={t("p2EventStudioIntro")}>
-        <button className="button button-small" onClick={() => setCreating(!creating)}>
-          {t(creating ? "close" : "p2CreateEvent")}
+        <button
+          type="button"
+          className="button button-small"
+          onClick={() => switchTab(activeTab === "create" ? "events" : "create")}
+        >
+          {t(activeTab === "create" ? "close" : "p2CreateEvent")}
           <Plus size={16} />
         </button>
       </PageTitle>
@@ -458,28 +494,75 @@ export function EventStudio() {
           />
         )}
       </div>
-      {creating && (
+
+      {data?.user.roles.includes("ADVERTISER") && funds.data?.development && (
+        <DevelopmentDeposit onFunded={() => void reload()} />
+      )}
+
+      <nav
+        className="promote-tabs event-studio-tabs"
+        role="tablist"
+        aria-label={t("p2EventStudio")}
+        data-testid="event-studio-tabs"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "events"}
+          className={`promote-tab ${activeTab === "events" ? "is-active" : ""}`}
+          onClick={() => switchTab("events")}
+          data-testid="event-tab-events"
+        >
+          <span>{t("p15EventTabEvents")}</span>
+          <span className="pill-tag">{events.length}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "create"}
+          className={`promote-tab ${activeTab === "create" ? "is-active" : ""}`}
+          onClick={() => switchTab("create")}
+          data-testid="event-tab-create"
+        >
+          <span>{t("p15EventTabCreate")}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "simulator"}
+          className={`promote-tab ${activeTab === "simulator" ? "is-active" : ""}`}
+          onClick={() => switchTab("simulator")}
+          data-testid="event-tab-simulator"
+        >
+          <span>{t("p15EventTabSimulator")}</span>
+        </button>
+      </nav>
+
+      {activeTab === "create" && (
         <EventCreation
           onCreated={() => {
-            setCreating(false);
+            switchTab("events");
             void reload();
           }}
         />
       )}
-      {data?.user.roles.includes("ADVERTISER") && funds.data?.development && (
-        <DevelopmentDeposit onFunded={() => void reload()} />
+
+      {activeTab === "simulator" && <EventStandalonePrizeSimulator />}
+
+      {activeTab === "events" && (
+        <div className="managed-events-grid" data-testid="event-studio-list">
+          {result.loading ? (
+            <Loading />
+          ) : result.error ? (
+            <Notice error message={t("unavailable")} />
+          ) : events.length ? (
+            events.map((event) => <ManagedEventCard key={event.id} event={event} reload={reload} />)
+          ) : (
+            <Empty>{t("noEvents")}</Empty>
+          )}
+        </div>
       )}
-      <div className="managed-events-grid">
-        {result.loading ? (
-          <Loading />
-        ) : result.error ? (
-          <Notice error message={t("unavailable")} />
-        ) : events.length ? (
-          events.map((event) => <ManagedEventCard key={event.id} event={event} reload={reload} />)
-        ) : (
-          <Empty>{t("noEvents")}</Empty>
-        )}
-      </div>
+
       <p className="field-hint">{t("p2SettlementNote")}</p>
       <Eyebrow>{t("independentNature")}</Eyebrow>
     </>

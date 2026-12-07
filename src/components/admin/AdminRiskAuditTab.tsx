@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { Download } from "lucide-react";
 import { useLocale } from "@/i18n/provider";
 import { api } from "@/lib/api";
 import { useAction } from "@/lib/hooks";
@@ -77,35 +78,81 @@ export function AdminRiskAuditTab({
 }) {
   const { t, locale } = useLocale();
   const [auditQuery, setAuditQuery] = useState("");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
 
   const needle = auditQuery.trim().toLowerCase();
-  const filteredLogs = needle
-    ? data.auditLogs.filter(
-        (log) =>
-          log.action.toLowerCase().includes(needle) ||
-          log.targetId.toLowerCase().includes(needle) ||
-          log.id.toLowerCase().includes(needle),
-      )
-    : data.auditLogs;
+  const fromMs = fromDate ? new Date(fromDate).getTime() : null;
+  const toMs = toDate ? new Date(toDate).getTime() + 86_399_000 : null;
+
+  const filteredLogs = data.auditLogs.filter((log) => {
+    if (needle) {
+      const ok =
+        log.action.toLowerCase().includes(needle) ||
+        log.targetId.toLowerCase().includes(needle) ||
+        log.id.toLowerCase().includes(needle);
+      if (!ok) return false;
+    }
+    const createdMs = new Date(log.createdAt).getTime();
+    if (fromMs !== null && createdMs < fromMs) return false;
+    if (toMs !== null && createdMs > toMs) return false;
+    return true;
+  });
+
+  const exportParams = new URLSearchParams();
+  if (auditQuery.trim()) exportParams.set("action", auditQuery.trim());
+  if (fromDate) exportParams.set("from", fromDate);
+  if (toDate) exportParams.set("to", toDate);
+  const exportHref = `/api/admin/audit/export${exportParams.toString() ? `?${exportParams.toString()}` : ""}`;
 
   return (
     <div className="admin-tab-panel" data-testid="admin-tab-panel-audit">
       <section className="panel admin-section">
-        <div className="panel-header">
+        <div className="panel-header" style={{ flexWrap: "wrap", gap: 10 }}>
           <h3>{t("audit")}</h3>
-          <span className="tag">{filteredLogs.length}</span>
+          <div className="button-row">
+            <span className="tag">{filteredLogs.length}</span>
+            <a
+              href={exportHref}
+              className="button button-small button-secondary"
+              download
+              data-testid="admin-audit-export-csv"
+            >
+              <Download size={14} /> {t("p15AdminAuditExportCsv")}
+            </a>
+          </div>
         </div>
-        <label className="field audit-filter">
-          {t("p2AuditFilter")}
-          <input
-            type="search"
-            value={auditQuery}
-            onChange={(e) => setAuditQuery(e.target.value)}
-            placeholder={t("p13AdminAuditSearch")}
-            maxLength={120}
-            data-testid="admin-audit-search"
-          />
-        </label>
+        <div className="admin-audit-filters-grid">
+          <label className="field audit-filter">
+            {t("p2AuditFilter")}
+            <input
+              type="search"
+              value={auditQuery}
+              onChange={(e) => setAuditQuery(e.target.value)}
+              placeholder={t("p13AdminAuditSearch")}
+              maxLength={120}
+              data-testid="admin-audit-search"
+            />
+          </label>
+          <label className="field">
+            {t("p15AdminAuditFromLabel")}
+            <input
+              type="date"
+              value={fromDate}
+              onChange={(e) => setFromDate(e.target.value)}
+              data-testid="admin-audit-from"
+            />
+          </label>
+          <label className="field">
+            {t("p15AdminAuditToLabel")}
+            <input
+              type="date"
+              value={toDate}
+              onChange={(e) => setToDate(e.target.value)}
+              data-testid="admin-audit-to"
+            />
+          </label>
+        </div>
         {filteredLogs.length === 0 ? (
           <Empty />
         ) : (

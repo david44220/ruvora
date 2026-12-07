@@ -11,6 +11,7 @@ import {
   CheckCircle2,
   Circle,
   Edit3,
+  FileText,
   Flame,
   Inbox,
   Mail,
@@ -863,6 +864,18 @@ export function BrandInquiriesInboxPanel({
                     </a>
                   )}
                   <div className="button-row">
+                    {item.status !== "ARCHIVED" && (
+                      <a
+                        href={`/api/creator/inquiries/${encodeURIComponent(item.id)}/proposal-pdf`}
+                        className="button button-small button-secondary"
+                        download
+                        title={t("p15ProposalPdfHint")}
+                        data-testid={`inquiry-proposal-pdf-${item.id}`}
+                      >
+                        <FileText size={14} />
+                        {t("p15ProposalPdfBtn")}
+                      </a>
+                    )}
                     {item.linkedPostPlanId ? (
                       <Link
                         href="/app/promote?tab=audience"

@@ -1,12 +1,12 @@
 # Roadmap
 
-This document tracks remaining production launch gates and future scale work. Completed Pass 01–14 capabilities and executed verification results are recorded in [PROJECT_MEMORY.md](PROJECT_MEMORY.md) and [.memory/STATE.md](.memory/STATE.md).
+This document tracks remaining production launch gates and future scale work. Completed Pass 01–15 capabilities and executed verification results are recorded in [PROJECT_MEMORY.md](PROJECT_MEMORY.md) and [.memory/STATE.md](.memory/STATE.md).
 
-## Completed foundation (Passes 01–14)
+## Completed foundation (Passes 01–15)
 
 - **Core economy, attribution & security (Passes 01–02):** 4 separate value systems, zero-sum append-only ledger, Margin Governor, opaque 1st-touch attribution, direct referrals, funded sponsored events with deterministic settlement, TOTP MFA + recovery codes, encrypted mail outbox, HMAC webhooks.
 - **Universal platform & agency operations (Passes 04–05):** XP quests, personal creator promo codes & rules, real-time SSE notifications, WebAuthn Passkeys, KYC/payout requests & 4-eyes disputes, creator directory, campaign invitations, UGC deliverables & threads, agency workspaces, binary `%PDF-1.4` statements/invoices/briefs/reports, GDPR Art. 17/20 export & erasure, `/embed/[handle]`.
-- **Social growth, visibility & live studios (Passes 06–14):** URL-synced lazy tabs across `/app/promote` (4 tabs), `/app/creator` (4 tabs), `/app/opportunities` (3 tabs + search/filters/sort), `/app/advertiser` (4 tabs), and `/admin` (5 tabs + live audit search); segmented live split-screen `/app/settings` editor with Up/Down reordering; breadcrumbs + Comfort/Compact table density toggle; public SEO `/creators` directory (`ItemList` JSON-LD), printable interactive Web Media Kit `/media-kit/[handle]`, revocable zero-PII Agency Client Share Reports `/reports/[token]`, Live Reach & Budget Estimator (`BigInt`); temporary pinned Spotlight banners, indicative Creator Rate Cards, Creator Partnerships CRM V3 (6 stages + 1-click Post Planner), Agency Shortlists Pro (edit/CSV/bulk invite) & Personal Templates (duplicate), Budget Pacing, Wallet/Activity V2, Notifications V2, Security Center V2 (0–100 posture score, activity log, 1-click revoke other sessions), Live Events V3 (lifecycle filters, search, personal visual milestones, countdown, `.ics`, Top-3 Podium, prize simulator), global `?` & `g+*` shortcuts, `/explore`, `/deals`, `/offers/[id]`, `/c/[handle]/[slug]`, and SEO (`robots.txt`, `sitemap.xml`, JSON-LD).
+- **Social growth, visibility & live studios (Passes 06–15):** URL-synced lazy tabs across `/app/promote` (4 tabs), `/app/creator` (4 tabs), `/app/opportunities` (3 tabs + saved filter watchlists & auto-match alerts), `/app/advertiser` (4 tabs + weekly `BigInt` cohorts & creator quality), `/app/event-studio` (3 tabs + standalone prize simulator + leaderboard CSV), and `/admin` (5 tabs + audit date-range CSV + Outbox/Webhook queue observability); segmented live split-screen `/app/settings` editor with live `@handle` check & Up/Down reordering; role-aware cockpit onboarding checklist; live SSE topbar indicator & `@media print` polish; breadcrumbs + Comfort/Compact table density toggle; public SEO `/economy` Trust Center (`FAQPage` JSON-LD, live zero-sum badge, Margin Governor sandbox), `/packs` multi-offer directory (`CollectionPage` JSON-LD), `/creators` directory (`ItemList` JSON-LD) + side-by-side multi-creator comparator, printable interactive Web Media Kit `/media-kit/[handle]`, revocable zero-PII Agency Client Share Reports `/reports/[token]`, Live Reach & Budget Estimator (`BigInt`); temporary pinned Spotlight banners, indicative Creator Rate Cards, Creator Partnerships CRM V3 (6 stages + 1-click Post Planner + indicative `%PDF-1.4` proposal), Agency Shortlists Pro & Personal Templates, Budget Pacing, Wallet/Activity V3 & Referrals V3 visual funnel + period CSV exports, Notifications V2, Security Center V2, Live Events V3, global `?` & `g+*` shortcuts, `/explore`, `/deals`, `/offers/[id]`, `/c/[handle]/[slug]`, native share on `/@handle`, and SEO (`robots.txt`, `sitemap.xml`, JSON-LD).
 
 ## P0 production launch gates (required before real money / public launch)
 
@@ -18,7 +18,7 @@ This document tracks remaining production launch gates and future scale work. Co
 ## P1 post-launch product extensions
 
 - Provider-neutral verified social API connectors (OAuth read-only audience sync) with explicit verification provenance.
-- Expanded advertiser cohort attribution reporting and scheduled PDF/CSV executive digests.
+- Scheduled automated PDF/CSV executive digests for agency workspaces.
 - Delegated event co-hosting workflows with reviewed compensation policies.
 - Multi-currency display localization while retaining exact minor-unit ledger accounting per currency.
 

@@ -666,6 +666,8 @@ export async function reviewCampaign(admin: User, campaignId: string, input: unk
     });
     if (value.decision === "APPROVE") {
       await notifyMatchingCreatorsForCampaign(tx, updated);
+      const { notifyMatchingSavedFiltersForCampaign } = await import("./pass15");
+      await notifyMatchingSavedFiltersForCampaign(tx, updated);
     }
     return { campaign: updated };
   });

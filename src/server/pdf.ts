@@ -931,3 +931,176 @@ export async function generateCampaignExecutiveReportPdf(
     ),
   };
 }
+
+/**
+ * Pass 15: Indicative Commercial Proposal / Collaboration Summary PDF (%PDF-1.4)
+ * generated from Creator Partnerships CRM V3. Strictly declarative (0 EUR / 0 RU).
+ */
+export async function generateInquiryProposalPdf(
+  creator: User,
+  inquiryId: string,
+  locale: "en" | "fr" = "fr",
+): Promise<{ filename: string; buffer: Buffer }> {
+  const isFr = locale === "fr";
+  const inquiry = await db.brandInquiry.findUnique({
+    where: { id: inquiryId },
+    select: {
+      id: true,
+      creatorId: true,
+      brandName: true,
+      network: true,
+      budgetRange: true,
+      message: true,
+      status: true,
+      agreedEstimateLabel: true,
+      followUpAt: true,
+      createdAt: true,
+    },
+  });
+  assert(
+    inquiry && inquiry.creatorId === creator.id,
+    "INQUIRY_NOT_FOUND",
+    "Brand partnership inquiry not found.",
+    404,
+  );
+
+  const profile = await db.user.findUniqueOrThrow({
+    where: { id: creator.id },
+    select: {
+      displayName: true,
+      handle: true,
+      category: true,
+      city: true,
+      country: true,
+      followers: true,
+      audienceVerifiedAt: true,
+      audienceVerifiedPlatform: true,
+      serviceOffers: true,
+    },
+  });
+
+  const handle = profile.handle || "creator";
+  const rawOffers = Array.isArray(profile.serviceOffers)
+    ? (profile.serviceOffers as Array<{
+        title?: string;
+        platform?: string;
+        priceLabel?: string;
+        turnaroundDays?: number;
+      }>)
+    : [];
+
+  const lines: PdfLine[] = [
+    {
+      text: isFr
+        ? "PROPOSITION INDICATIVE DE COLLABORATION CREATRICE / MARQUE"
+        : "INDICATIVE CREATOR / BRAND COLLABORATION PROPOSAL",
+      size: 12,
+      bold: true,
+      gapBefore: 2,
+    },
+    {
+      text: `${isFr ? "Document de synthese" : "Summary ref"}: #${inquiry.id.slice(0, 10)} | ${isFr ? "Statut CRM" : "CRM Stage"}: ${inquiry.status} | ${new Date().toISOString().slice(0, 10)}`,
+      size: 9,
+      gapBefore: 2,
+    },
+    {
+      text: isFr ? "1. Identite & Portee Createur" : "1. Creator Identity & Reach",
+      size: 11,
+      bold: true,
+      gapBefore: 12,
+    },
+    {
+      text: `${profile.displayName} (@${handle}) - ${profile.category || "Creator"}${profile.city ? ` - ${profile.city}` : ""}${profile.country ? ` (${profile.country})` : ""}`,
+      size: 10,
+    },
+    {
+      text: `${isFr ? "Audience declaree" : "Declared audience"}: ${profile.followers.toLocaleString("en-US")} | ${isFr ? "Statut" : "Status"}: ${
+        profile.audienceVerifiedAt
+          ? `${isFr ? "Audience Verifiee" : "Verified Audience"}${profile.audienceVerifiedPlatform ? ` (${profile.audienceVerifiedPlatform})` : ""}`
+          : isFr
+            ? "Auto-declaree"
+            : "Self-declared"
+      }`,
+      size: 9,
+    },
+    {
+      text: `${isFr ? "Ruvora Link & Media Kit Web" : "Ruvora Link & Web Media Kit"}: /@${handle} | /media-kit/${handle}`,
+      size: 9,
+    },
+    {
+      text: isFr ? "2. Details de la Demande Marque" : "2. Brand Partnership Scope",
+      size: 11,
+      bold: true,
+      gapBefore: 12,
+    },
+    {
+      text: `${isFr ? "Marque" : "Brand"}: ${inquiry.brandName} | ${isFr ? "Canal principal" : "Primary channel"}: ${inquiry.network} | ${isFr ? "Fourchette initiale" : "Initial range"}: ${inquiry.budgetRange}`,
+      size: 10,
+    },
+    {
+      text: `${isFr ? "Estimation / Perimetre convenu" : "Agreed estimate / deliverables"}: ${
+        inquiry.agreedEstimateLabel?.trim() ||
+        (isFr ? "A preciser conjointement" : "To be finalized jointly")
+      }`,
+      size: 10,
+      bold: true,
+      gapBefore: 4,
+    },
+    ...(inquiry.followUpAt
+      ? [
+          {
+            text: `${isFr ? "Echeance / Date de suivi" : "Follow-up milestone"}: ${inquiry.followUpAt.toISOString().slice(0, 10)}`,
+            size: 9,
+          },
+        ]
+      : []),
+    {
+      text: `${isFr ? "Brief marque" : "Brand brief"}: ${inquiry.message.slice(0, 170)}`,
+      size: 9,
+      gapBefore: 4,
+    },
+  ];
+
+  if (rawOffers.length > 0) {
+    lines.push({
+      text: isFr
+        ? "3. Grille Tarifaire Indicative du Createur"
+        : "3. Creator Indicative Rate Card Formats",
+      size: 11,
+      bold: true,
+      gapBefore: 12,
+    });
+    for (const offer of rawOffers.slice(0, 6)) {
+      if (!offer?.title) continue;
+      lines.push({
+        text: `- ${offer.title.slice(0, 42)} (${offer.platform || "Multi"}): ${offer.priceLabel || "-"} ${
+          offer.turnaroundDays ? `| ${offer.turnaroundDays}d` : ""
+        }`,
+        size: 9,
+      });
+    }
+  }
+
+  lines.push({
+    text: isFr
+      ? "Avertissement : Proposition purement indicative et non contractuelle. Aucun paiement, contrat ou Reward Unit (0 EUR / 0 RU) n'est engage par ce document."
+      : "Disclaimer: Purely indicative, non-binding summary. No payment, contract, or Reward Units (0 EUR / 0 RU) are created by this document.",
+    size: 8,
+    gapBefore: 14,
+  });
+
+  const safeBrand =
+    inquiry.brandName
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")
+      .slice(0, 26) || "partner";
+
+  return {
+    filename: `ruvora-proposal-${handle}-${safeBrand}.pdf`,
+    buffer: buildPdfDocument(
+      `${isFr ? "Proposition Collaboration" : "Collaboration Proposal"} - ${inquiry.brandName.slice(0, 36)}`,
+      lines,
+    ),
+  };
+}

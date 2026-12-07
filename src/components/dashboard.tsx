@@ -28,6 +28,7 @@ import {
   Keyboard,
   Rows3,
   ChevronRight,
+  Printer,
 } from "lucide-react";
 import { useLocale } from "@/i18n/provider";
 import { type MessageKey } from "@/i18n/messages";
@@ -41,6 +42,7 @@ import {
   type EventLifecycleFilter,
   type WorkspaceDensity,
 } from "@/lib/pass14";
+import { filterByTimeRange, type TimeRangeFilter } from "@/lib/pass15";
 import {
   AvatarBadge,
   Brand,
@@ -67,6 +69,7 @@ import { WalletBreakdownCharts } from "./pass13-wallet-events";
 import { KeyboardShortcutsController } from "./pass13-shortcuts";
 import { ReliabilityAndQuests, WalletCyclePanel } from "./pass04-creator";
 import { EventsFilterStrip } from "./pass14-public";
+import { ActivityOverviewControls, OnboardingChecklistCard } from "./pass15-workspace";
 
 const CreatorInquiriesTab = dynamic(
   () => import("./creator/CreatorInquiriesTab").then((m) => m.CreatorInquiriesTab),
@@ -403,6 +406,21 @@ function OverviewScreen({ data, reload }: { data: Dashboard; reload: () => Promi
       />
       <Stats data={data} />
       {data.cockpit && <OverviewCockpit cockpit={data.cockpit} onReload={() => void reload()} />}
+      <OnboardingChecklistCard
+        roles={data.user.roles}
+        hasAvatar={Boolean(data.user.avatarUrl)}
+        hasBio={Boolean(data.user.bio && data.user.bio.trim().length > 0)}
+        hasLinksOrSocials={Boolean(
+          (data.user.socialLinks && data.user.socialLinks.length > 0) ||
+          (data.user.customLinks && data.user.customLinks.length > 0),
+        )}
+        audienceVerified={data.user.audienceStatus === "VERIFIED"}
+        mfaEnabled={Boolean(data.user.mfaEnabledAt)}
+        hasShareLinks={Boolean(
+          data.cockpit?.checklist.hasTrackedLink || data.activities.length > 0,
+        )}
+        hasCampaigns={data.campaigns.length > 0}
+      />
       <div className="dashboard-grid">
         <div className="dashboard-feature">
           <Orb size={350} loading="eager" />
@@ -604,7 +622,16 @@ function WalletScreen({ data, reload }: { data: Dashboard; reload: () => Promise
 
   return (
     <>
-      <PageTitle title={t("rewards")} description={t("walletIntro")} />
+      <PageTitle title={t("rewards")} description={t("walletIntro")}>
+        <button
+          type="button"
+          className="button button-small button-secondary no-print"
+          onClick={() => window.print()}
+          data-testid="wallet-print-btn"
+        >
+          <Printer size={14} /> {t("p15PrintViewBtn")}
+        </button>
+      </PageTitle>
       <Stats data={data} />
       <p className="panel-description">{t("walletNote")}</p>
       <WalletBreakdownCharts transactions={data.transactions} rewardUnits={data.rewardUnits} />
@@ -724,9 +751,12 @@ function ActivityScreen({ data }: { data: Dashboard }) {
   const { t } = useLocale();
   const [query, setQuery] = useState("");
   const [stateFilter, setStateFilter] = useState("ALL");
+  const [range, setRange] = useState<TimeRangeFilter>("all");
+  const [nowMs] = useState(() => Date.now());
 
+  const rangeFiltered = filterByTimeRange(data.activities, range, (a) => a.createdAt, nowMs);
   const needle = query.trim().toLowerCase();
-  const filtered = data.activities.filter((item) => {
+  const filtered = rangeFiltered.filter((item) => {
     if (stateFilter !== "ALL" && item.state !== stateFilter) return false;
     if (!needle) return true;
     const hay = `${item.campaign.name} ${item.type} ${item.state}`.toLowerCase();
@@ -736,6 +766,12 @@ function ActivityScreen({ data }: { data: Dashboard }) {
   return (
     <>
       <PageTitle title={t("activity")} description={t("activityIntro")} />
+      <ActivityOverviewControls
+        items={rangeFiltered}
+        range={range}
+        onRangeChange={setRange}
+        statusFilter={stateFilter === "ALL" ? "" : stateFilter}
+      />
       <div className="panel">
         <div className="panel-header wallet-filter-head">
           <h3>{t("recentActivity")}</h3>
@@ -758,7 +794,7 @@ function ActivityScreen({ data }: { data: Dashboard }) {
             >
               <option value="ALL">{t("p13WalletFilterAll")}</option>
               <option value="VALIDATED">{t("statusVALIDATED")}</option>
-              <option value="PENDING">{t("statusPENDING")}</option>
+              <option value="PENDING_VALIDATION">{t("statusPENDING")}</option>
               <option value="REJECTED">{t("statusREJECTED")}</option>
               <option value="REVERSED">{t("statusREVERSED")}</option>
             </select>

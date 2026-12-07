@@ -6,6 +6,7 @@ import { api } from "@/lib/api";
 import { useAction, useResource } from "@/lib/hooks";
 import { Empty, Eyebrow, Loading, Notice } from "./ui";
 import { Stat } from "./workspace-ui";
+import { AdminOpsQueueObservability } from "./pass15-workspace";
 
 interface AdminOpsHealthData {
   checkedAt: string;
@@ -25,6 +26,7 @@ interface AdminOpsHealthData {
   };
   mailOutbox: {
     counts: { pending: number; processing: number; delivered: number; failed: number };
+    oldestPendingAt?: string | null;
     recentFailed: {
       id: string;
       purpose: string;
@@ -36,6 +38,7 @@ interface AdminOpsHealthData {
   };
   webhooks: {
     counts: { received: number; processing: number; processed: number; failed: number };
+    oldestPendingAt?: string | null;
     recentFailed: {
       id: string;
       provider: string;
@@ -121,6 +124,15 @@ export function AdminOpsHealthPanel() {
               label={t("p11OpsApprovalsExpiring")}
               value={`${h.approvals.expiringSoonCount} / ${h.approvals.pendingCount}`}
               icon={<Webhook />}
+            />
+          </div>
+
+          <div style={{ marginTop: 14 }}>
+            <AdminOpsQueueObservability
+              mailCounts={h.mailOutbox.counts}
+              mailOldestPendingAt={h.mailOutbox.oldestPendingAt}
+              webhookCounts={h.webhooks.counts}
+              webhookOldestPendingAt={h.webhooks.oldestPendingAt}
             />
           </div>
 

@@ -21,13 +21,14 @@ function fetchDeduplicated<T>(path: string, bypassInflight = false): Promise<T> 
   return promise;
 }
 
-export function useResource<T>(path: string, options?: { revalidateOnFocus?: boolean }) {
+export function useResource<T>(path: string | null, options?: { revalidateOnFocus?: boolean }) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(Boolean(path));
   const mountedRef = useRef(true);
 
   const reload = useCallback(async () => {
+    if (!path) return;
     try {
       const next = await fetchDeduplicated<T>(path, true);
       if (mountedRef.current) {
@@ -45,6 +46,11 @@ export function useResource<T>(path: string, options?: { revalidateOnFocus?: boo
 
   useEffect(() => {
     mountedRef.current = true;
+    if (!path) {
+      return () => {
+        mountedRef.current = false;
+      };
+    }
     let active = true;
     fetchDeduplicated<T>(path)
       .then((result) => {
@@ -78,7 +84,12 @@ export function useResource<T>(path: string, options?: { revalidateOnFocus?: boo
     };
   }, [path, options?.revalidateOnFocus, reload]);
 
-  return { data, error, loading, reload };
+  return {
+    data: path ? data : null,
+    error: path ? error : null,
+    loading: path ? loading : false,
+    reload,
+  };
 }
 
 export function useAction() {

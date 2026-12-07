@@ -46,6 +46,7 @@ export async function exportUserGdprData(user: User) {
     creatorShortlists,
     advertiserTemplates,
     campaignShareReports,
+    savedOpportunityFilters,
   ] = await Promise.all([
     db.user.findUniqueOrThrow({
       where: { id: user.id },
@@ -313,6 +314,21 @@ export async function exportUserGdprData(user: User) {
       orderBy: { createdAt: "desc" },
       take: 100,
     }),
+    db.savedOpportunityFilter.findMany({
+      where: { userId: user.id },
+      select: {
+        id: true,
+        name: true,
+        query: true,
+        objective: true,
+        deliveryMode: true,
+        category: true,
+        notifyInApp: true,
+        createdAt: true,
+      },
+      orderBy: { createdAt: "desc" },
+      take: 20,
+    }),
   ]);
 
   return jsonValue({
@@ -352,6 +368,7 @@ export async function exportUserGdprData(user: User) {
     creatorShortlists,
     advertiserTemplates,
     campaignShareReports,
+    savedOpportunityFilters,
   });
 }
 
@@ -431,6 +448,7 @@ export async function anonymizeUserAccount(
     await tx.campaignShareReport.deleteMany({
       where: { OR: [{ ownerId: user.id }, { createdById: user.id }] },
     });
+    await tx.savedOpportunityFilter.deleteMany({ where: { userId: user.id } });
     await tx.savedCampaign.deleteMany({ where: { userId: user.id } });
     await tx.ugcMessage.deleteMany({ where: { authorId: user.id } });
     await tx.shareLink.updateMany({ where: { ownerId: user.id }, data: { active: false } });

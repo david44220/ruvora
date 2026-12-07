@@ -20,6 +20,8 @@ import { Notice, Empty, Loading, Eyebrow } from "./ui";
 import { useDashboard } from "./app-context";
 import { ReferralViralKitPanel } from "./pass06-promote";
 import { BudgetPacingPanel, type BudgetPacingDto } from "./pass13-advertiser";
+import { ReferralsFunnelVisual } from "./pass15-workspace";
+import type { TimeRangeFilter } from "@/lib/pass15";
 import { channelLabel } from "@/lib/social-channels";
 
 type CreatorAnalyticsData = {
@@ -642,6 +644,12 @@ export function AdminGrowth() {
 export function ReferralsScreen() {
   const { t, locale } = useLocale();
   const { data } = useDashboard();
+  const [range, setRange] = useState<TimeRangeFilter>("all");
+  const funnelRes = useResource<{
+    clicks: number;
+    signups: number;
+    validatedActivities: number;
+  }>("/referrals/funnel");
   const ru =
     data?.rewardUnits
       .filter((r) => r.category === "REFERRAL" && r.state === "VALIDATED")
@@ -658,6 +666,13 @@ export function ReferralsScreen() {
           icon={<Layers3 />}
         />
       </div>
+      <ReferralsFunnelVisual
+        clicks={funnelRes.data?.clicks ?? 0}
+        signups={funnelRes.data?.signups ?? data?.summary.referrals ?? 0}
+        validatedActivities={funnelRes.data?.validatedActivities ?? 0}
+        range={range}
+        onRangeChange={setRange}
+      />
       <section className="panel invitation-panel">
         <Eyebrow>{t("p2ReferralLink")}</Eyebrow>
         <h2>{t("p2ShareIntro")}</h2>

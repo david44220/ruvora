@@ -23,6 +23,7 @@ export interface AdminOpsHealth {
   };
   mailOutbox: {
     counts: { pending: number; processing: number; delivered: number; failed: number };
+    oldestPendingAt: string | null;
     recentFailed: {
       id: string;
       purpose: string;
@@ -34,6 +35,7 @@ export interface AdminOpsHealth {
   };
   webhooks: {
     counts: { received: number; processing: number; processed: number; failed: number };
+    oldestPendingAt: string | null;
     recentFailed: {
       id: string;
       provider: string;
@@ -61,8 +63,10 @@ export async function getAdminOpsHealth(admin: User): Promise<AdminOpsHealth> {
     migrationRows,
     mailGrouped,
     failedMails,
+    oldestPendingMail,
     webhookGrouped,
     failedWebhooks,
+    oldestPendingWebhook,
     pendingApprovals,
     expiringApprovals,
   ] = await Promise.all([
@@ -102,6 +106,11 @@ export async function getAdminOpsHealth(admin: User): Promise<AdminOpsHealth> {
         nextAttemptAt: true,
       },
     }),
+    db.mailOutbox.findFirst({
+      where: { status: { in: ["PENDING", "RETRY"] } },
+      orderBy: { createdAt: "asc" },
+      select: { createdAt: true },
+    }),
     db.webhookEvent.groupBy({
       by: ["status"],
       _count: { _all: true },
@@ -118,6 +127,11 @@ export async function getAdminOpsHealth(admin: User): Promise<AdminOpsHealth> {
         lastErrorCode: true,
         createdAt: true,
       },
+    }),
+    db.webhookEvent.findFirst({
+      where: { status: { in: ["RECEIVED", "RETRY"] } },
+      orderBy: { createdAt: "asc" },
+      select: { createdAt: true },
     }),
     db.financialApproval.count({
       where: { state: "REQUESTED", expiresAt: { gt: now } },
@@ -156,6 +170,7 @@ export async function getAdminOpsHealth(admin: User): Promise<AdminOpsHealth> {
         delivered: mailMap.get("DELIVERED") ?? 0,
         failed: (mailMap.get("DEAD_LETTER") ?? 0) + (mailMap.get("RETRY") ?? 0),
       },
+      oldestPendingAt: oldestPendingMail?.createdAt.toISOString() ?? null,
       recentFailed: failedMails.map((m) => ({
         id: m.id,
         purpose: m.purpose,
@@ -172,6 +187,7 @@ export async function getAdminOpsHealth(admin: User): Promise<AdminOpsHealth> {
         processed: whMap.get("PROCESSED") ?? 0,
         failed: (whMap.get("DEAD_LETTER") ?? 0) + (whMap.get("RETRY") ?? 0),
       },
+      oldestPendingAt: oldestPendingWebhook?.createdAt.toISOString() ?? null,
       recentFailed: failedWebhooks.map((w) => ({
         id: w.id,
         provider: w.provider,

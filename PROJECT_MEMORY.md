@@ -23,10 +23,10 @@ Ruvora is an independent creator economy platform unifying **public Ruvora Links
    - **XP:** Nonnegative integer long-term progression (`XpEntry` + idempotent `QuestClaim`). Never converts to money or RU.
    - **Event Points:** Event-scoped integer leaderboard scores (`EventPoint`). Never converts to money.
 3. **Zero RU on deposit / funding:** Deposits, campaign funding, and event prize reservations never mint final RU. Advertiser RU follows independently validated, billable campaign delivery only.
-4. **Immutable finalized history:** Finalized distributions, settled events, ledger journals, rejected activities (`ruvora_guard_activity`), and reviewed approval states are protected by PostgreSQL triggers (18 forward migrations under `prisma/migrations/`, verified via `node scripts/verify-migrations.mjs`). Corrections require explicit audited compensating entries (e.g., `PAYOUT_REFUND`, linked compensating `Activity` on overturned appeals), never silent edits or deletes.
+4. **Immutable finalized history:** Finalized distributions, settled events, ledger journals, rejected activities (`ruvora_guard_activity`), and reviewed approval states are protected by PostgreSQL triggers (19 forward migrations under `prisma/migrations/`, verified via `node scripts/verify-migrations.mjs`). Corrections require explicit audited compensating entries (e.g., `PAYOUT_REFUND`, linked compensating `Activity` on overturned appeals), never silent edits or deletes.
 5. **Margin Governor & Event Prize isolation:** Campaign escrow, advertiser available funds, `EVENT_PRIZE` reserves, `PAYOUT_PENDING` / `PAYOUT_SETTLED`, `GLOBAL_DISTRIBUTION_POOL`, and `platform:revenue` are distinct ledger buckets. Only uncovered event prize shortfalls reduce Global Distribution Pool capacity.
 6. **Trusted attribution & direct bounded referrals:** Server-owned opaque `ShareLink` slugs (plus optional owner-customizable kebab-case vanity slugs, Post-Tag `subId` links, mobile offer bridge `/go-card/[slug]`, and channel-tagged direct referrals `/r/[handle]?channel=...`) and `HttpOnly` `AttributionContext` / visitor cookies (`FIRST_ELIGIBLE_CREATOR`) with deterministic weighted A/B destination split-testing (`abVariantId`) and optional OS/locale Smart Routing (`Campaign.smartRouting`). Single-level direct referrals only, capped per activity and per referrer period; registration alone creates zero RU or money.
-7. **Bilingual EN/FR UI contract:** Every UI string lives in `src/i18n/messages.ts`, `src/i18n/pass02.ts`, `src/i18n/pass04..pass14.ts`, and `src/i18n/errors.ts` with strict key parity enforced by `tests/unit/i18n.test.ts` and `tests/unit/pass05..14.test.ts`. User-authored names, bios, URLs, creative briefs, collection notes, audience prompts, UGC pitches/messages, and campaign/event texts are never auto-translated.
+7. **Bilingual EN/FR UI contract:** Every UI string lives in `src/i18n/messages.ts`, `src/i18n/pass02.ts`, `src/i18n/pass04..pass15.ts`, and `src/i18n/errors.ts` with strict key parity enforced by `tests/unit/i18n.test.ts` and `tests/unit/pass05..15.test.ts`. User-authored names, bios, URLs, creative briefs, collection notes, audience prompts, UGC pitches/messages, and campaign/event texts are never auto-translated.
 8. **Git & Branching discipline (Golden Rule — Automatic GitHub Push):** Canonical repository is `david44220/ruvora`. Work on dedicated `feature/*` / `chore/*` branches targeting `develop`. **Pushing verified changes to GitHub (branch push, PR targeting `develop`, green GitHub Actions CI verification, and merge into `develop`) is automatic by default unless the user explicitly instructs not to push.** Never promote to `main` without explicit user instruction.
 
 ---
@@ -38,7 +38,7 @@ Ruvora is an independent creator economy platform unifying **public Ruvora Links
 | Framework       | Next.js `16.4.6` (App Router, Turbopack, `src/proxy.ts` per-request nonce CSP, standalone)       |
 | Database & ORM  | PostgreSQL `18.4` (`127.0.0.1:54329` locally), Prisma `7.10.1` + `@prisma/adapter-pg` (tuned)    |
 | Validation      | Zod `4.6.7` (strict request schemas, SSRF-hardened `safeUrl`, magic-byte image verification)     |
-| Styling & Icons | Tailwind CSS `4.3.3`, modular CSS (`src/app/globals.css` → `src/app/styles/01..09*.css`), Lucide |
+| Styling & Icons | Tailwind CSS `4.3.3`, modular CSS (`src/app/globals.css` → `src/app/styles/01..10*.css`), Lucide |
 | Media & PDF     | Sharp `0.35.5` (canonical WebP/PNG delivery derivatives), zero-dependency PDF 1.4 (`pdf.ts`)     |
 | Testing         | Vitest `5.1.1` (unit & PostgreSQL integration), Playwright `1.63.0` (Chromium/Chrome)            |
 | Package Manager | `pnpm@11.19.0`, target Node.js `24 LTS` (dev VM verified on Node `22.23.5` with warning)         |
@@ -292,6 +292,43 @@ Delivered all 13 Pass 13 upgrades across Packs A–D without mutating finalized 
 - `DATABASE_URL=postgresql://build:build@127.0.0.1:5432/build pnpm build` — **PASS**
 - Playwright E2E (`tests/e2e/*.spec.ts`, including `pass14-creators-mediakit-reports-crm.spec.ts`) — **13/13 specs, 29/29 tests PASS** (0 retries, 0 console errors, strict `0px` horizontal overflow on desktop & `390×844` mobile)
 - Live French visual QA: 17 screenshots captured and visually inspected via `view_file`; 5 visual polishes caught, fixed, and re-verified (`0px` mobile overflow fix on `/media-kit/mira`, inline `.pill-btn` icon alignment, flush-left Media Kit hero bio & stacked desktop header rows, `.events-search-box` glass pill border, scrollable `.security-sessions-scroll` cap, and fallback Event Points visual milestones on joined events).
+
+### 6m. Pass 15 — Public Economy Trust Center, Packs Directory, Multi-Creator Comparator, CRM Proposal PDF, Event Studio 3-Tab, Referrals/Activity V3, Onboarding V2, Advertiser Cohorts, Saved Filters & Admin Queue/Audit V3 (2026-12-07)
+
+- **Schema & Migration #19 (`202612070019_pass15_saved_opportunity_filters`):**
+  - Added `SavedOpportunityFilter` model (62 Prisma models, 8 enums total; max 5 per user enforced server-side) with `name`, `query`, `objective`, `deliveryMode`, `category`, `notifyInApp`, cascade FK to `User`, CHECK constraints (`name` length 1–60, valid `objective`, valid `deliveryMode`), and indexes.
+  - Updated `src/server/gdpr.ts` (Art. 20 export & Art. 17 anonymization include/delete `SavedOpportunityFilter`).
+- **Pack A — Public & Business Features (Strictly 0 EUR / 0 RU):**
+  - Public SEO Trust Center `/economy` (`src/app/economy/page.tsx`, `GET /api/public/trust-metrics`, Schema.org `FAQPage` JSON-LD, live zero-sum ledger badge & 6 zero-PII counters, 4 separate value-system cards, interactive pedagogical Margin Governor & `allocateLargestRemainder` sandbox, transparent FAQ; upgraded `PublicNav` `/#economy` -> `/economy`).
+  - Public SEO Multi-Offer Creator Packs Directory `/packs` (`src/app/packs/page.tsx`, `GET /api/public/packs`, Schema.org `CollectionPage` JSON-LD, filters for search/category/creator/verified/sort; added to `PublicNav`, `Footer`, `robots.ts`, `sitemap.ts`, `⌘K` `pack` section).
+  - Multi-Creator Side-by-Side Comparator (up to 3 creators, `CreatorCompareBarAndModal`) mounted on both public `/creators` and agency `/app/advertiser?tab=creators` (`+ Shortlist` action).
+  - Creator CRM V3 Indicative Commercial Proposal PDF (`%PDF-1.4`): `generateInquiryProposalPdf` in `src/server/pdf.ts`, dedicated binary endpoint `GET /api/creator/inquiries/[id]/proposal-pdf`, strict owner-only 404 isolation, clear non-binding `0 EUR / 0 RU` disclaimer.
+- **Pack B — UI/UX Refactors & Transverse Comfort:**
+  - Refactored `/app/event-studio` into 3 URL-synced tabs (`?tab=events|create|simulator`) + standalone Prize Simulator (`EventStandalonePrizeSimulator`) + formula-safe Event Leaderboard CSV export (`GET /api/events/[slug]/leaderboard/export`, RBAC owner/sponsor/host/ADMIN), preserving `DevelopmentDeposit` and `p2CreateEvent` CTA backward compatibility.
+  - Upgraded `/app/referrals` & `/app/activity` V3: visual conversion funnel (`ReferralsFunnelVisual`), period selectors (`7d|30d|90d|all`), status overview strip (`ActivityOverviewControls`), and formula-safe CSV exports (`GET /api/referrals/export`, `GET /api/activity/export`).
+  - Onboarding V2: live debounced `@handle` availability check (`GET /api/public/handle-available`, rate-limited, reserved slugs protected) + public link preview chip in `ProfileForm`, and role-aware collapsible `OnboardingChecklistCard` on Cockpit `/app`.
+  - Transverse comfort: live SSE topbar indicator dot (`sse-topbar-dot` green/amber on `NotificationsBell`), clean `@media print` workspace styling + Print/PDF buttons on `/app/wallet` and `/app/advertiser?tab=analytics`, and enriched `⌘K`.
+- **Pack C — Upgrades to Existing Platform Modules:**
+  - Advertiser Analytics V3 — Weekly Performance Cohorts & Creator Quality (`GET /api/advertiser/analytics/cohorts`, `AdvertiserCohortsPanel` SVG bar chart + weekly `BigInt` effective unit cost table + top contributing creators cards).
+  - Saved Opportunity Filters & In-App Alerts (`GET/POST /api/opportunities/filters`, `POST /api/opportunities/filters/[id]/delete`, `SavedOpportunityFiltersBar` in `campaigns.tsx`, automatic non-monetary `CAMPAIGN_MATCH` notifications on `reviewCampaign` `APPROVE`).
+  - Public Profile `/@handle` V3: `PublicNativeShareButton` (Web Share API + clipboard fallback) + direct `/packs?creator=<handle>` gateway.
+  - Admin V3: Audit tab date range (`from`/`to`) + action filter + formula-safe CSV export (`GET /api/admin/audit/export`, strict `ADMIN` RBAC) and Ops tab queue observability (`oldestPendingAt` queue age + breakdown for `MailOutbox` & `WebhookEvent` in `ops-health.ts` + `AdminOpsQueueObservability`).
+  - Quality & hygiene fixes: nullable `path: string | null` support in `useResource` gating `/payments/account` in `EventStudio` to `ADVERTISER` (eliminating 403 console noise for non-advertiser roles), and deduplicating `nav-event-studio` key + moving `/packs` into `pack` section in `⌘K`.
+
+### Verified checks on `feature/pass-15-economy-packs-cohorts-filters` (2026-12-07)
+
+- `node scripts/verify-migrations.mjs` — **PASS** (`cleanMigrations: 19`, `upgradeMigrations: 19`, `exactEconomicHistoryPreserved: true`, digest `eb1201209684235b1976cbe098e7223c5597bda0ddbca3004c6b7390c76f2ef6`)
+- `pnpm format:check` — **PASS**
+- `pnpm lint` (`eslint . --max-warnings 0`) — **PASS (0 warnings, 0 errors)**
+- `pnpm typecheck` (`prisma generate && next typegen && tsc --noEmit`) — **PASS**
+- `pnpm audit --prod --audit-level=high` — **PASS (0 production vulnerabilities)**
+- `APP_URL=http://localhost:3000 pnpm test` (Vitest unit + provider contracts) — **26/26 files, 372/372 tests PASS** (including `tests/unit/pass15.test.ts` 8/8)
+- `DATABASE_URL="$TEST_DATABASE_URL" pnpm test:integration` (isolated PostgreSQL 18.4 `ruvora_test`) — **18/18 files, 132/132 tests PASS** (including `tests/integration/pass15-economy-packs-cohorts-filters.test.ts` 6/6)
+- `pnpm worker:once` — **PASS**
+- `pnpm ops:preflight` — **PASS** (`19 migrations applied`, `Ledger balanced (netSum=0, unbalanced=0)`)
+- `DATABASE_URL=postgresql://build:build@127.0.0.1:5432/build pnpm build` — **PASS**
+- Playwright E2E (`tests/e2e/*.spec.ts`, including `pass15-economy-packs-cohorts-filters.spec.ts`) — **14/14 specs, 30/30 tests PASS** (0 retries, 0 console errors, strict `0px` horizontal overflow on desktop & `390×844` mobile)
+- Live French visual QA: 19 screenshots captured and visually inspected via `view_file`; 4 visual polishes caught, fixed, and re-verified (`.profile-mediakit-bar` flex wrapping on `/@mira`, inline Lucide icon alignment on Pass 15 headings/metrics, `· @handle` separator in top-creator cohort cards, and responsive mobile `/economy` panel heading scale).
 
 ---
 

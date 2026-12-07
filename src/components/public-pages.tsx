@@ -42,6 +42,7 @@ import { PublicBrandInquiryBox, ShareQrModalButton } from "./pass12-visibility";
 import { PublicRateCardSection, PublicSpotlightBanner } from "./pass13-creator";
 import { EventCountdownBar, EventTop3Podium } from "./pass13-wallet-events";
 import { EventMilestoneProgressCard, EventsFilterStrip } from "./pass14-public";
+import { PublicNativeShareButton } from "./pass15-public";
 import {
   classifyEventLifecycle,
   filterEventsByLifecycle,
@@ -253,6 +254,22 @@ export function PublicProfile({
                   <ArrowUpRight size={13} />
                 </a>
                 <ShareQrModalButton path={`/@${p.handle}`} title={p.displayName} compact />
+                <PublicNativeShareButton
+                  path={`/@${p.handle}`}
+                  title={`${p.displayName} · Ruvora`}
+                  text={p.bio || p.displayName}
+                />
+                {data.collections && data.collections.length > 0 && (
+                  <Link
+                    className="text-link"
+                    href={`/packs?creator=${encodeURIComponent(p.handle)}`}
+                    data-testid="profile-creator-packs-link"
+                  >
+                    <Layers3 size={14} />
+                    {t("p15PacksSeeAllByCreator")}
+                    <ArrowUpRight size={13} />
+                  </Link>
+                )}
               </div>
               <p className="field-hint">
                 {isVerified

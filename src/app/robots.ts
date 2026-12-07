@@ -12,6 +12,8 @@ export default function robots(): MetadataRoute.Robots {
           "/explore",
           "/deals",
           "/creators",
+          "/packs",
+          "/economy",
           "/media-kit",
           "/events",
           "/offers",
