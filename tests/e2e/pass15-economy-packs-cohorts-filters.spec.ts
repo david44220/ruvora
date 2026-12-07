@@ -134,6 +134,7 @@ test("Pass 15: /economy Trust Center, /packs Directory, Multi-Creator Comparator
   // Settings live handle availability indicator
   await page.goto("/app/settings");
   await expect(page.locator('[data-testid="handle-live-status"]')).toBeVisible({ timeout: 15_000 });
+  await page.waitForLoadState("networkidle");
 
   // 7. Log in as Advertiser Studio -> Event Studio 3-tab refactor & Standalone Simulator + Advertiser Analytics V3 Cohorts
   await page.getByRole("button", { name: en.logout }).click();
@@ -154,6 +155,7 @@ test("Pass 15: /economy Trust Center, /packs Directory, Multi-Creator Comparator
     timeout: 15_000,
   });
   await expect(page.locator('[data-testid="advertiser-analytics-print-btn"]')).toBeVisible();
+  await page.waitForLoadState("networkidle");
 
   // 8. Log in as Admin -> Audit CSV export + Ops Queue Observability
   await page.getByRole("button", { name: en.logout }).click();
