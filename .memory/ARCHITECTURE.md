@@ -4,7 +4,7 @@
 
 ## 1. Stack technique vérifiée (`package.json`)
 
-- **Framework & UI** : Next.js `16.4.6` (App Router, Turbopack, standalone), React `19.3.0`, TypeScript `5.9.3`, Tailwind CSS `4.3.3` + feuilles CSS modulaires (`src/app/styles/01..09`), `lucide-react` `^0.577.0`.
+- **Framework & UI** : Next.js `16.4.6` (App Router, Turbopack, standalone), React `19.3.0`, TypeScript `5.9.3`, Tailwind CSS `4.3.3` + feuilles CSS modulaires (`src/app/styles/01..10`), `lucide-react` `^0.577.0`.
 - **Données & validation** : PostgreSQL `18` (`embedded-postgres` `18.4` en dev local), Prisma `7.10.1` + `@prisma/adapter-pg` `7.10.1` + `pg` `^8.16.3`, Zod `^4.6.7`, Sharp `^0.35.5` (traitement avatars/images).
 - **Qualité & tests** : Vitest `5.1.1` (unit + intégration), Playwright `1.63.0` (E2E Chromium, surcharge optionnelle `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`), ESLint `9.39.5`, Prettier `3.9.6`.
 - **Runtime & package manager** : `pnpm@11.19.0`, cible CI/prod `Node >=24 <25` (VM Cloud Antigravity actuellement sur Node `22.23.5`).
@@ -14,22 +14,22 @@
 
 ```text
 prisma/
-  schema.prisma                    # 61 modèles, 8 enums (source de vérité schéma)
-  migrations/202609130001..0018/   # 18 migrations SQL forward-only (ne jamais utiliser db push)
+  schema.prisma                    # 62 modèles, 8 enums (source de vérité schéma)
+  migrations/202609130001..0019/   # 19 migrations SQL forward-only (ne jamais utiliser db push)
 src/
   proxy.ts                         # Middleware/Proxy Next 16 (CSP, headers sécurité, locale)
   domains/
     economy/                       # Calculs déterministes purs sans DB (activity, attribution, distribution,
                                    #   event-settlement, events, ledger, margin, referrals, reward-units, shared)
     policy/                        # Règles d'éligibilité versionnées (index.ts)
-  server/                          # Services métier, auth, DB transactions, API dispatcher (45 modules + 2 sous-dossiers)
+  server/                          # Services métier, auth, DB transactions, API dispatcher (46 modules + 2 sous-dossiers)
     providers/                     # adapters, conversions, email, payments
     security/                      # approvals, crypto (AES-256-GCM), email, mfa, passkeys, password, totp, webhook-signature
   app/
-    api/                           # Routes dédiées (avatars, profile/avatar, PDFs, ZIP, evidence, SSE, ready, webhooks)
+    api/                           # Routes dédiées (avatars, profile/avatar, PDFs dont proposal-pdf, ZIP, evidence, SSE, ready, webhooks)
                                    #   + dispatcher principal src/app/api/[...path]/route.ts -> src/server/api.ts
-    styles/                        # 01-foundation-landing .. 09-pass14-creators-mediakit-crm.css (importés via globals.css)
-    (pages publiques)              # /, /[handle], /creators, /media-kit/[handle], /reports/[token], /explore,
+    styles/                        # 01-foundation-landing .. 10-pass15-economy-packs-cohorts.css (importés via globals.css)
+    (pages publiques)              # /, /[handle], /economy, /packs, /creators, /media-kit/[handle], /reports/[token], /explore,
                                    #   /deals, /offers/[id], /events, /events/[slug], /c/[handle]/[slug],
                                    #   /go/[slug], /go-card/[slug], /r/[handle], /share-card/[kind]/[slug],
                                    #   /embed/[handle], /embed/c/[handle]/[slug], /embed/offer/[handle]/[campaignId],
@@ -38,45 +38,45 @@ src/
                                    #   /app/[[...section]], /app/event-studio, /app/referrals, /app/security, /admin
   components/                      # Composants client modulaires (+ sous-dossiers promote/, creator/, advertiser/, admin/)
   lib/                             # Helpers partagés (client/serveur) — voir registre ci-dessous
-  i18n/                            # messages.ts + pass02..pass14.ts + errors.ts + provider.tsx (parité EN/FR)
+  i18n/                            # messages.ts + pass02..pass15.ts + errors.ts + provider.tsx (parité EN/FR)
 scripts/                           # CLI ops, DB locale, seed, worker, vérif migrations, preflight, bootstrap admin
 tests/
-  unit/                            # 25 fichiers · 364 tests (sans DB)
-  integration/                     # 17 fichiers · 126 tests (PostgreSQL isolé *_test)
-  e2e/                             # 13 specs · 29 parcours Playwright Chromium
+  unit/                            # 26 fichiers · 372 tests (sans DB)
+  integration/                     # 18 fichiers · 132 tests (PostgreSQL isolé *_test)
+  e2e/                             # 14 specs · 30 parcours Playwright Chromium
 ```
 
 ## 3. Registre Anti-Doublon des modules existants
 
 ### A. Services serveur (`src/server/`)
 
-| Domaine                    | Fichiers existants                                                                                                                                                                                                                                                                  | Responsabilité clé                                                                                                                                                                                                                                                                                                                                           |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Core & API**             | `api.ts`, `db.ts`, `environment.ts`, `errors.ts`, `logger.ts`, `validation.ts`, `views.ts`                                                                                                                                                                                          | Dispatcher `/api/*`, `atomic()` `SERIALIZABLE` + retries + `withAdvisoryLock`, guards env fail-closed, projections dashboard/cockpit                                                                                                                                                                                                                         |
-| **Auth & Sécurité**        | `auth.ts`, `gdpr.ts`, `risk.ts`, `security/*`                                                                                                                                                                                                                                       | Sessions SHA-256, scrypt2, TOTP/recovery codes, Passkeys WebAuthn, **révocation 1-clic autres sessions + journal personnel sécurité (`mfa.ts`)**, double approbation (`FinancialApproval`), chiffrement AES-256-GCM, export/purge RGPD Art. 17/20 (incluant Spotlight, Rate Card, Shortlists, Templates, `CampaignShareReport`, CRM V3)                      |
-| **Économie & Ledger**      | `ledger.ts`, `rules.ts`, `distributions.ts`, `payouts.ts`, `disputes.ts`, `evidence.ts`                                                                                                                                                                                             | Postings double-entrée à somme nulle, règles versionnées, preview/finalisation distributions + Margin Governor, retraits KYC, litiges + pièces jointes                                                                                                                                                                                                       |
-| **Campagnes & Annonceurs** | `campaigns.ts`, `campaign-eligibility.ts`, `campaign-reports.ts`, `activities.ts`, `directory-ugc.ts`, `shortlists.ts`, `workspaces.ts`, `integrations.ts`, `webhooks.ts`, `analytics.ts`                                                                                           | CRUD/financement/validation campagnes, **Rapports clients révocables SHA-256 (`campaign-reports.ts`)**, invitations créateurs, livrables & threads UGC, **Shortlists Pro (édition inline + CSV + bulk invite) & Templates personnels (duplication 1-clic)**, workspaces agences, webhooks signés HMAC + inspector, analytics ROI + Budget Pacing `BigInt`    |
-| **Créateurs & Croissance** | `profiles.ts`, `avatars.ts`, `attribution.ts`, `referrals.ts`, `promo-codes.ts`, `quests.ts`, `social-promote.ts`, `explore.ts`, `offers.ts`, `collections.ts`, `audience-capture.ts`, `audience-verify.ts`, `retention.ts`, `saved-campaigns.ts`, `brand-inquiries.ts`, `goals.ts` | Profils `/@handle` + Spotlight + Rate Card, **Annuaire public `/creators` + Estimateur Portée & Budget Live (`explore.ts`)**, avatars WebP Sharp, liens `/go/` + `subId` + batch/archive, parrainages, codes promo, quêtes XP, Promote Hub, `/deals`, `/offers/[id]`, Packs `/c/`, Drops V2, **CRM Partenariats V3 (6 étapes + planification Post Planner)** |
-| **Événements & Médias**    | `events.ts`, `event-settlement.ts`, `notifications.ts`, `ops-health.ts`, `pdf.ts`, `export.ts`, `share-card.tsx`                                                                                                                                                                    | Événements sponsorisés & settlement + export `.ics` public, notifications DB + SSE + marquage lu unitaire, santé ops admin, génération PDF binaire `%PDF-1.4` (Media Kit incluant Rate Card), exports CSV sécurisés, cartes PNG Satori + ETag 304                                                                                                            |
+| Domaine                    | Fichiers existants                                                                                                                                                                                                                                                                               | Responsabilité clé                                                                                                                                                                                                                                                                                                                                                                  |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Core & API**             | `api.ts`, `db.ts`, `environment.ts`, `errors.ts`, `logger.ts`, `validation.ts`, `views.ts`                                                                                                                                                                                                       | Dispatcher `/api/*`, `atomic()` `SERIALIZABLE` + retries + `withAdvisoryLock`, guards env fail-closed, projections dashboard/cockpit                                                                                                                                                                                                                                                |
+| **Auth & Sécurité**        | `auth.ts`, `gdpr.ts`, `risk.ts`, `security/*`                                                                                                                                                                                                                                                    | Sessions SHA-256, scrypt2, TOTP/recovery codes, Passkeys WebAuthn, révocation 1-clic autres sessions + journal personnel sécurité (`mfa.ts`), double approbation (`FinancialApproval`), chiffrement AES-256-GCM, export/purge RGPD Art. 17/20 (incluant `SavedOpportunityFilter`, `CampaignShareReport`, CRM V3, Spotlight, Rate Card, Shortlists, Templates)                       |
+| **Économie & Ledger**      | `ledger.ts`, `rules.ts`, `distributions.ts`, `payouts.ts`, `disputes.ts`, `evidence.ts`                                                                                                                                                                                                          | Postings double-entrée à somme nulle, règles versionnées, preview/finalisation distributions + Margin Governor, retraits KYC, litiges + pièces jointes                                                                                                                                                                                                                              |
+| **Campagnes & Annonceurs** | `campaigns.ts`, `campaign-eligibility.ts`, `campaign-reports.ts`, `activities.ts`, `directory-ugc.ts`, `shortlists.ts`, `workspaces.ts`, `integrations.ts`, `webhooks.ts`, `analytics.ts`, `pass15.ts`                                                                                           | CRUD/financement/validation campagnes (+ alertes `CAMPAIGN_MATCH` sur veilles sauvegardées), Rapports clients révocables SHA-256, invitations, livrables & threads UGC, Shortlists & Templates Pro, workspaces agences, webhooks signés HMAC, analytics ROI + Budget Pacing + **Cohortes hebdomadaires & qualité créateurs (`pass15.ts`)**                                          |
+| **Créateurs & Croissance** | `profiles.ts`, `avatars.ts`, `attribution.ts`, `referrals.ts`, `promo-codes.ts`, `quests.ts`, `social-promote.ts`, `explore.ts`, `offers.ts`, `collections.ts`, `audience-capture.ts`, `audience-verify.ts`, `retention.ts`, `saved-campaigns.ts`, `brand-inquiries.ts`, `goals.ts`, `pass15.ts` | Profils `/@handle` + Spotlight + Rate Card, Annuaire `/creators`, **Annuaire `/packs`, Trust Center `/economy`, vérification live `@handle`, Veilles d'opportunités `SavedOpportunityFilter` (`pass15.ts`)**, avatars WebP Sharp, liens `/go/` + `subId`, parrainages, codes promo, quêtes XP, Promote Hub, `/deals`, `/offers/[id]`, Packs `/c/`, Drops V2, CRM V3                 |
+| **Événements & Médias**    | `events.ts`, `event-settlement.ts`, `notifications.ts`, `ops-health.ts`, `pdf.ts`, `export.ts`, `share-card.tsx`, `pass15.ts`                                                                                                                                                                    | Événements sponsorisés & settlement + `.ics` public + **export CSV classements**, notifications DB + SSE, santé ops admin (**`oldestPendingAt` files `MailOutbox`/`WebhookEvent`**), génération PDF binaire `%PDF-1.4` (**Proposition commerciale indicative CRM `generateInquiryProposalPdf`**, Media Kit, relevés/factures), **exports CSV Referrals/Activity/Audit**, Satori PNG |
 
 ### B. Helpers partagés (`src/lib/`)
 
-`api.ts` (client fetch + `ApiError`), `budget-alerts.ts`, `campaign-templates.ts`, `collections.ts`, `command-palette.ts`, `hooks.ts`, `ics.ts` (`buildPostPlanIcs` + `buildEventIcs`), `navigation.ts`, `notification-prefs.ts`, `pass13.ts` (Spotlight, Rate Card, 3 modèles réponse inbox, `computeBudgetPacing`, `simulateEventPrizeSplit`, `notificationCategory`, `notificationTargetHref`), `pass14.ts` (CRM 6 étapes, `computeSecurityPosture`, `computeEventMilestoneProgress`, `computeReachBudgetEstimate`, `classifyEventLifecycle`/`filterEventsByLifecycle`, `moveArrayItem`, `filterAndSortOpportunities`, `normalizeDensity`), `preflight.ts`, `qr.ts`, `retention.ts`, `seo.ts` (`buildCreatorsItemListJsonLd` inclus), `share-recovery.ts`, `smart-routing.ts`, `social-channels.ts`, `social-preview.ts`, `types.ts`, `video-scripts.ts`, `zip.ts`.
+`api.ts` (client fetch + `ApiError`), `budget-alerts.ts`, `campaign-templates.ts`, `collections.ts`, `command-palette.ts`, `hooks.ts` (`useResource` supporte `path: string | null`), `ics.ts` (`buildPostPlanIcs` + `buildEventIcs`), `navigation.ts`, `notification-prefs.ts`, `pass13.ts`, `pass14.ts`, `pass15.ts` (`validateHandleCandidate`, `timeRangeCutoffMs`, `computeReferralFunnelMetrics`, `computeActivityStatusSummary`, `computeOnboardingChecklist`, `matchesSavedOpportunityFilter`, `computeWeeklyCohortRow`, `simulatePedagogicalPoolDemo`, `formatQueueAgeMinutes`, `computeCreatorCompareHighlights`), `preflight.ts`, `qr.ts`, `retention.ts`, `seo.ts` (`buildCreatorsItemListJsonLd`, `buildEconomyFaqJsonLd`, `buildPacksCollectionJsonLd`), `share-recovery.ts`, `smart-routing.ts`, `social-channels.ts`, `social-preview.ts`, `types.ts`, `video-scripts.ts`, `zip.ts`.
 
 ### C. Composants UI clés (`src/components/`)
 
-- **Shell & transverses** : `ui.tsx` (`PublicNav` lien `/creators` + `Footer`), `workspace-ui.tsx`, `app-context.tsx`, `toast.tsx`, `notifications-bell.tsx`, `pwa-mobile.tsx`, `pass10-command-palette.tsx`, `pass13-shortcuts.tsx`.
-- **Pages publiques** : `landing.tsx`, `public-pages.tsx`, `pass07-explore.tsx`, `pass12-deals.tsx`, `pass08-viral.tsx`, `pass09-collections.tsx`, `pass12-visibility.tsx`, `pass13-creator.tsx`, `pass14-public.tsx` (`PublicCreatorsDirectory`, `PublicWebMediaKit`, `PublicCampaignShareReportView`, `EventsFilterStrip`, `EventMilestoneProgressCard`).
-- **Workspace authentifié** : `dashboard.tsx` (AppShell breadcrumbs + densité `useSyncExternalStore`, `/app/creator` 4 onglets paresseux, `/app/events` V3, Wallet/Activité V2), `creator/{CreatorInquiriesTab,CreatorAudienceTab,CreatorMonetizationTab,CreatorAnalyticsTab}.tsx`, `pass12-cockpit.tsx` (CRM Partenariats V3), `pass14-workspace.tsx` (`CampaignShareReportsPanel`, `ReachBudgetEstimator`, `SecurityPostureCard`, `SecurityActivityLogPanel`), `pass13-wallet-events.tsx`, `pass13-advertiser.tsx` (Shortlists inline edit + CSV, Template duplicate), `profile-editor.tsx` (onglets segmentés + réordonnancement Haut/Bas + split-screen live), `profile-modules.tsx`, `security.tsx` (Centre Sécurité V2), `pass05-security-admin.tsx`, `campaigns.tsx` (`/app/opportunities` 3 onglets + recherche/filtres/tri), `pass05-creator.tsx`, `advertiser/*`, `pass06-promote.tsx`, `promote/*`, `event-studio.tsx`, `growth.tsx`, `admin.tsx`, `admin/*`, `admin-pass02.tsx`, `pass11-admin-ops.tsx`.
+- **Shell & transverses** : `ui.tsx` (`PublicNav` avec `/creators`, `/packs`, `/economy` + `Footer`), `workspace-ui.tsx`, `app-context.tsx`, `toast.tsx`, `notifications-bell.tsx` (pastille SSE live `sse-topbar-dot`), `pwa-mobile.tsx`, `pass10-command-palette.tsx` (section `pack` `/packs` + `/economy`), `pass13-shortcuts.tsx`.
+- **Pages publiques** : `landing.tsx`, `public-pages.tsx` (`PublicNativeShareButton` + passerelle `/packs?creator=`), `pass07-explore.tsx`, `pass12-deals.tsx`, `pass08-viral.tsx`, `pass09-collections.tsx`, `pass12-visibility.tsx`, `pass13-creator.tsx`, `pass14-public.tsx`, `pass15-public.tsx` (`PublicEconomyTrustCenter`, `PublicPacksDirectoryClient`, `CreatorCompareBarAndModal`, `PublicNativeShareButton`).
+- **Workspace authentifié** : `dashboard.tsx` (`OnboardingChecklistCard`, bouton Print `/app/wallet`), `creator/*`, `pass12-cockpit.tsx` (bouton `Proposition PDF` CRM V3), `pass14-workspace.tsx`, `pass15-workspace.tsx` (`OnboardingChecklistCard`, `SavedOpportunityFiltersBar`, `AdvertiserCohortsPanel`, `ReferralsFunnelVisual`, `ActivityOverviewControls`, `EventStandalonePrizeSimulator`, `AdminOpsQueueObservability`), `pass13-wallet-events.tsx`, `pass13-advertiser.tsx`, `profile-editor.tsx` (check live `@handle` + lien aperçu), `profile-modules.tsx`, `security.tsx`, `pass05-security-admin.tsx`, `pass05-advertiser.tsx` (comparateur multi-créateurs agence), `campaigns.tsx` (`SavedOpportunityFiltersBar`), `pass05-creator.tsx`, `advertiser/*` (`AdvertiserCohortsPanel` + bouton Print), `pass06-promote.tsx`, `promote/*`, `event-studio.tsx` (3 onglets `events|create|simulator` + export CSV classements), `growth.tsx` (Referrals V3), `admin.tsx`, `admin/*` (`AdminRiskAuditTab` plage dates + export CSV audit), `admin-pass02.tsx`, `pass11-admin-ops.tsx` (`AdminOpsQueueObservability`).
 
 ### D. Contrats API & BDD principaux
 
-- **BDD (`prisma/schema.prisma`)** : 61 modèles dont `User` (porte `avatarStorageKey`, `brandInquiriesEnabled`, `spotlightBanner Json?`, `serviceOffers Json?` — **pas de table `UserProfile`**), `CampaignShareReport` (`tokenHash` unique SHA-256, `expiresAt`, `revokedAt`, `includeBudget`, `viewCount`), `BrandInquiry` (6 étapes + `creatorNote`, `agreedEstimateLabel`, `followUpAt`, `linkedPostPlanId`), `CreatorShortlist`, `CreatorShortlistItem`, `AdvertiserCampaignTemplate`, `CreatorGoal`, `LedgerAccount/Transaction/Entry`, `RewardUnit`, `XpEntry`, `QuestClaim`, `Event/EventSettlement`, `Campaign`, `Activity`, `ShareLink`, `CreatorCollection`, `AudienceSubscriber`, `AudienceBroadcast`.
-- **Nouvelles routes Pass 14 (`src/server/api.ts`)** :
-  - Public : `GET /api/creators`, `GET /api/public/reach-estimator`, `GET /api/public/reports/[token]`.
-  - Créateur : `POST /api/creator/inquiries/[id]/schedule-post` (idempotent, 0 € / 0 RU).
-  - Annonceur / Agence : `GET/POST /api/advertiser/reports`, `POST /api/advertiser/reports/[id]/revoke`, `POST /api/advertiser/shortlists/[id]/update`, `GET /api/advertiser/shortlists/[id]/export` (CSV anti-injection), `POST /api/advertiser/templates/[id]/duplicate`.
-  - Sécurité : `POST /api/security/sessions/revoke-others`, `GET /api/security/activity`.
+- **BDD (`prisma/schema.prisma`)** : 62 modèles dont `SavedOpportunityFilter` (max 5/utilisateur, `query`, `objective`, `deliveryMode`, `category`, `notifyInApp`, FK cascade `User`, contraintes CHECK), `CampaignShareReport`, `User`, `BrandInquiry`, `CreatorShortlist`, `CreatorShortlistItem`, `AdvertiserCampaignTemplate`, `CreatorGoal`, `LedgerAccount/Transaction/Entry`, `RewardUnit`, `XpEntry`, `QuestClaim`, `Event/EventSettlement`, `Campaign`, `Activity`, `ShareLink`, `CreatorCollection`, `AudienceSubscriber`, `AudienceBroadcast`.
+- **Nouvelles routes Pass 15 (`src/server/api.ts` + route PDF dédiée)** :
+  - Public : `GET /api/public/trust-metrics`, `GET /api/public/packs`, `GET /api/public/handle-available`.
+  - Créateur / Opportunités : `GET/POST /api/opportunities/filters`, `POST /api/opportunities/filters/[id]/delete`, `GET /api/creator/inquiries/[id]/proposal-pdf` (`%PDF-1.4`).
+  - Exports CSV anti-injection : `GET /api/events/[slug]/leaderboard/export`, `GET /api/referrals/export`, `GET /api/activity/export`, `GET /api/admin/audit/export`.
+  - Annonceur / Agence : `GET /api/advertiser/analytics/cohorts`.
 
 ## 4. Commandes de vérification
 
@@ -87,7 +87,7 @@ pnpm format:check                                                            # P
 pnpm lint                                                                    # ESLint --max-warnings 0
 pnpm typecheck                                                               # prisma generate + next typegen + tsc --noEmit
 pnpm audit --prod --audit-level=high                                         # 0 vulnérabilité prod
-APP_URL=http://localhost:3000 pnpm test                                      # 25 fichiers · 364 tests unitaires Vitest
+APP_URL=http://localhost:3000 pnpm test                                      # 26 fichiers · 372 tests unitaires Vitest
 DATABASE_URL=postgresql://build:build@127.0.0.1:5432/build pnpm build        # Build Next.js 16 sans DB active
 ```
 
@@ -95,12 +95,12 @@ DATABASE_URL=postgresql://build:build@127.0.0.1:5432/build pnpm build        # B
 
 ```sh
 pnpm db:local                                                                # PostgreSQL 18.4 embarqué sur 127.0.0.1:54329 (ruvora + ruvora_test)
-pnpm db:migrate && pnpm db:seed                                              # Applique les 18 migrations + seed dev
-node scripts/verify-migrations.mjs                                           # Vérifie 18 migrations clean + upgrade + préservation historique économique
-DATABASE_URL="$TEST_DATABASE_URL" pnpm test:integration                      # 17 fichiers · 126 tests PostgreSQL isolés (refuse la DB non *_test)
+pnpm db:migrate && pnpm db:seed                                              # Applique les 19 migrations + seed dev
+node scripts/verify-migrations.mjs                                           # Vérifie 19 migrations clean + upgrade + préservation historique économique
+DATABASE_URL="$TEST_DATABASE_URL" pnpm test:integration                      # 18 fichiers · 132 tests PostgreSQL isolés (refuse la DB non *_test)
 pnpm worker:once                                                             # Exécute outbox mail, drops programmés, webhooks, purge rate-limits
 pnpm ops:preflight                                                           # Contrôle migrations + équilibre registre somme nulle (netSum=0)
-pnpm test:e2e                                                                # 13 specs · 29 parcours Playwright Chromium (1 worker, serveur pnpm dev requis)
+pnpm test:e2e                                                                # 14 specs · 30 parcours Playwright Chromium (1 worker, serveur pnpm dev requis)
 ```
 
 ### Vérifications strictement locales / opérateur

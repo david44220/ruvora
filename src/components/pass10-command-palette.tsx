@@ -102,6 +102,22 @@ export function CommandPalette({
         keywords: ["creators", "createurs", "directory", "annuaire", "media kit"],
       },
       {
+        id: "nav-packs-dir",
+        section: "pack",
+        label: t("p15CmdCollectionsDir"),
+        subtitle: "/packs",
+        href: "/packs",
+        keywords: ["packs", "collections", "selections", "multi-offres", "bundles"],
+      },
+      {
+        id: "nav-economy-trust",
+        section: "nav",
+        label: t("navEconomy"),
+        subtitle: "/economy",
+        href: "/economy",
+        keywords: ["economy", "economie", "trust", "ledger", "ru", "xp", "margin"],
+      },
+      {
         id: "nav-wallet",
         section: "nav",
         label: t("rewards"),
@@ -204,7 +220,7 @@ export function CommandPalette({
         label: t("p2EventStudio"),
         subtitle: "/app/event-studio",
         href: "/app/event-studio",
-        keywords: ["sponsor", "prize"],
+        keywords: ["sponsor", "prize", "event studio", "simulateur", "cagnotte"],
       });
     }
     if (user.roles.includes("ADMIN")) {

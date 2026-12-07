@@ -1,12 +1,13 @@
 "use client";
 import { useState, type FormEvent } from "react";
-import { Building2, FileText, Search, Send, Sparkles, UserCheck } from "lucide-react";
+import { Building2, FileText, Scale, Search, Send, Sparkles, UserCheck } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAction, useResource } from "@/lib/hooks";
 import type { Campaign } from "@/lib/types";
 import { useLocale } from "@/i18n/provider";
 import { Empty, Notice } from "./ui";
 import { UgcThreadDrawer } from "./pass10-advertiser-pro";
+import { CreatorCompareBarAndModal, type ComparableCreatorItem } from "./pass15-public";
 
 export interface WorkspaceOption {
   ownerId: string;
@@ -122,7 +123,31 @@ export function CreatorDirectoryPanel({
   );
   const { data } = useResource<{ items: DirectoryCreator[]; nextCursor: string | null }>(queryPath);
   const [inviteCampaignId, setInviteCampaignId] = useState(() => campaigns[0]?.id ?? "");
+  const [compareItems, setCompareItems] = useState<ComparableCreatorItem[]>([]);
   const action = useAction();
+
+  function toggleCompare(creator: DirectoryCreator) {
+    const handle = creator.handle || creator.id;
+    setCompareItems((prev) => {
+      if (prev.some((p) => p.handle === handle)) {
+        return prev.filter((p) => p.handle !== handle);
+      }
+      if (prev.length >= 3) return prev;
+      return [
+        ...prev,
+        {
+          id: creator.id,
+          handle,
+          displayName: creator.displayName,
+          category: creator.category,
+          country: creator.country,
+          followers: creator.followers,
+          audienceStatus: creator.audienceStatus,
+          platforms: creator.platforms,
+        },
+      ];
+    });
+  }
 
   function runSearch(e: FormEvent) {
     e.preventDefault();
@@ -287,11 +312,38 @@ export function CreatorDirectoryPanel({
                     {t("p13ShortlistAddCreator")}
                   </button>
                 )}
+                <button
+                  type="button"
+                  className={`pill-btn ${compareItems.some((item) => item.handle === (creator.handle || creator.id)) ? "is-active" : ""}`}
+                  onClick={() => toggleCompare(creator)}
+                  data-testid={`adv-compare-creator-${creator.handle || creator.id}`}
+                >
+                  <Scale size={13} />
+                  {compareItems.some((item) => item.handle === (creator.handle || creator.id))
+                    ? t("p15CompareAdded")
+                    : t("p15CompareAdd")}
+                </button>
               </div>
             </article>
           ))}
         </div>
       )}
+      <CreatorCompareBarAndModal
+        selected={compareItems}
+        onRemove={(h) => setCompareItems((prev) => prev.filter((item) => item.handle !== h))}
+        onClear={() => setCompareItems([])}
+        extraAction={(c) =>
+          shortlists.length > 0 && onAddToShortlist && activeShortlistId && c.id ? (
+            <button
+              type="button"
+              className="button button-small button-secondary"
+              onClick={() => void onAddToShortlist(activeShortlistId, c.id!)}
+            >
+              {t("p13ShortlistAddCreator")}
+            </button>
+          ) : null
+        }
+      />
     </section>
   );
 }

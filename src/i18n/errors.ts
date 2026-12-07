@@ -602,6 +602,14 @@ const errors: Record<string, [string, string]> = {
     "You have reached the maximum number of personal templates for this workspace.",
     "Vous avez atteint le nombre maximal de modèles personnels pour cet espace.",
   ],
+  FILTER_NOT_FOUND: [
+    "This saved opportunity filter could not be found.",
+    "Ce filtre d'opportunités sauvegardé est introuvable.",
+  ],
+  FILTER_LIMIT_REACHED: [
+    "You have reached the maximum of 5 saved opportunity filters.",
+    "Vous avez atteint la limite de 5 filtres d'opportunités sauvegardés.",
+  ],
 };
 export function errorMessage(code: string, locale: Locale) {
   return (

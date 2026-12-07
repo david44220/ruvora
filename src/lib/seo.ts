@@ -188,3 +188,44 @@ export function buildCreatorsItemListJsonLd(input: {
     })),
   };
 }
+
+export function buildEconomyFaqJsonLd(input: {
+  origin: string;
+  faqs: ReadonlyArray<{ question: string; answer: string }>;
+}) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    url: `${input.origin}/economy`,
+    mainEntity: input.faqs.map((f) => ({
+      "@type": "Question",
+      name: f.question,
+      acceptedAnswer: {
+        "@type": "Answer",
+        text: f.answer,
+      },
+    })),
+  };
+}
+
+export function buildPacksCollectionJsonLd(input: {
+  origin: string;
+  items: ReadonlyArray<{ handle: string; slug: string; title: string; creatorName: string }>;
+}) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "CollectionPage",
+    name: "Ruvora Curated Multi-Offer Creator Packs",
+    url: `${input.origin}/packs`,
+    mainEntity: {
+      "@type": "ItemList",
+      numberOfItems: input.items.length,
+      itemListElement: input.items.slice(0, 30).map((item, idx) => ({
+        "@type": "ListItem",
+        position: idx + 1,
+        name: `${item.title} — ${item.creatorName} (@${item.handle})`,
+        url: `${input.origin}/c/${encodeURIComponent(item.handle)}/${encodeURIComponent(item.slug)}`,
+      })),
+    },
+  };
+}

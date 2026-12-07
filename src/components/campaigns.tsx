@@ -37,6 +37,7 @@ import { CreatorInvitationsAndUgcPanel } from "./pass05-creator";
 import { WorkspaceSwitcherBar } from "./pass05-advertiser";
 import { CampaignTopUpBox } from "./pass10-advertiser-pro";
 import type { AdvertiserTemplateDto } from "./pass13-advertiser";
+import { SavedOpportunityFiltersBar } from "./pass15-workspace";
 
 const AdvertiserCampaignsTab = dynamic(
   () => import("./advertiser/AdvertiserCampaignsTab").then((m) => m.AdvertiserCampaignsTab),
@@ -1602,6 +1603,16 @@ export function OpportunitiesScreen({ preferredCampaignId }: { preferredCampaign
               </button>
             </div>
           </div>
+
+          <SavedOpportunityFiltersBar
+            currentCriteria={{ query: searchQuery, objective, deliveryMode, category }}
+            onApply={(criteria) => {
+              setSearchQuery(criteria.query);
+              setObjective(criteria.objective);
+              setDeliveryMode(criteria.deliveryMode);
+              setCategory(criteria.category);
+            }}
+          />
 
           {result.loading ? (
             <Loading />

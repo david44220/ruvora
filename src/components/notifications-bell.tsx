@@ -173,11 +173,17 @@ export function NotificationsBell({
         type="button"
         className="icon-button notif-trigger"
         aria-label={t("p4NotificationsTitle")}
+        title={liveConnected ? t("p15SseLive") : t("p15SseReconnecting")}
         aria-expanded={open}
         data-testid="notif-bell-btn"
         onClick={() => void toggle()}
       >
         <Bell size={17} />
+        <span
+          className={`sse-topbar-dot ${liveConnected ? "is-live" : "is-reconnecting"}`}
+          aria-hidden="true"
+          data-testid="sse-status-dot"
+        />
         {unread > 0 && <span className="notif-badge">{unread > 9 ? "9+" : unread}</span>}
       </button>
       {open && (

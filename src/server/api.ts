@@ -209,6 +209,19 @@ import {
   listCampaignShareReports,
   revokeCampaignShareReport,
 } from "./campaign-reports";
+import {
+  checkPublicHandleAvailability,
+  createSavedOpportunityFilter,
+  deleteSavedOpportunityFilter,
+  exportActivityCsv,
+  exportAdminAuditCsv,
+  exportEventLeaderboardCsv,
+  exportReferralsCsv,
+  getAdvertiserCohortsAnalytics,
+  getPublicPacksDirectory,
+  getPublicTrustMetrics,
+  listSavedOpportunityFilters,
+} from "./pass15";
 export async function readJson(request: Request): Promise<unknown> {
   assert(
     request.headers.get("content-type")?.split(";")[0] === "application/json",
@@ -361,6 +374,71 @@ export async function handleApi(request: NextRequest, path: string[]) {
         await limitRate("public-report-ip", ip, 90, 60);
         return response(await getPublicCampaignShareReport(path[2]!), requestId);
       }
+      if (route === "public/trust-metrics") {
+        await limitRate("trust-metrics-ip", ip, 120, 60);
+        return response(await getPublicTrustMetrics(), requestId);
+      }
+      if (route === "public/packs") {
+        await limitRate("public-packs-ip", ip, 120, 60);
+        const sp = request.nextUrl.searchParams;
+        return response(
+          await getPublicPacksDirectory({
+            q: sp.get("q") || undefined,
+            category: sp.get("category") || undefined,
+            creator: sp.get("creator") || undefined,
+            verified: sp.get("verified") || undefined,
+            sort: sp.get("sort") || undefined,
+          }),
+          requestId,
+        );
+      }
+      if (route === "public/handle-available") {
+        const sp = request.nextUrl.searchParams;
+        const user = await getCurrentUser();
+        return response(
+          await checkPublicHandleAvailability(sp.get("handle") || "", ip, user?.id),
+          requestId,
+        );
+      }
+      if (route === "opportunities/filters") {
+        return response(await listSavedOpportunityFilters(await requireUser()), requestId);
+      }
+      if (route === "referrals/export") {
+        const { filename, csv } = await exportReferralsCsv(
+          await requireUser(),
+          request.nextUrl.searchParams.get("range"),
+        );
+        return csvResponse(csv, filename, requestId);
+      }
+      if (route === "activity/export") {
+        const sp = request.nextUrl.searchParams;
+        const { filename, csv } = await exportActivityCsv(
+          await requireUser(),
+          sp.get("range"),
+          sp.get("status"),
+        );
+        return csvResponse(csv, filename, requestId);
+      }
+      if (
+        path[0] === "events" &&
+        path.length === 4 &&
+        path[2] === "leaderboard" &&
+        path[3] === "export"
+      ) {
+        const { filename, csv } = await exportEventLeaderboardCsv(await requireUser(), path[1]!);
+        return csvResponse(csv, filename, requestId);
+      }
+      if (route === "admin/audit/export") {
+        const adminUser = await requireUser();
+        if (!isDevelopment()) await requireAdminMfaSession(adminUser, sessionToken);
+        const sp = request.nextUrl.searchParams;
+        const { filename, csv } = await exportAdminAuditCsv(adminUser, {
+          action: sp.get("action") || undefined,
+          from: sp.get("from") || undefined,
+          to: sp.get("to") || undefined,
+        });
+        return csvResponse(csv, filename, requestId);
+      }
       if (route === "landing/showcase") {
         await limitRate("showcase-ip", ip, 120, 60);
         return response(await getLandingShowcase(), requestId);
@@ -409,6 +487,12 @@ export async function handleApi(request: NextRequest, path: string[]) {
         return response(await getCreatorAnalytics(await requireUser()), requestId);
       if (route === "analytics/advertiser")
         return response(await getAdvertiserAnalytics(await requireUser(), workspaceId), requestId);
+      if (route === "advertiser/analytics/cohorts") {
+        return response(
+          await getAdvertiserCohortsAnalytics(await requireUser(), workspaceId),
+          requestId,
+        );
+      }
       if (route === "analytics/advertiser/export") {
         const csv = await exportAdvertiserAnalyticsCsv(await requireUser(), workspaceId);
         return csvResponse(csv, "ruvora-advertiser-analytics.csv", requestId);
@@ -1064,6 +1148,15 @@ export async function handleApi(request: NextRequest, path: string[]) {
       )
         await requireFreshMfa(user, sessionToken);
       if (route === "profile") return response(await saveProfile(user, input), requestId);
+      if (route === "opportunities/filters")
+        return response(await createSavedOpportunityFilter(user, input), requestId, 201);
+      if (
+        path[0] === "opportunities" &&
+        path[1] === "filters" &&
+        path.length === 4 &&
+        path[3] === "delete"
+      )
+        return response(await deleteSavedOpportunityFilter(user, path[2]!), requestId);
       if (route === "campaigns")
         return response(await createCampaign(user, input, workspaceId), requestId, 201);
       if (path[0] === "campaigns" && path.length === 3 && path[2] === "fund")

@@ -1,8 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState, type FormEvent } from "react";
-import { ArrowDown, ArrowRight, ArrowUp, Plus, Trash2, Upload } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  ArrowDown,
+  ArrowRight,
+  ArrowUp,
+  CheckCircle2,
+  Loader2,
+  Plus,
+  Trash2,
+  Upload,
+  XCircle,
+} from "lucide-react";
 import { useLocale } from "@/i18n/provider";
 import { errorMessage } from "@/i18n/errors";
 import { api, ApiError } from "@/lib/api";
@@ -10,6 +20,7 @@ import { useAction, useResource } from "@/lib/hooks";
 import { type ProfileTheme, type Role, type User } from "@/lib/types";
 import type { CreatorServiceOffer, SpotlightBanner } from "@/lib/pass13";
 import { moveArrayItem } from "@/lib/pass14";
+import { validateHandleCandidate } from "@/lib/pass15";
 import { AvatarBadge, Eyebrow, Notice } from "./ui";
 import { SocialOgPreviewCard } from "./pass12-visibility";
 import { LiveProfilePreview } from "./pass13-creator";
@@ -56,6 +67,30 @@ export function ProfileForm({ user, onSaved }: { user: User; onSaved?: (user: Us
   const [avatarError, setAvatarError] = useState<string | null>(null);
   const [liveDisplayName, setLiveDisplayName] = useState(user.displayName);
   const [liveHandle, setLiveHandle] = useState(user.handle || "");
+  const [remoteHandleCheck, setRemoteHandleCheck] = useState<{
+    checkedFor: string;
+    available: boolean;
+  } | null>(null);
+  const localHandleCheck = validateHandleCandidate(liveHandle);
+
+  useEffect(() => {
+    const candidate = localHandleCheck.normalized;
+    if (!localHandleCheck.valid || !candidate) return;
+    let active = true;
+    const timer = window.setTimeout(() => {
+      void api<{ normalized: string; valid: boolean; available: boolean }>(
+        `/public/handle-available?handle=${encodeURIComponent(candidate)}`,
+      )
+        .then((res) => {
+          if (active) setRemoteHandleCheck({ checkedFor: candidate, available: res.available });
+        })
+        .catch(() => {});
+    }, 280);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [localHandleCheck.normalized, localHandleCheck.valid]);
   const [liveBio, setLiveBio] = useState(user.bio || "");
   const [liveCategory, setLiveCategory] = useState(user.category || "");
   const [liveTheme, setLiveTheme] = useState<ProfileTheme>(user.profileTheme || "obsidian");
@@ -385,6 +420,33 @@ export function ProfileForm({ user, onSaved }: { user: User; onSaved?: (user: Us
                 autoCapitalize="none"
                 autoCorrect="off"
               />
+              {liveHandle.trim().length > 0 && (
+                <div className="handle-live-status" data-testid="handle-live-status">
+                  <span className="handle-preview-chip">
+                    {t("p15HandlePreviewLabel")}:{" "}
+                    <strong>/@{localHandleCheck.normalized || "…"}</strong>
+                  </span>
+                  {!localHandleCheck.valid ? (
+                    <span className="handle-status-bad">
+                      <XCircle size={13} /> {t("p15HandleInvalid")}
+                    </span>
+                  ) : remoteHandleCheck?.checkedFor === localHandleCheck.normalized ? (
+                    remoteHandleCheck.available ? (
+                      <span className="handle-status-ok" data-testid="handle-status-available">
+                        <CheckCircle2 size={13} /> {t("p15HandleAvailable")}
+                      </span>
+                    ) : (
+                      <span className="handle-status-bad" data-testid="handle-status-taken">
+                        <XCircle size={13} /> {t("p15HandleTaken")}
+                      </span>
+                    )
+                  ) : (
+                    <span className="handle-status-checking">
+                      <Loader2 size={13} className="spin" /> {t("p15HandleChecking")}
+                    </span>
+                  )}
+                </div>
+              )}
             </label>
             <label className="field full-width">
               {t("bio")}
