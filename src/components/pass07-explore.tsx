@@ -28,6 +28,7 @@ import { api, ruNumber } from "@/lib/api";
 import type { ExploreMarketplaceData } from "@/server/explore";
 import { AvatarBadge, Empty, Eyebrow, Footer, Notice, Orb, PublicNav } from "./ui";
 import { ReachBudgetEstimator } from "./pass14-workspace";
+import { WhatIfBudgetScenariosCard } from "./pass16-clarity";
 
 const PLATFORMS = ["Instagram", "TikTok", "YouTube", "Twitch", "X", "Discord"] as const;
 const OBJECTIVES = ["CLICK", "QUALIFIED_VIEW", "CONVERSION", "SPONSORED_MISSION"] as const;
@@ -710,6 +711,11 @@ export function ExploreMarketplace({
 
         <section className="wrap" style={{ marginTop: 28 }}>
           <ReachBudgetEstimator />
+          <WhatIfBudgetScenariosCard
+            baseBudgetMinor={10_000n}
+            unitCostMinor={100n}
+            durationDays={14}
+          />
         </section>
       </main>
       <Footer />

@@ -4,7 +4,8 @@ import { z } from "zod";
 import { atomic, db } from "./db";
 import { assert, AppError } from "./errors";
 import { limitRate } from "./auth";
-import { isDevelopment } from "./environment";
+import { appOrigin, isDevelopment } from "./environment";
+import { csvCell } from "./export";
 import {
   equalSecret,
   openSecret,
@@ -79,17 +80,6 @@ export function parseSignedUnsubscribeToken(
   return { subscriberId, mac };
 }
 
-function appOrigin(): string {
-  const origin = new URL(process.env.APP_URL ?? "http://localhost:3000");
-  assert(
-    !origin.username && !origin.password && (isDevelopment() || origin.protocol === "https:"),
-    "UNSAFE_ENVIRONMENT",
-    "Configure a safe application origin.",
-    503,
-  );
-  return origin.origin;
-}
-
 function audienceActionUrl(handle: string, fragmentKey: string, token: string): string {
   const url = new URL(`/@${handle}`, appOrigin());
   // Keep double-opt-in and unsubscribe tokens in the URL fragment to prevent proxy/referrer logs.
@@ -98,10 +88,7 @@ function audienceActionUrl(handle: string, fragmentKey: string, token: string): 
 }
 
 function escapeCsvCell(value: string): string {
-  const clean = value.replace(/\r?\n/g, " ");
-  const safe = /^[=+\-@\t\r]/.test(clean) ? `'${clean}` : clean;
-  if (/[",]/.test(safe)) return `"${safe.replace(/"/g, '""')}"`;
-  return safe;
+  return csvCell(value.replace(/\r?\n/g, " "));
 }
 
 /**

@@ -24,6 +24,7 @@ import { validateHandleCandidate } from "@/lib/pass15";
 import { AvatarBadge, Eyebrow, Notice } from "./ui";
 import { SocialOgPreviewCard } from "./pass12-visibility";
 import { LiveProfilePreview } from "./pass13-creator";
+import { ProfileLinkHealthCard } from "./pass16-clarity";
 import { useToast } from "./toast";
 
 type SocialRow = { key: number; platform: string; url: string; followers: string };
@@ -328,6 +329,27 @@ export function ProfileForm({ user, onSaved }: { user: User; onSaved?: (user: Us
   return (
     <div className="profile-editor-split">
       <form onSubmit={submit} className="form-stack settings-form">
+        <ProfileLinkHealthCard
+          input={{
+            avatarUrl,
+            bio: liveBio,
+            socialLinksCount: socials.filter((s) => s.url.trim()).length,
+            customLinks: links
+              .filter((l) => l.url.trim())
+              .map((l) => ({
+                title: l.title,
+                url: l.url,
+                endsAt: l.endsAt ? new Date(l.endsAt).toISOString() : null,
+              })),
+            spotlightBanner: previewSpotlight,
+            serviceOffersCount: previewServices.length,
+            audienceStatus: user.audienceStatus,
+          }}
+          onJumpSection={(sec) => {
+            if (sec === "monetization") setActiveSection("offers");
+            else if (sec === "identity" || sec === "links") setActiveSection(sec);
+          }}
+        />
         <nav
           className="pill-row settings-section-tabs"
           role="tablist"

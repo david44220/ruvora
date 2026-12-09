@@ -6,6 +6,7 @@ import {
   ArrowUpRight,
   Award,
   BadgeCheck,
+  Contact,
   Copy,
   FileText,
   Flame,
@@ -252,6 +253,16 @@ export function PublicProfile({
                   <FileText size={14} />
                   {t("p7MediaKitBtn")}
                   <ArrowUpRight size={13} />
+                </a>
+                <a
+                  className="text-link"
+                  href={`/api/public/profiles/${encodeURIComponent(p.handle)}/vcard`}
+                  download
+                  title={t("p16VcardHint")}
+                  data-testid="profile-vcard-btn"
+                >
+                  <Contact size={14} />
+                  {t("p16VcardDownloadBtn")}
                 </a>
                 <ShareQrModalButton path={`/@${p.handle}`} title={p.displayName} compact />
                 <PublicNativeShareButton
@@ -607,8 +618,8 @@ export function EventsPage() {
             <Notice error message={t("unavailable")} />
           ) : visible.length ? (
             <div className="events-grid">
-              {visible.map((e) => (
-                <EventCard key={e.id} event={e} />
+              {visible.map((e, idx) => (
+                <EventCard key={e.id} event={e} priority={idx === 0} />
               ))}
             </div>
           ) : (

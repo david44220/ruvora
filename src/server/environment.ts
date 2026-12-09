@@ -19,6 +19,16 @@ export function isDevelopment() {
 export function assertDevelopment(feature: string) {
   assert(isDevelopment(), "DEVELOPMENT_ONLY", feature + " is available only in development.", 403);
 }
+export function appOrigin(): string {
+  const origin = new URL(process.env.APP_URL ?? "http://localhost:3000");
+  assert(
+    !origin.username && !origin.password && (isDevelopment() || origin.protocol === "https:"),
+    "UNSAFE_ENVIRONMENT",
+    "Configure a safe application origin.",
+    503,
+  );
+  return origin.origin;
+}
 export function validateRuntimeEnvironment() {
   const environment = appEnvironment();
   if (environment !== "development") {

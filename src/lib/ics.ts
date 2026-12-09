@@ -13,7 +13,7 @@ export interface PostPlanIcsInput {
   appUrl?: string;
 }
 
-function formatUtcIcsDate(date: Date): string {
+export function formatUtcIcsDate(date: Date): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return (
     date.getUTCFullYear().toString() +

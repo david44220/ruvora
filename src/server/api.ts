@@ -222,6 +222,11 @@ import {
   getPublicTrustMetrics,
   listSavedOpportunityFilters,
 } from "./pass15";
+import {
+  exportUnifiedEditorialCalendarIcs,
+  generatePublicProfileVcard,
+  getUnifiedEditorialCalendar,
+} from "./pass16";
 export async function readJson(request: Request): Promise<unknown> {
   assert(
     request.headers.get("content-type")?.split(";")[0] === "application/json",
@@ -399,6 +404,40 @@ export async function handleApi(request: NextRequest, path: string[]) {
           await checkPublicHandleAvailability(sp.get("handle") || "", ip, user?.id),
           requestId,
         );
+      }
+      if (
+        path[0] === "public" &&
+        path[1] === "profiles" &&
+        path.length === 4 &&
+        path[3] === "vcard"
+      ) {
+        const { filename, vcard } = await generatePublicProfileVcard(path[2]!, ip);
+        return new NextResponse(vcard, {
+          status: 200,
+          headers: {
+            "content-type": "text/vcard; charset=utf-8",
+            "content-disposition": `attachment; filename="${filename}"`,
+            "cache-control": "public, max-age=300",
+            "x-content-type-options": "nosniff",
+            "x-request-id": requestId,
+          },
+        });
+      }
+      if (route === "creator/calendar") {
+        return response(await getUnifiedEditorialCalendar(await requireUser()), requestId);
+      }
+      if (route === "creator/calendar/ics") {
+        const { filename, ics } = await exportUnifiedEditorialCalendarIcs(await requireUser());
+        return new NextResponse(ics, {
+          status: 200,
+          headers: {
+            "content-type": "text/calendar; charset=utf-8",
+            "content-disposition": `attachment; filename="${filename}"`,
+            "cache-control": "no-store",
+            "x-content-type-options": "nosniff",
+            "x-request-id": requestId,
+          },
+        });
       }
       if (route === "opportunities/filters") {
         return response(await listSavedOpportunityFilters(await requireUser()), requestId);

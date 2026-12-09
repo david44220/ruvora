@@ -8,6 +8,8 @@ import {
   Check,
   CheckCircle2,
   CircleDollarSign,
+  Copy,
+  Download,
   Eye,
   Filter,
   FlaskConical,
@@ -26,8 +28,10 @@ import {
 import { useLocale } from "@/i18n/provider";
 import { api, minorMoney } from "@/lib/api";
 import { compareCreatorsHighlights, simulatePedagogicalPoolDemo } from "@/lib/pass15";
+import { buildCreatorCompareCsv, serializeCompareHandlesParam } from "@/lib/pass16";
 import type { PublicPacksDirectoryData, PublicTrustMetrics } from "@/server/pass15";
 import { AvatarBadge, ButtonLink, Empty, Eyebrow, Footer, Orb, PublicNav } from "./ui";
+import { EconomyLifecycleFlowCard } from "./pass16-clarity";
 import { useToast } from "./toast";
 
 // ============================================================================
@@ -151,6 +155,9 @@ export function PublicEconomyTrustCenter({ metrics }: { metrics: PublicTrustMetr
             </div>
           </div>
         </section>
+
+        {/* Interactive 4-Step Visual Campaign Lifecycle Flow (Pass 16) */}
+        <EconomyLifecycleFlowCard />
 
         {/* 4 permanently separated value systems */}
         <section className="wrap" style={{ marginBottom: 28 }}>
@@ -562,6 +569,7 @@ export function CreatorCompareBarAndModal({
   extraAction?: (creator: ComparableCreatorItem) => React.ReactNode;
 }) {
   const { t, locale } = useLocale();
+  const { showToast } = useToast();
   const [open, setOpen] = useState(false);
 
   const highlights = useMemo(
@@ -576,6 +584,48 @@ export function CreatorCompareBarAndModal({
       ),
     [selected],
   );
+
+  async function copyShareLink() {
+    const param = serializeCompareHandlesParam(selected.map((c) => c.handle));
+    const url =
+      typeof window !== "undefined"
+        ? `${window.location.origin}/creators?compare=${encodeURIComponent(param)}`
+        : `/creators?compare=${encodeURIComponent(param)}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      showToast(t("p16CompareLinkCopied"), "success");
+    } catch {
+      showToast(url, "info");
+    }
+  }
+
+  function exportCsv() {
+    const csv = buildCreatorCompareCsv(
+      selected.map((c) => ({
+        handle: c.handle,
+        displayName: c.displayName,
+        category: c.category,
+        country: c.country ?? null,
+        followers: c.followers,
+        audienceStatus: c.audienceStatus,
+        platforms: c.platforms,
+        brandInquiriesEnabled: c.brandInquiriesEnabled !== false,
+        serviceOffers: (c.serviceOffers ?? []).map((o) => ({
+          title: o.title,
+          indicativePriceLabel: o.priceLabel,
+        })),
+      })),
+    );
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "ruvora-creators-compare.csv";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
 
   if (selected.length === 0) return null;
 
@@ -637,20 +687,38 @@ export function CreatorCompareBarAndModal({
           data-testid="creator-compare-modal"
         >
           <div className="panel creator-compare-modal-card" onClick={(e) => e.stopPropagation()}>
-            <div className="panel-header" style={{ marginBottom: 8 }}>
+            <div className="panel-header" style={{ marginBottom: 8, flexWrap: "wrap", gap: 10 }}>
               <div>
                 <Eyebrow>{t("p15CompareTrayLabel")}</Eyebrow>
                 <h2>{t("p15CompareModalTitle")}</h2>
                 <p className="muted-copy">{t("p15CompareModalSubtitle")}</p>
               </div>
-              <button
-                type="button"
-                className="icon-button"
-                onClick={() => setOpen(false)}
-                aria-label={t("close")}
-              >
-                <X size={18} />
-              </button>
+              <div className="button-row">
+                <button
+                  type="button"
+                  className="button button-small button-secondary"
+                  onClick={() => void copyShareLink()}
+                  data-testid="compare-copy-link-btn"
+                >
+                  <Copy size={14} /> {t("p16CompareCopyLink")}
+                </button>
+                <button
+                  type="button"
+                  className="button button-small button-secondary"
+                  onClick={exportCsv}
+                  data-testid="compare-export-csv-btn"
+                >
+                  <Download size={14} /> {t("p16CompareExportCsv")}
+                </button>
+                <button
+                  type="button"
+                  className="icon-button"
+                  onClick={() => setOpen(false)}
+                  aria-label={t("close")}
+                >
+                  <X size={18} />
+                </button>
+              </div>
             </div>
 
             <div className="table-scroll">

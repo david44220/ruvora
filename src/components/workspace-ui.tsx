@@ -113,7 +113,7 @@ export function ActivityTable({ items }: { items: Activity[] }) {
     </div>
   );
 }
-export function EventCard({ event }: { event: RuvoraEvent }) {
+export function EventCard({ event, priority = false }: { event: RuvoraEvent; priority?: boolean }) {
   const { t, locale } = useLocale();
   return (
     <Link className="event-list-card" href={`/events/${event.slug}`}>
@@ -121,6 +121,8 @@ export function EventCard({ event }: { event: RuvoraEvent }) {
         src="/assets/events/ruvora-event.webp"
         alt=""
         fill
+        priority={priority}
+        loading={priority ? "eager" : undefined}
         sizes="(max-width: 768px) 90vw, 600px"
       />
       <div>

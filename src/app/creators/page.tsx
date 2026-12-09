@@ -24,7 +24,13 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default async function CreatorsDirectoryPage() {
+export default async function CreatorsDirectoryPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ compare?: string | string[] }>;
+}) {
+  const sp = searchParams ? await searchParams : {};
+  const initialCompare = typeof sp.compare === "string" ? sp.compare : undefined;
   let initial: Awaited<ReturnType<typeof getPublicCreatorsDirectory>> = {
     creators: [],
     categories: [],
@@ -54,7 +60,7 @@ export default async function CreatorsDirectoryPage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
-      <PublicCreatorsDirectory initial={initial} />
+      <PublicCreatorsDirectory initial={initial} initialCompare={initialCompare} />
     </>
   );
 }

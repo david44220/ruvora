@@ -1,10 +1,11 @@
 "use client";
 import Link from "next/link";
 import Image from "next/image";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowUpRight,
   ArrowRight,
+  ChevronDown,
   Menu,
   X,
   Globe2,
@@ -42,27 +43,96 @@ export function LanguageSwitch() {
 export function PublicNav() {
   const { t } = useLocale();
   const [open, setOpen] = useState(false);
+  const [discoverOpen, setDiscoverOpen] = useState(false);
+  const discoverRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!discoverOpen) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setDiscoverOpen(false);
+    }
+    function onClickOutside(e: MouseEvent) {
+      if (discoverRef.current && !discoverRef.current.contains(e.target as Node)) {
+        setDiscoverOpen(false);
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("mousedown", onClickOutside);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("mousedown", onClickOutside);
+    };
+  }, [discoverOpen]);
+
+  function closeMenus() {
+    setOpen(false);
+    setDiscoverOpen(false);
+  }
+
   return (
     <header className="public-header">
       <div className="nav-inner">
         <Brand />
         <nav className={open ? "public-nav is-open" : "public-nav"} aria-label={t("menu")}>
-          <Link onClick={() => setOpen(false)} href="/explore">
-            {t("p7NavExplore")}
-          </Link>
-          <Link onClick={() => setOpen(false)} href="/deals">
-            {t("p12NavDeals")}
-          </Link>
-          <Link onClick={() => setOpen(false)} href="/creators">
-            {t("navCreators")}
-          </Link>
-          <Link onClick={() => setOpen(false)} href="/packs">
-            {t("p15NavPacks")}
-          </Link>
-          <Link onClick={() => setOpen(false)} href="/events">
+          <div className="nav-discover-wrap" ref={discoverRef}>
+            <button
+              type="button"
+              className="nav-discover-trigger"
+              aria-expanded={discoverOpen}
+              aria-haspopup="menu"
+              onClick={() => setDiscoverOpen((v) => !v)}
+              data-testid="nav-discover-trigger"
+            >
+              <span>{t("p16NavDiscover")}</span>
+              <ChevronDown size={14} aria-hidden="true" />
+            </button>
+            <div
+              className={discoverOpen ? "nav-discover-menu is-open" : "nav-discover-menu"}
+              role="menu"
+              data-testid="nav-discover-menu"
+            >
+              <Link
+                className="nav-discover-item"
+                role="menuitem"
+                onClick={closeMenus}
+                href="/explore"
+              >
+                <span>{t("p7NavExplore")}</span>
+                <ArrowUpRight size={13} aria-hidden="true" />
+              </Link>
+              <Link
+                className="nav-discover-item"
+                role="menuitem"
+                onClick={closeMenus}
+                href="/deals"
+              >
+                <span>{t("p12NavDeals")}</span>
+                <ArrowUpRight size={13} aria-hidden="true" />
+              </Link>
+              <Link
+                className="nav-discover-item"
+                role="menuitem"
+                onClick={closeMenus}
+                href="/creators"
+              >
+                <span>{t("navCreators")}</span>
+                <ArrowUpRight size={13} aria-hidden="true" />
+              </Link>
+              <Link
+                className="nav-discover-item"
+                role="menuitem"
+                onClick={closeMenus}
+                href="/packs"
+              >
+                <span>{t("p15NavPacks")}</span>
+                <ArrowUpRight size={13} aria-hidden="true" />
+              </Link>
+            </div>
+          </div>
+          <Link onClick={closeMenus} href="/events">
             {t("navEvents")}
           </Link>
-          <Link onClick={() => setOpen(false)} href="/economy">
+          <Link onClick={closeMenus} href="/economy">
             {t("navEconomy")}
           </Link>
         </nav>

@@ -1,6 +1,6 @@
 export interface PaletteCommand {
   id: string;
-  section: "nav" | "campaign" | "studio" | "pack" | "promo" | "subid" | "action";
+  section: "contextual" | "nav" | "campaign" | "studio" | "pack" | "promo" | "subid" | "action";
   label: string;
   subtitle?: string;
   href: string;
