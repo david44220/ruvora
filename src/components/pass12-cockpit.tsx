@@ -8,8 +8,8 @@ import {
   Award,
   CalendarClock,
   Check,
-  CheckCircle2,
-  Circle,
+  ChevronDown,
+  ChevronUp,
   Edit3,
   FileText,
   Flame,
@@ -290,44 +290,7 @@ export function OverviewCockpit({
   onReload?: () => void;
 }) {
   const { t, locale } = useLocale();
-  const { checklist, sparkline14d, priorities, goal } = cockpit;
-
-  const steps = [
-    {
-      key: "profile",
-      done: checklist.hasProfileAndAvatar,
-      label: t("p12CockpitStepProfile"),
-      href: "/app/settings",
-    },
-    {
-      key: "verify",
-      done: checklist.hasVerifiedAudience,
-      label: t("p12CockpitStepVerify"),
-      href: "/app/creator",
-    },
-    {
-      key: "link",
-      done: checklist.hasTrackedLink,
-      label: t("p12CockpitStepLink"),
-      href: "/app/promote?tab=studio",
-    },
-    {
-      key: "pack",
-      done: checklist.hasCollectionPack,
-      label: t("p12CockpitStepPack"),
-      href: "/app/promote?tab=packs",
-    },
-    {
-      key: "plan",
-      done: checklist.hasPostPlan,
-      label: t("p12CockpitStepPlan"),
-      href: "/app/promote?tab=audience",
-    },
-  ];
-
-  const completionPct = Math.round(
-    (checklist.completedCount / Math.max(1, checklist.totalCount)) * 100,
-  );
+  const { sparkline14d, priorities, goal } = cockpit;
 
   const priorityRows: { id: string; label: string; badge: string; href: string }[] = [];
   if (priorities.newBrandInquiries > 0) {
@@ -364,38 +327,7 @@ export function OverviewCockpit({
   }
 
   return (
-    <div className="cockpit-grid" data-testid="overview-cockpit">
-      <section className="panel cockpit-checklist">
-        <div className="section-head-inline">
-          <div>
-            <Eyebrow>{t("p12CockpitEyebrow")}</Eyebrow>
-            <h3>{t("p12CockpitActivationTitle")}</h3>
-          </div>
-          <span className="verified-badge">
-            {checklist.completedCount}/{checklist.totalCount} · {completionPct}%{" "}
-            {t("p12CockpitActivationDone")}
-          </span>
-        </div>
-        <div className="goal-track" aria-hidden="true">
-          <div className="goal-fill" style={{ width: `${completionPct}%` }} />
-        </div>
-        <ul className="checklist-list">
-          {steps.map((step) => (
-            <li key={step.key} className={step.done ? "is-done" : ""}>
-              <Link href={step.href} className="checklist-row">
-                {step.done ? (
-                  <CheckCircle2 size={16} className="checklist-done-icon" />
-                ) : (
-                  <Circle size={16} className="checklist-todo-icon" />
-                )}
-                <span>{step.label}</span>
-                <ArrowUpRight size={14} className="checklist-arrow" />
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
-
+    <div className="cockpit-grid cockpit-grid-focused" data-testid="overview-cockpit">
       <section className="panel cockpit-sparklines">
         <div className="section-head-inline">
           <div>
@@ -503,6 +435,7 @@ export function BrandInquiriesInboxPanel({
   const [estimateDrafts, setEstimateDrafts] = useState<Record<string, string>>({});
   const [followUpDrafts, setFollowUpDrafts] = useState<Record<string, string>>({});
   const [followUpDueCutoffMs] = useState(() => Date.now() + 2 * 86_400_000);
+  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     let active = true;
@@ -668,6 +601,25 @@ export function BrandInquiriesInboxPanel({
         </div>
         <div className="button-row">
           <span className="pill-tag">{items.length}</span>
+          {filteredItems.length > 1 && (
+            <button
+              type="button"
+              className="button button-small button-secondary"
+              onClick={() => {
+                const anyCollapsed = filteredItems.some(
+                  (it, idx) => !(expandedIds[it.id] ?? idx === 0),
+                );
+                const next: Record<string, boolean> = {};
+                for (const it of filteredItems) next[it.id] = anyCollapsed;
+                setExpandedIds(next);
+              }}
+              data-testid="crm-toggle-all-btn"
+            >
+              {filteredItems.some((it, idx) => !(expandedIds[it.id] ?? idx === 0))
+                ? t("p16CrmExpandAll")
+                : t("p16CrmCollapseAll")}
+            </button>
+          )}
           <a
             href="/api/creator/inquiries/export"
             download="ruvora-brand-inquiries.csv"
@@ -708,7 +660,8 @@ export function BrandInquiriesInboxPanel({
         <Empty>{t("p12InquiryEmpty")}</Empty>
       ) : (
         <div className="inquiries-list">
-          {filteredItems.map((item) => {
+          {filteredItems.map((item, idx) => {
+            const isExpanded = expandedIds[item.id] ?? idx === 0;
             const replyTemplates = buildInquiryReplyTemplates({
               locale,
               creatorName: creatorName || "Creator",
@@ -746,181 +699,216 @@ export function BrandInquiriesInboxPanel({
                     <span className={`status status-${item.status.toLowerCase()}`}>
                       {statusLabel(item.status)}
                     </span>
+                    <button
+                      type="button"
+                      className="button button-small button-secondary"
+                      aria-expanded={isExpanded}
+                      onClick={() =>
+                        setExpandedIds((prev) => ({ ...prev, [item.id]: !isExpanded }))
+                      }
+                      data-testid={`inquiry-expand-toggle-${item.id}`}
+                    >
+                      {isExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                      {isExpanded ? t("p16CrmCollapseDetails") : t("p16CrmManageDetails")}
+                    </button>
                   </div>
                 </div>
                 <p className="inquiry-message">{item.message}</p>
 
-                <div className="inquiry-templates-box">
-                  <span className="inquiry-meta">{t("p13InquiryTemplatesLabel")}</span>
-                  <div className="button-row">
-                    {replyTemplates.map((tpl) => {
-                      const label =
-                        tpl.key === "ACCEPT_MEDIA_KIT"
-                          ? t("p13InquiryTplAccept")
-                          : tpl.key === "ASK_BRIEF"
-                            ? t("p13InquiryTplBrief")
-                            : t("p13InquiryTplDecline");
-                      return (
-                        <button
-                          key={tpl.key}
-                          type="button"
-                          className="pill-btn"
-                          onClick={() => void copyReplyTemplate(`${tpl.subject}\n\n${tpl.body}`)}
-                          data-testid={`inquiry-tpl-${tpl.key.toLowerCase()}`}
-                        >
-                          {label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div className="inquiry-crm-fields">
-                  <label className="field">
-                    <span>{t("p14InquiryPipelineLabel")}</span>
-                    <select
-                      value={item.status}
-                      disabled={busyId === item.id}
-                      onChange={(e) =>
-                        void updateInquiry(item.id, e.target.value as BrandInquiryStatus)
-                      }
-                      data-testid={`inquiry-stage-select-${item.id}`}
-                    >
-                      {BRAND_INQUIRY_STATUSES.map((st) => (
-                        <option key={st} value={st}>
-                          {statusLabel(st)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="field">
-                    <span>{t("p14InquiryAgreedLabel")}</span>
-                    <input
-                      type="text"
-                      maxLength={120}
-                      value={estimateDrafts[item.id] ?? item.agreedEstimateLabel ?? ""}
-                      onChange={(e) =>
-                        setEstimateDrafts((prev) => ({ ...prev, [item.id]: e.target.value }))
-                      }
-                      placeholder={t("p14InquiryAgreedPlaceholder")}
-                      data-testid={`inquiry-estimate-input-${item.id}`}
-                    />
-                  </label>
-                  <label className="field">
-                    <span>{t("p14InquiryFollowUpLabel")}</span>
-                    <input
-                      type="date"
-                      value={
-                        followUpDrafts[item.id] ??
-                        (item.followUpAt ? item.followUpAt.slice(0, 10) : "")
-                      }
-                      onChange={(e) =>
-                        setFollowUpDrafts((prev) => ({ ...prev, [item.id]: e.target.value }))
-                      }
-                      data-testid={`inquiry-followup-input-${item.id}`}
-                    />
-                  </label>
-                </div>
-
-                <div className="inquiry-note-row">
-                  <input
-                    type="text"
-                    maxLength={500}
-                    value={noteDrafts[item.id] ?? item.creatorNote ?? ""}
-                    onChange={(e) =>
-                      setNoteDrafts((prev) => ({ ...prev, [item.id]: e.target.value }))
-                    }
-                    placeholder={t("p13InquiryNotePlaceholder")}
-                    aria-label={t("p13InquiryNoteLabel")}
-                    data-testid={`inquiry-note-input-${item.id}`}
-                  />
-                  <button
-                    type="button"
-                    className="button button-small button-secondary"
-                    disabled={busyId === item.id}
-                    onClick={() =>
-                      void updateInquiry(item.id, item.status, {
-                        creatorNote: noteDrafts[item.id] ?? item.creatorNote ?? "",
-                        agreedEstimateLabel:
-                          estimateDrafts[item.id] ?? item.agreedEstimateLabel ?? "",
-                        followUpAt: followUpDrafts[item.id] || null,
-                      })
-                    }
-                    data-testid={`inquiry-note-save-${item.id}`}
-                  >
-                    <Edit3 size={13} />
-                    {t("p13InquiryNoteSave")}
-                  </button>
-                </div>
-
-                <div className="inquiry-card-foot">
-                  {item.contactEmail && (
-                    <a
-                      href={`mailto:${encodeURIComponent(item.contactEmail)}?subject=${encodeURIComponent(replyTemplates[0]!.subject)}&body=${encodeURIComponent(replyTemplates[0]!.body)}`}
-                      className="button button-small button-secondary"
-                    >
-                      <Mail size={14} />
-                      {item.contactEmail}
-                    </a>
+                {!isExpanded &&
+                  (item.agreedEstimateLabel || item.followUpAt || item.contactEmail) && (
+                    <div className="crm-card-compact-summary">
+                      <span className="inquiry-meta">
+                        {[
+                          item.agreedEstimateLabel,
+                          item.followUpAt
+                            ? `${t("p14InquiryFollowUpLabel")}: ${item.followUpAt.slice(0, 10)}`
+                            : null,
+                          item.contactEmail,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </span>
+                    </div>
                   )}
-                  <div className="button-row">
-                    {item.status !== "ARCHIVED" && (
-                      <a
-                        href={`/api/creator/inquiries/${encodeURIComponent(item.id)}/proposal-pdf`}
-                        className="button button-small button-secondary"
-                        download
-                        title={t("p15ProposalPdfHint")}
-                        data-testid={`inquiry-proposal-pdf-${item.id}`}
-                      >
-                        <FileText size={14} />
-                        {t("p15ProposalPdfBtn")}
-                      </a>
-                    )}
-                    {item.linkedPostPlanId ? (
-                      <Link
-                        href="/app/promote?tab=audience"
-                        className="pill-tag"
-                        data-testid={`inquiry-scheduled-badge-${item.id}`}
-                      >
-                        <CalendarClock size={12} />
-                        {t("p14InquiryScheduledBadge")}
-                      </Link>
-                    ) : (
+
+                {isExpanded && (
+                  <>
+                    <div className="inquiry-templates-box">
+                      <span className="inquiry-meta">{t("p13InquiryTemplatesLabel")}</span>
+                      <div className="button-row">
+                        {replyTemplates.map((tpl) => {
+                          const label =
+                            tpl.key === "ACCEPT_MEDIA_KIT"
+                              ? t("p13InquiryTplAccept")
+                              : tpl.key === "ASK_BRIEF"
+                                ? t("p13InquiryTplBrief")
+                                : t("p13InquiryTplDecline");
+                          return (
+                            <button
+                              key={tpl.key}
+                              type="button"
+                              className="pill-btn"
+                              onClick={() =>
+                                void copyReplyTemplate(`${tpl.subject}\n\n${tpl.body}`)
+                              }
+                              data-testid={`inquiry-tpl-${tpl.key.toLowerCase()}`}
+                            >
+                              {label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="inquiry-crm-fields">
+                      <label className="field">
+                        <span>{t("p14InquiryPipelineLabel")}</span>
+                        <select
+                          value={item.status}
+                          disabled={busyId === item.id}
+                          onChange={(e) =>
+                            void updateInquiry(item.id, e.target.value as BrandInquiryStatus)
+                          }
+                          data-testid={`inquiry-stage-select-${item.id}`}
+                        >
+                          {BRAND_INQUIRY_STATUSES.map((st) => (
+                            <option key={st} value={st}>
+                              {statusLabel(st)}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="field">
+                        <span>{t("p14InquiryAgreedLabel")}</span>
+                        <input
+                          type="text"
+                          maxLength={120}
+                          value={estimateDrafts[item.id] ?? item.agreedEstimateLabel ?? ""}
+                          onChange={(e) =>
+                            setEstimateDrafts((prev) => ({ ...prev, [item.id]: e.target.value }))
+                          }
+                          placeholder={t("p14InquiryAgreedPlaceholder")}
+                          data-testid={`inquiry-estimate-input-${item.id}`}
+                        />
+                      </label>
+                      <label className="field">
+                        <span>{t("p14InquiryFollowUpLabel")}</span>
+                        <input
+                          type="date"
+                          value={
+                            followUpDrafts[item.id] ??
+                            (item.followUpAt ? item.followUpAt.slice(0, 10) : "")
+                          }
+                          onChange={(e) =>
+                            setFollowUpDrafts((prev) => ({ ...prev, [item.id]: e.target.value }))
+                          }
+                          data-testid={`inquiry-followup-input-${item.id}`}
+                        />
+                      </label>
+                    </div>
+
+                    <div className="inquiry-note-row">
+                      <input
+                        type="text"
+                        maxLength={500}
+                        value={noteDrafts[item.id] ?? item.creatorNote ?? ""}
+                        onChange={(e) =>
+                          setNoteDrafts((prev) => ({ ...prev, [item.id]: e.target.value }))
+                        }
+                        placeholder={t("p13InquiryNotePlaceholder")}
+                        aria-label={t("p13InquiryNoteLabel")}
+                        data-testid={`inquiry-note-input-${item.id}`}
+                      />
                       <button
                         type="button"
                         className="button button-small button-secondary"
                         disabled={busyId === item.id}
-                        onClick={() => void schedulePost(item.id)}
-                        data-testid={`inquiry-schedule-post-${item.id}`}
+                        onClick={() =>
+                          void updateInquiry(item.id, item.status, {
+                            creatorNote: noteDrafts[item.id] ?? item.creatorNote ?? "",
+                            agreedEstimateLabel:
+                              estimateDrafts[item.id] ?? item.agreedEstimateLabel ?? "",
+                            followUpAt: followUpDrafts[item.id] || null,
+                          })
+                        }
+                        data-testid={`inquiry-note-save-${item.id}`}
                       >
-                        <CalendarClock size={14} />
-                        {t("p14InquirySchedulePostBtn")}
+                        <Edit3 size={13} />
+                        {t("p13InquiryNoteSave")}
                       </button>
-                    )}
-                    {item.status !== "REPLIED" && item.status !== "COMPLETED" && (
-                      <button
-                        type="button"
-                        className="button button-small"
-                        disabled={busyId === item.id}
-                        onClick={() => void updateInquiry(item.id, "REPLIED")}
-                      >
-                        <Check size={14} />
-                        {t("p12InquiryMarkReplied")}
-                      </button>
-                    )}
-                    {item.status !== "ARCHIVED" && (
-                      <button
-                        type="button"
-                        className="button button-small button-secondary"
-                        disabled={busyId === item.id}
-                        onClick={() => void updateInquiry(item.id, "ARCHIVED")}
-                      >
-                        <Archive size={14} />
-                        {t("p12InquiryArchive")}
-                      </button>
-                    )}
-                  </div>
-                </div>
+                    </div>
+
+                    <div className="inquiry-card-foot">
+                      {item.contactEmail && (
+                        <a
+                          href={`mailto:${encodeURIComponent(item.contactEmail)}?subject=${encodeURIComponent(replyTemplates[0]!.subject)}&body=${encodeURIComponent(replyTemplates[0]!.body)}`}
+                          className="button button-small button-secondary"
+                        >
+                          <Mail size={14} />
+                          {item.contactEmail}
+                        </a>
+                      )}
+                      <div className="button-row">
+                        {item.status !== "ARCHIVED" && (
+                          <a
+                            href={`/api/creator/inquiries/${encodeURIComponent(item.id)}/proposal-pdf`}
+                            className="button button-small button-secondary"
+                            download
+                            title={t("p15ProposalPdfHint")}
+                            data-testid={`inquiry-proposal-pdf-${item.id}`}
+                          >
+                            <FileText size={14} />
+                            {t("p15ProposalPdfBtn")}
+                          </a>
+                        )}
+                        {item.linkedPostPlanId ? (
+                          <Link
+                            href="/app/promote?tab=audience"
+                            className="pill-tag"
+                            data-testid={`inquiry-scheduled-badge-${item.id}`}
+                          >
+                            <CalendarClock size={12} />
+                            {t("p14InquiryScheduledBadge")}
+                          </Link>
+                        ) : (
+                          <button
+                            type="button"
+                            className="button button-small button-secondary"
+                            disabled={busyId === item.id}
+                            onClick={() => void schedulePost(item.id)}
+                            data-testid={`inquiry-schedule-post-${item.id}`}
+                          >
+                            <CalendarClock size={14} />
+                            {t("p14InquirySchedulePostBtn")}
+                          </button>
+                        )}
+                        {item.status !== "REPLIED" && item.status !== "COMPLETED" && (
+                          <button
+                            type="button"
+                            className="button button-small"
+                            disabled={busyId === item.id}
+                            onClick={() => void updateInquiry(item.id, "REPLIED")}
+                          >
+                            <Check size={14} />
+                            {t("p12InquiryMarkReplied")}
+                          </button>
+                        )}
+                        {item.status !== "ARCHIVED" && (
+                          <button
+                            type="button"
+                            className="button button-small button-secondary"
+                            disabled={busyId === item.id}
+                            onClick={() => void updateInquiry(item.id, "ARCHIVED")}
+                          >
+                            <Archive size={14} />
+                            {t("p12InquiryArchive")}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </>
+                )}
               </article>
             );
           })}

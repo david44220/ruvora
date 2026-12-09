@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { ArrowUpRight, Copy, Search, X } from "lucide-react";
 import { useLocale } from "@/i18n/provider";
 import { filterPaletteCommands, type PaletteCommand } from "@/lib/command-palette";
+import { pushRecentPaletteId, readRecentPaletteIds } from "@/lib/pass16";
 import type { Campaign, DashboardPaletteMeta, User } from "@/lib/types";
 import { useToast } from "./toast";
 
@@ -19,10 +20,12 @@ export function CommandPalette({
 }) {
   const { t, locale, setLocale } = useLocale();
   const { showToast } = useToast();
+  const pathname = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
+  const [recentIds, setRecentIds] = useState<string[]>(() => readRecentPaletteIds());
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -34,6 +37,7 @@ export function CommandPalette({
           if (next) {
             setQuery("");
             setActiveIndex(0);
+            setRecentIds(readRecentPaletteIds());
           }
           return next;
         });
@@ -373,8 +377,41 @@ export function CommandPalette({
       });
     }
 
+    // Contextual commands for the current page (Pass 16 V3)
+    if (user.handle) {
+      list.unshift({
+        id: "ctx-copy-public-link",
+        section: "contextual",
+        label: t("p16CmdCopyPublicLink"),
+        subtitle: `/@${user.handle}`,
+        href: `/@${user.handle}`,
+        copyValue: `/@${user.handle}`,
+        keywords: ["copy", "copier", "ruvora link", "profile", user.handle],
+      });
+    }
+    if (pathname?.startsWith("/app/wallet")) {
+      list.unshift({
+        id: "ctx-wallet-payouts",
+        section: "contextual",
+        label: t("p16CmdOpenWalletPayouts"),
+        subtitle: "/app/wallet?tab=payouts",
+        href: "/app/wallet?tab=payouts",
+        keywords: ["payout", "retrait", "pdf", "statement", "releve"],
+      });
+    }
+    if (pathname?.startsWith("/app/promote") || pathname?.startsWith("/app/creator")) {
+      list.unshift({
+        id: "ctx-editorial-calendar",
+        section: "contextual",
+        label: t("p16CmdOpenEditorialCal"),
+        subtitle: "/app/promote?tab=audience",
+        href: "/app/promote?tab=audience",
+        keywords: ["calendar", "calendrier", "ics", "editorial", "planning"],
+      });
+    }
+
     return list;
-  }, [user, campaigns, paletteMeta, t, locale]);
+  }, [user, campaigns, paletteMeta, t, locale, pathname]);
 
   const filtered = useMemo(() => filterPaletteCommands(commands, query), [commands, query]);
   const safeIndex = Math.min(activeIndex, Math.max(0, filtered.length - 1));
@@ -382,10 +419,12 @@ export function CommandPalette({
   function openPalette() {
     setQuery("");
     setActiveIndex(0);
+    setRecentIds(readRecentPaletteIds());
     setOpen(true);
   }
 
   function selectCommand(cmd: PaletteCommand) {
+    setRecentIds(pushRecentPaletteId(cmd.id));
     setOpen(false);
     setQuery("");
     if (cmd.actionId === "TOGGLE_LOCALE") {
@@ -443,9 +482,18 @@ export function CommandPalette({
   }
 
   const grouped = useMemo(() => {
-    const sections: { key: PaletteCommand["section"]; title: string; items: PaletteCommand[] }[] =
-      [];
+    const sections: { key: string; title: string; items: PaletteCommand[] }[] = [];
+    if (!query.trim() && recentIds.length > 0) {
+      const byId = new Map(commands.map((c) => [c.id, c]));
+      const recentItems = recentIds
+        .map((id) => byId.get(id))
+        .filter((c): c is PaletteCommand => Boolean(c));
+      if (recentItems.length) {
+        sections.push({ key: "recent", title: t("p16CmdSectionRecents"), items: recentItems });
+      }
+    }
     const order: [PaletteCommand["section"], string][] = [
+      ["contextual", t("p16CmdSectionContextual")],
       ["action", t("p12CmdSectionActions")],
       ["nav", t("p10CmdSectionNav")],
       ["studio", t("p10CmdSectionStudio")],
@@ -459,7 +507,7 @@ export function CommandPalette({
       if (items.length) sections.push({ key: sec, title, items });
     }
     return sections;
-  }, [filtered, t]);
+  }, [filtered, t, query, recentIds, commands]);
 
   return (
     <>
@@ -520,14 +568,14 @@ export function CommandPalette({
                 </p>
               ) : (
                 grouped.map((group) => (
-                  <div key={group.key}>
+                  <div key={group.key} data-testid={`cmd-section-${group.key}`}>
                     <div className="cmd-section-label">{group.title}</div>
                     {group.items.map((item) => {
                       const flatIdx = filtered.findIndex((f) => f.id === item.id);
                       const isActive = flatIdx === safeIndex;
                       return (
                         <button
-                          key={item.id}
+                          key={`${group.key}-${item.id}`}
                           type="button"
                           role="option"
                           aria-selected={isActive}

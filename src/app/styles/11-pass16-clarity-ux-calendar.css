@@ -1,0 +1,589 @@
+/* ==========================================================================
+   Pass 16 — Clarity & Decluttered UI (Sidebar Rail, Discover Dropdown,
+   Overview/Wallet 3-Tab Focus, 3-Step Campaign Stepper, Compact CRM Cards),
+   Unified Editorial Calendar, Legal Disclosure Assistant, Link Health Score,
+   3-Scenario What-If Budget Comparator, vCard & Economy Lifecycle Flow
+   ========================================================================== */
+
+/* ---- PublicNav Accessible Discover Dropdown ---- */
+.nav-discover-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.nav-discover-trigger {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: rgba(244, 240, 232, 0.78);
+  font: inherit;
+  font-size: 0.88rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition:
+    color 0.16s ease,
+    background 0.16s ease;
+}
+
+.nav-discover-trigger:hover,
+.nav-discover-trigger[aria-expanded="true"] {
+  color: #f4f0e8;
+  background: rgba(237, 189, 137, 0.1);
+}
+
+.nav-discover-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  min-width: 248px;
+  padding: 8px;
+  border-radius: 14px;
+  border: 1px solid rgba(237, 189, 137, 0.28);
+  background: rgba(14, 12, 11, 0.98);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.55);
+  z-index: 80;
+  display: none;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.nav-discover-menu.is-open {
+  display: flex;
+}
+
+.nav-discover-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  color: #f4f0e8;
+  text-decoration: none;
+  font-size: 0.88rem;
+  transition: background 0.15s ease;
+}
+
+.nav-discover-item:hover,
+.nav-discover-item:focus-visible {
+  background: rgba(237, 189, 137, 0.14);
+  color: #edbd89;
+}
+
+.nav-discover-item span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (max-width: 980px) {
+  .public-nav.is-open .nav-discover-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+  }
+
+  .public-nav.is-open .nav-discover-trigger {
+    display: none;
+  }
+
+  .public-nav.is-open .nav-discover-menu {
+    display: flex;
+    position: static;
+    min-width: 0;
+    padding: 0;
+    border: none;
+    background: transparent;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+
+  .public-nav.is-open .nav-discover-item {
+    padding: 8px 0;
+  }
+}
+
+/* ---- Collapsible Desktop Sidebar Rail (AppShell) ---- */
+.sidebar-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 4px 20px;
+}
+
+.sidebar-head-row > .brand {
+  margin: 0;
+}
+
+.app-layout.is-sidebar-collapsed .sidebar {
+  width: 76px;
+  padding-inline: 10px;
+}
+
+.app-layout.is-sidebar-collapsed .app-main {
+  margin-left: 76px;
+}
+
+.app-layout.is-sidebar-collapsed .sidebar-head-row {
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  margin-inline: 0;
+}
+
+.app-layout.is-sidebar-collapsed .sidebar-group-label,
+.app-layout.is-sidebar-collapsed .side-nav-text,
+.app-layout.is-sidebar-collapsed .side-nav-badge,
+.app-layout.is-sidebar-collapsed .sidebar-profile > div,
+.app-layout.is-sidebar-collapsed .sidebar-logout-text {
+  display: none;
+}
+
+.app-layout.is-sidebar-collapsed .side-nav a,
+.app-layout.is-sidebar-collapsed .sidebar-bottom > button {
+  justify-content: center;
+  padding-inline: 8px;
+}
+
+.app-layout.is-sidebar-collapsed .sidebar-profile {
+  justify-content: center;
+  padding-inline: 0;
+}
+
+.sidebar-rail-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  border: 1px solid rgba(244, 240, 232, 0.14);
+  background: rgba(255, 255, 255, 0.03);
+  color: rgba(244, 240, 232, 0.78);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.sidebar-rail-toggle:hover {
+  border-color: rgba(237, 189, 137, 0.48);
+  color: #edbd89;
+}
+
+.cockpit-grid.cockpit-grid-focused {
+  grid-template-columns: 1.12fr 0.88fr;
+}
+
+.cockpit-grid.cockpit-grid-focused .cockpit-goals-span {
+  grid-column: auto;
+}
+
+@media (max-width: 980px) {
+  .sidebar-rail-toggle {
+    display: none;
+  }
+
+  .app-layout.is-sidebar-collapsed .app-main {
+    margin-left: 0;
+  }
+
+  .cockpit-grid.cockpit-grid-focused {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---- Campaign 3-Step Stepper & Focus Mode ---- */
+.campaign-stepper-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(244, 240, 232, 0.09);
+}
+
+.campaign-step-pane.is-hidden-step {
+  display: none;
+}
+
+.campaign-step-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(244, 240, 232, 0.09);
+}
+
+/* ---- Studio Focus Sub-Pills & Compact CRM Cards ---- */
+.studio-focus-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.studio-focus-pane.is-hidden-focus {
+  display: none;
+}
+
+.crm-card-compact-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+/* ---- Unified Editorial Calendar (7-Column Monthly Grid) ---- */
+.editorial-cal-panel {
+  margin-bottom: 20px;
+}
+
+.editorial-cal-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.editorial-cal-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 6px;
+  font-size: 0.74rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: rgba(244, 240, 232, 0.56);
+  text-align: center;
+}
+
+.editorial-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.editorial-cal-cell {
+  min-height: 78px;
+  padding: 6px;
+  border-radius: 10px;
+  border: 1px solid rgba(244, 240, 232, 0.09);
+  background: rgba(255, 255, 255, 0.015);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.editorial-cal-cell.is-outside {
+  opacity: 0.36;
+}
+
+.editorial-cal-cell.is-today {
+  border-color: rgba(237, 189, 137, 0.65);
+  background: rgba(237, 189, 137, 0.07);
+}
+
+.editorial-cal-daynum {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: rgba(244, 240, 232, 0.8);
+}
+
+.editorial-cal-chip {
+  display: block;
+  font-size: 0.7rem;
+  line-height: 1.25;
+  padding: 2px 5px;
+  border-radius: 6px;
+  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.editorial-cal-chip.kind-post {
+  background: rgba(237, 189, 137, 0.16);
+  color: #edbd89;
+  border: 1px solid rgba(237, 189, 137, 0.32);
+}
+
+.editorial-cal-chip.kind-crm {
+  background: rgba(139, 212, 156, 0.15);
+  color: #9de0ac;
+  border: 1px solid rgba(139, 212, 156, 0.32);
+}
+
+.editorial-cal-chip.kind-event {
+  background: rgba(145, 186, 245, 0.16);
+  color: #a8c9f8;
+  border: 1px solid rgba(145, 186, 245, 0.32);
+}
+
+/* ---- Legal Disclosure Assistant ---- */
+.disclosure-assistant-box {
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(237, 189, 137, 0.28);
+  background: rgba(237, 189, 137, 0.05);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.disclosure-assistant-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.disclosure-assistant-head strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.86rem;
+  color: #f4f0e8;
+}
+
+.disclosure-badge-ok {
+  color: #8bd49c;
+  border-color: rgba(139, 212, 156, 0.45);
+  background: rgba(139, 212, 156, 0.1);
+}
+
+.disclosure-badge-warn {
+  color: #edbd89;
+  border-color: rgba(237, 189, 137, 0.45);
+  background: rgba(237, 189, 137, 0.12);
+}
+
+/* ---- Profile Link Health Score Card (0-100) ---- */
+.profile-health-card {
+  margin-bottom: 18px;
+  padding: 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(237, 189, 137, 0.25);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.profile-health-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.profile-health-score-pill {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(237, 189, 137, 0.45);
+  background: rgba(237, 189, 137, 0.1);
+  color: #edbd89;
+  font-weight: 700;
+  font-size: 1rem;
+}
+
+.profile-health-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 8px;
+}
+
+.profile-health-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(244, 240, 232, 0.1);
+  background: rgba(255, 255, 255, 0.015);
+  font-size: 0.82rem;
+}
+
+.profile-health-row span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+/* ---- 3-Scenario What-If Budget Comparator ---- */
+.whatif-scenarios-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.whatif-scenario-card {
+  padding: 14px;
+  border-radius: 13px;
+  border: 1px solid rgba(244, 240, 232, 0.12);
+  background: rgba(255, 255, 255, 0.02);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.whatif-scenario-card.is-recommended {
+  border-color: rgba(237, 189, 137, 0.52);
+  background: rgba(237, 189, 137, 0.06);
+}
+
+.whatif-scenario-metrics {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.84rem;
+}
+
+.whatif-scenario-metrics div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* ---- Economy 4-Step Visual Campaign Lifecycle ---- */
+.economy-lifecycle-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.economy-lifecycle-step {
+  padding: 14px;
+  border-radius: 13px;
+  border: 1px solid rgba(244, 240, 232, 0.12);
+  background: rgba(255, 255, 255, 0.02);
+  cursor: pointer;
+  text-align: left;
+  color: inherit;
+  transition:
+    border-color 0.16s ease,
+    background 0.16s ease;
+}
+
+.economy-lifecycle-step.is-active {
+  border-color: rgba(237, 189, 137, 0.62);
+  background: rgba(237, 189, 137, 0.08);
+}
+
+.economy-lifecycle-step h4 {
+  margin: 6px 0;
+  font-size: 0.94rem;
+  color: #f4f0e8;
+}
+
+.economy-lifecycle-step p {
+  margin: 0;
+  font-size: 0.82rem;
+  color: rgba(244, 240, 232, 0.74);
+  line-height: 1.45;
+}
+
+/* ---- Pagination & Notification Date Group Headers ---- */
+.table-pagination-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(244, 240, 232, 0.08);
+  font-size: 0.82rem;
+  color: rgba(244, 240, 232, 0.72);
+}
+
+.notif-date-group-heading {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: rgba(237, 189, 137, 0.78);
+  padding: 8px 12px 4px;
+  font-weight: 600;
+}
+
+.notif-popover {
+  width: min(368px, calc(100vw - 24px));
+}
+
+.notif-header .notif-mark-all {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.panel.creator-compare-modal-card {
+  max-height: 92vh;
+  padding: 18px 22px;
+}
+
+.panel.creator-compare-modal-card .panel-header h2 {
+  font-size: 1.48rem;
+  line-height: 1.22;
+  margin: 4px 0;
+}
+
+.creator-compare-modal-card .creator-compare-table td,
+.creator-compare-modal-card .creator-compare-table th {
+  padding: 9px 12px;
+}
+
+/* ---- Mobile 390px Strict 0px Overflow Rules ---- */
+@media (max-width: 760px) {
+  .whatif-scenarios-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .editorial-cal-grid,
+  .editorial-cal-weekdays {
+    gap: 3px;
+  }
+
+  .editorial-cal-cell {
+    min-height: 54px;
+    padding: 4px 3px;
+  }
+
+  .editorial-cal-chip {
+    font-size: 0.62rem;
+    padding: 1px 3px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-discover-trigger,
+  .nav-discover-item,
+  .economy-lifecycle-step {
+    transition: none;
+  }
+}

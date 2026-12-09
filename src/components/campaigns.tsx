@@ -70,38 +70,62 @@ export function CampaignForm({
   onCreated,
   workspaceId,
   initialPersonalTemplate = null,
+  whatIfPreset = null,
 }: {
   onCreated: () => void;
   workspaceId?: string;
   initialPersonalTemplate?: AdvertiserTemplateDto | null;
+  whatIfPreset?: {
+    budgetMinor: string;
+    dailyBudgetMinor: string;
+    unitCostMinor: string;
+    nonce: number;
+  } | null;
 }) {
   const { t, locale } = useLocale();
   const action = useAction();
   const estimateAction = useAction();
   const events = useResource<{ events: ManagedEvent[] }>("/events/manage");
   const formRef = useRef<HTMLFormElement | null>(null);
+  const [step, setStep] = useState<1 | 2 | 3 | "all">(1);
   const [budgetVal, setBudgetVal] = useState(
-    () => initialPersonalTemplate?.suggestedBudgetMinor || "",
+    () => whatIfPreset?.budgetMinor || initialPersonalTemplate?.suggestedBudgetMinor || "",
   );
-  const [dailyVal, setDailyVal] = useState(() => initialPersonalTemplate?.dailyCapMinor || "");
-  const [unitVal, setUnitVal] = useState(() => initialPersonalTemplate?.unitPriceMinor || "");
+  const [dailyVal, setDailyVal] = useState(
+    () => whatIfPreset?.dailyBudgetMinor || initialPersonalTemplate?.dailyCapMinor || "",
+  );
+  const [unitVal, setUnitVal] = useState(
+    () => whatIfPreset?.unitCostMinor || initialPersonalTemplate?.unitPriceMinor || "",
+  );
   const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>(
     () => initialPersonalTemplate?.targetPlatforms ?? [],
   );
   const [estimate, setEstimate] = useState<AudienceEstimate | null>(null);
   const [templateNotice, setTemplateNotice] = useState<string | null>(() =>
-    initialPersonalTemplate ? t("p13PersonalTplApplied") : null,
+    whatIfPreset
+      ? t("p16WhatIfAppliedToast")
+      : initialPersonalTemplate
+        ? t("p13PersonalTplApplied")
+        : null,
   );
   const wsQuery = workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : "";
 
   useEffect(() => {
-    if (!initialPersonalTemplate || !formRef.current) return;
+    if (!formRef.current) return;
     const form = formRef.current;
     const setField = (name: string, val: string) => {
       const el = form.elements.namedItem(name) as
         HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null;
       if (el) el.value = val;
     };
+
+    if (whatIfPreset) {
+      setField("budgetMinor", whatIfPreset.budgetMinor);
+      setField("dailyBudgetMinor", whatIfPreset.dailyBudgetMinor);
+      setField("unitCostMinor", whatIfPreset.unitCostMinor);
+    }
+
+    if (!initialPersonalTemplate) return;
     const now = new Date();
     const end = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
     const pad = (n: number) => String(n).padStart(2, "0");
@@ -127,7 +151,7 @@ export function CampaignForm({
     }
     setField("startAt", fmt(now));
     setField("endAt", fmt(end));
-  }, [initialPersonalTemplate]);
+  }, [initialPersonalTemplate, whatIfPreset]);
 
   const previewEur = (raw: string) => {
     if (!/^\d+$/.test(raw.trim())) return null;
@@ -415,348 +439,428 @@ export function CampaignForm({
         {templateNotice && <Notice message={templateNotice} />}
       </div>
       <form ref={formRef} onSubmit={submit} className="form-stack">
-        <div className="form-grid">
-          <label className="field">
-            {t("campaignName")}
-            <input name="name" minLength={3} maxLength={80} required />
-          </label>
-          <label className="field">
-            {t("objective")}
-            <select name="objective">
-              {(["CLICK", "QUALIFIED_VIEW", "CONVERSION", "SPONSORED_MISSION"] as const).map(
-                (type) => (
-                  <option value={type} key={type}>
-                    {t(`objective${type}`)}
-                  </option>
-                ),
-              )}
-            </select>
-          </label>
-          <label className="field full-width">
-            {t("destination")}
-            <input name="destinationUrl" type="url" required pattern="https://.*" />
-          </label>
-          <label className="field">
-            {t("budget")}
-            <input
-              name="budgetMinor"
-              type="number"
-              min="1"
-              step="1"
-              required
-              onChange={(e) => setBudgetVal(e.target.value)}
-            />
-            {previewEur(budgetVal) && (
-              <span className="money-preview">{previewEur(budgetVal)}</span>
-            )}
-          </label>
-          <label className="field">
-            {t("dailyBudget")}
-            <input
-              name="dailyBudgetMinor"
-              type="number"
-              min="1"
-              step="1"
-              required
-              onChange={(e) => setDailyVal(e.target.value)}
-            />
-            {previewEur(dailyVal) && <span className="money-preview">{previewEur(dailyVal)}</span>}
-          </label>
-          <label className="field">
-            {t("unitCost")}
-            <input
-              name="unitCostMinor"
-              type="number"
-              min="1"
-              step="1"
-              required
-              onChange={(e) => setUnitVal(e.target.value)}
-            />
-            {previewEur(unitVal) && <span className="money-preview">{previewEur(unitVal)}</span>}
-          </label>
-          <label className="field">
-            {t("p2LinkedCampaign")}
-            <select name="eventId">
-              <option value="">{t("p2NoLinkedCampaign")}</option>
-              {events.data?.events
-                .filter((e) => ["DRAFT", "PENDING_REVIEW", "ACTIVE", "SCHEDULED"].includes(e.state))
-                .map((e) => (
-                  <option key={e.id} value={e.id}>
-                    {e.title}
-                  </option>
-                ))}
-            </select>
-          </label>
-          <label className="field">
-            {t("p4DeliveryMode")}
-            <select name="deliveryMode" defaultValue="OPEN">
-              <option value="OPEN">{t("p4ModeOPEN")}</option>
-              <option value="UGC_BRIEF">{t("p4ModeUGC_BRIEF")}</option>
-            </select>
-          </label>
-          <label className="field">
-            {t("p2AllowedCountries")}
-            <input name="allowedCountries" placeholder="FR, DE" maxLength={200} />
-          </label>
-          <label className="field">
-            {t("p4AllowedCities")}
-            <input name="allowedCities" placeholder="Paris, Lyon" maxLength={200} />
-          </label>
-          <label className="field">
-            {t("p4AllowedLanguages")}
-            <input name="allowedLanguages" placeholder="fr, en" maxLength={40} />
-          </label>
-          <label className="field">
-            {t("p2Categories")}
-            <input name="creatorCategories" maxLength={300} />
-          </label>
-          <label className="field">
-            {t("p2MinimumFollowers")}
-            <input name="minimumCreatorFollowers" type="number" min="0" step="1" defaultValue="0" />
-          </label>
-          <label className="field">
-            {t("p4MaxFollowers")}
-            <input
-              name="maximumCreatorFollowers"
-              type="number"
-              min="0"
-              step="1"
-              placeholder="5000"
-            />
-          </label>
-          <label className="field">
-            {t("p4MinReliability")}
-            <input
-              name="minimumReliabilityScore"
-              type="number"
-              min="0"
-              max="100"
-              step="1"
-              defaultValue="0"
-            />
-          </label>
-          <label className="field">
-            {t("startDate")}
-            <input name="startAt" type="datetime-local" required />
-          </label>
-          <label className="field">
-            {t("endDate")}
-            <input name="endAt" type="datetime-local" required />
-          </label>
-          <div className="field full-width">
-            <span>{t("p4AllowedPlatforms")}</span>
-            <div className="platform-chip-row">
-              {TARGET_PLATFORMS.map((p) => (
-                <button
-                  type="button"
-                  key={p}
-                  className={`tab-chip ${selectedPlatforms.includes(p) ? "active" : ""}`}
-                  onClick={() => togglePlatform(p)}
-                >
-                  {p}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="field full-width">
-            <label className="checkbox-field">
-              <input name="requireVerifiedAudience" type="checkbox" />
-              {t("p4RequireVerified")}
-            </label>
-          </div>
-        </div>
-
-        <div className="estimator-box">
-          <div className="panel-header" style={{ marginBottom: 12 }}>
-            <div>
-              <strong>{t("p4EstimatorTitle")}</strong>
-            </div>
+        <div
+          className="campaign-stepper-bar"
+          role="tablist"
+          aria-label={t("createCampaign")}
+          data-testid="campaign-stepper-bar"
+        >
+          {(
+            [
+              { id: 1 as const, label: t("p16CampStep1") },
+              { id: 2 as const, label: t("p16CampStep2") },
+              { id: 3 as const, label: t("p16CampStep3") },
+              { id: "all" as const, label: t("p16CampShowAll") },
+            ] as const
+          ).map((item) => (
             <button
+              key={String(item.id)}
               type="button"
-              className="button button-small button-secondary"
-              disabled={estimateAction.busy}
-              onClick={() => void runEstimate()}
+              role="tab"
+              aria-selected={step === item.id}
+              className={`pill-btn ${step === item.id ? "is-active" : ""}`}
+              onClick={() => setStep(item.id)}
+              data-testid={`campaign-step-btn-${item.id}`}
             >
-              <Users size={15} />
-              {t("p4EstimatorRefresh")}
+              {item.label}
             </button>
-          </div>
-          {estimate && (
-            <dl className="dist-summary-grid" style={{ margin: 0 }}>
-              <div>
-                <dt>{t("p4EstimatorCreators")}</dt>
-                <dd>{estimate.matchingCreators}</dd>
-              </div>
-              <div>
-                <dt>{t("p4EstimatorVerified")}</dt>
-                <dd>{estimate.verifiedCreators}</dd>
-              </div>
-              <div>
-                <dt>{t("p4EstimatorReach")}</dt>
-                <dd>{estimate.totalFollowersReach.toLocaleString(locale)}</dd>
-              </div>
-              <div>
-                <dt>{t("p4EstimatorMaxActions")}</dt>
-                <dd>{estimate.estimatedMaxActions ?? "—"}</dd>
-              </div>
-            </dl>
-          )}
+          ))}
         </div>
 
-        <details className="optional-section">
-          <summary>{t("p4CreativeBriefSection")}</summary>
-          <div className="form-grid" style={{ marginTop: 14 }}>
-            <label className="field full-width">
-              {t("p4BriefHeadline")}
-              <input name="briefHeadline" maxLength={120} />
-            </label>
-            <label className="field full-width">
-              {t("p4BriefTalkingPoints")}
-              <textarea name="briefTalkingPoints" rows={3} />
+        {/* Step 1: Essentials, Budget & Dates */}
+        <div
+          className={`campaign-step-pane ${step === "all" || step === 1 ? "" : "is-hidden-step"}`}
+          data-testid="campaign-step-pane-1"
+        >
+          <div className="form-grid">
+            <label className="field">
+              {t("campaignName")}
+              <input name="name" minLength={3} maxLength={80} required />
             </label>
             <label className="field">
-              {t("p4BriefHashtags")}
-              <input name="briefHashtags" placeholder="#Ruvora, #Design" maxLength={160} />
+              {t("objective")}
+              <select name="objective">
+                {(["CLICK", "QUALIFIED_VIEW", "CONVERSION", "SPONSORED_MISSION"] as const).map(
+                  (type) => (
+                    <option value={type} key={type}>
+                      {t(`objective${type}`)}
+                    </option>
+                  ),
+                )}
+              </select>
+            </label>
+            <label className="field full-width">
+              {t("destination")}
+              <input name="destinationUrl" type="url" required pattern="https://.*" />
             </label>
             <label className="field">
-              {t("p4BriefCta")}
-              <input name="briefCta" maxLength={80} />
-            </label>
-            <label className="field full-width">
-              {t("p4BriefFormat")}
-              <input name="briefFormat" maxLength={80} placeholder="Reel 20s / Story / Short" />
-            </label>
-            <label className="field full-width">
-              {t("p6AdvDisclosureLabel")}
+              {t("budget")}
               <input
-                name="briefDisclosure"
-                maxLength={160}
-                placeholder="#collaboration #lienpartenaire"
-              />
-            </label>
-            <label className="field full-width">
-              {t("p6AdvHooksLabel")}
-              <textarea name="briefHooks" rows={3} />
-            </label>
-            <label className="field">
-              {t("p8BriefBrandToneLabel")}
-              <input
-                name="briefBrandTone"
-                maxLength={120}
-                placeholder={t("p8BriefBrandTonePlaceholder")}
-              />
-            </label>
-            <label className="field">
-              {t("p8BriefPaletteLabel")}
-              <input name="briefColorPalette" maxLength={80} placeholder="#0B0A09, #EDBD89" />
-            </label>
-            <label className="field">
-              {t("p8BriefDosLabel")}
-              <textarea name="briefDos" rows={3} placeholder={t("p8BriefDosPlaceholder")} />
-            </label>
-            <label className="field">
-              {t("p8BriefDontsLabel")}
-              <textarea name="briefDonts" rows={3} placeholder={t("p8BriefDontsPlaceholder")} />
-            </label>
-            <label className="field full-width">
-              {t("p8BriefAssetsLabel")}
-              <textarea
-                name="briefAssetUrls"
-                rows={2}
-                placeholder="https://example.com/press-kit"
-              />
-            </label>
-          </div>
-        </details>
-
-        <details className="optional-section">
-          <summary>{t("p4AbSection")}</summary>
-          <div className="form-grid" style={{ marginTop: 14 }}>
-            <label className="field">
-              {t("p5MaxPerCreatorLabel")}
-              <input
-                name="maxActivitiesPerCreator"
+                name="budgetMinor"
                 type="number"
                 min="1"
-                max="500"
-                placeholder="5"
+                step="1"
+                required
+                onChange={(e) => setBudgetVal(e.target.value)}
               />
-            </label>
-            <div />
-            <label className="field">
-              {t("p4AbVariantALabel")}
-              <input name="abVariantALabel" maxLength={60} placeholder="Landing A" />
+              {previewEur(budgetVal) && (
+                <span className="money-preview">{previewEur(budgetVal)}</span>
+              )}
             </label>
             <label className="field">
-              {t("p4AbVariantAUrl")}
-              <input name="abVariantAUrl" type="url" pattern="https://.*" />
+              {t("dailyBudget")}
+              <input
+                name="dailyBudgetMinor"
+                type="number"
+                min="1"
+                step="1"
+                required
+                onChange={(e) => setDailyVal(e.target.value)}
+              />
+              {previewEur(dailyVal) && (
+                <span className="money-preview">{previewEur(dailyVal)}</span>
+              )}
             </label>
             <label className="field">
-              {t("p5AbVariantWeight")} (A)
-              <input name="abVariantAWeight" type="number" min="1" max="100" defaultValue={50} />
+              {t("unitCost")}
+              <input
+                name="unitCostMinor"
+                type="number"
+                min="1"
+                step="1"
+                required
+                onChange={(e) => setUnitVal(e.target.value)}
+              />
+              {previewEur(unitVal) && <span className="money-preview">{previewEur(unitVal)}</span>}
             </label>
             <label className="field">
-              {t("p4AbVariantBLabel")}
-              <input name="abVariantBLabel" maxLength={60} placeholder="Landing B" />
+              {t("startDate")}
+              <input name="startAt" type="datetime-local" required />
             </label>
             <label className="field">
-              {t("p4AbVariantBUrl")}
-              <input name="abVariantBUrl" type="url" pattern="https://.*" />
+              {t("endDate")}
+              <input name="endAt" type="datetime-local" required />
             </label>
             <label className="field">
-              {t("p5AbVariantWeight")} (B)
-              <input name="abVariantBWeight" type="number" min="1" max="100" defaultValue={50} />
+              {t("p4DeliveryMode")}
+              <select name="deliveryMode" defaultValue="OPEN">
+                <option value="OPEN">{t("p4ModeOPEN")}</option>
+                <option value="UGC_BRIEF">{t("p4ModeUGC_BRIEF")}</option>
+              </select>
+            </label>
+            <label className="field">
+              {t("p2LinkedCampaign")}
+              <select name="eventId">
+                <option value="">{t("p2NoLinkedCampaign")}</option>
+                {events.data?.events
+                  .filter((e) =>
+                    ["DRAFT", "PENDING_REVIEW", "ACTIVE", "SCHEDULED"].includes(e.state),
+                  )
+                  .map((e) => (
+                    <option key={e.id} value={e.id}>
+                      {e.title}
+                    </option>
+                  ))}
+              </select>
             </label>
           </div>
-        </details>
+        </div>
 
-        <details className="optional-section">
-          <summary>{t("p7SmartRoutingTitle")}</summary>
-          <p className="field-hint" style={{ marginTop: 10 }}>
-            {t("p7SmartRoutingDesc")}
-          </p>
-          <div className="form-grid" style={{ marginTop: 12 }}>
+        {/* Step 2: Targeting & Live Audience Reach Estimator */}
+        <div
+          className={`campaign-step-pane ${step === "all" || step === 2 ? "" : "is-hidden-step"}`}
+          data-testid="campaign-step-pane-2"
+        >
+          <div className="form-grid">
             <label className="field">
-              {t("p7SmartIosUrl")}
+              {t("p2AllowedCountries")}
+              <input name="allowedCountries" placeholder="FR, DE" maxLength={200} />
+            </label>
+            <label className="field">
+              {t("p4AllowedCities")}
+              <input name="allowedCities" placeholder="Paris, Lyon" maxLength={200} />
+            </label>
+            <label className="field">
+              {t("p4AllowedLanguages")}
+              <input name="allowedLanguages" placeholder="fr, en" maxLength={40} />
+            </label>
+            <label className="field">
+              {t("p2Categories")}
+              <input name="creatorCategories" maxLength={300} />
+            </label>
+            <label className="field">
+              {t("p2MinimumFollowers")}
               <input
-                name="smartIosUrl"
-                type="url"
-                pattern="https://.*"
-                placeholder="https://apps.apple.com/app/..."
+                name="minimumCreatorFollowers"
+                type="number"
+                min="0"
+                step="1"
+                defaultValue="0"
               />
             </label>
             <label className="field">
-              {t("p7SmartAndroidUrl")}
+              {t("p4MaxFollowers")}
               <input
-                name="smartAndroidUrl"
-                type="url"
-                pattern="https://.*"
-                placeholder="https://play.google.com/store/apps/..."
+                name="maximumCreatorFollowers"
+                type="number"
+                min="0"
+                step="1"
+                placeholder="5000"
               />
             </label>
             <label className="field">
-              {t("p7SmartLocaleFrUrl")}
+              {t("p4MinReliability")}
               <input
-                name="smartLocaleFr"
-                type="url"
-                pattern="https://.*"
-                placeholder="https://example.com/fr"
+                name="minimumReliabilityScore"
+                type="number"
+                min="0"
+                max="100"
+                step="1"
+                defaultValue="0"
               />
             </label>
-            <label className="field">
-              {t("p7SmartLocaleEnUrl")}
-              <input
-                name="smartLocaleEn"
-                type="url"
-                pattern="https://.*"
-                placeholder="https://example.com/en"
-              />
-            </label>
+            <div className="field full-width">
+              <span>{t("p4AllowedPlatforms")}</span>
+              <div className="platform-chip-row">
+                {TARGET_PLATFORMS.map((p) => (
+                  <button
+                    type="button"
+                    key={p}
+                    className={`tab-chip ${selectedPlatforms.includes(p) ? "active" : ""}`}
+                    onClick={() => togglePlatform(p)}
+                  >
+                    {p}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="field full-width">
+              <label className="checkbox-field">
+                <input name="requireVerifiedAudience" type="checkbox" />
+                {t("p4RequireVerified")}
+              </label>
+            </div>
           </div>
-        </details>
+
+          <div className="estimator-box" style={{ marginTop: 14 }}>
+            <div className="panel-header" style={{ marginBottom: 12 }}>
+              <div>
+                <strong>{t("p4EstimatorTitle")}</strong>
+              </div>
+              <button
+                type="button"
+                className="button button-small button-secondary"
+                disabled={estimateAction.busy}
+                onClick={() => void runEstimate()}
+              >
+                <Users size={15} />
+                {t("p4EstimatorRefresh")}
+              </button>
+            </div>
+            {estimate && (
+              <dl className="dist-summary-grid" style={{ margin: 0 }}>
+                <div>
+                  <dt>{t("p4EstimatorCreators")}</dt>
+                  <dd>{estimate.matchingCreators}</dd>
+                </div>
+                <div>
+                  <dt>{t("p4EstimatorVerified")}</dt>
+                  <dd>{estimate.verifiedCreators}</dd>
+                </div>
+                <div>
+                  <dt>{t("p4EstimatorReach")}</dt>
+                  <dd>{estimate.totalFollowersReach.toLocaleString(locale)}</dd>
+                </div>
+                <div>
+                  <dt>{t("p4EstimatorMaxActions")}</dt>
+                  <dd>{estimate.estimatedMaxActions ?? "—"}</dd>
+                </div>
+              </dl>
+            )}
+          </div>
+        </div>
+
+        {/* Step 3: Creative Brief, A/B Testing & Smart Routing */}
+        <div
+          className={`campaign-step-pane ${step === "all" || step === 3 ? "" : "is-hidden-step"}`}
+          data-testid="campaign-step-pane-3"
+        >
+          <details className="optional-section" open={step === 3}>
+            <summary>{t("p4CreativeBriefSection")}</summary>
+            <div className="form-grid" style={{ marginTop: 14 }}>
+              <label className="field full-width">
+                {t("p4BriefHeadline")}
+                <input name="briefHeadline" maxLength={120} />
+              </label>
+              <label className="field full-width">
+                {t("p4BriefTalkingPoints")}
+                <textarea name="briefTalkingPoints" rows={3} />
+              </label>
+              <label className="field">
+                {t("p4BriefHashtags")}
+                <input name="briefHashtags" placeholder="#Ruvora, #Design" maxLength={160} />
+              </label>
+              <label className="field">
+                {t("p4BriefCta")}
+                <input name="briefCta" maxLength={80} />
+              </label>
+              <label className="field full-width">
+                {t("p4BriefFormat")}
+                <input name="briefFormat" maxLength={80} placeholder="Reel 20s / Story / Short" />
+              </label>
+              <label className="field full-width">
+                {t("p6AdvDisclosureLabel")}
+                <input
+                  name="briefDisclosure"
+                  maxLength={160}
+                  placeholder="#collaboration #lienpartenaire"
+                />
+              </label>
+              <label className="field full-width">
+                {t("p6AdvHooksLabel")}
+                <textarea name="briefHooks" rows={3} />
+              </label>
+              <label className="field">
+                {t("p8BriefBrandToneLabel")}
+                <input
+                  name="briefBrandTone"
+                  maxLength={120}
+                  placeholder={t("p8BriefBrandTonePlaceholder")}
+                />
+              </label>
+              <label className="field">
+                {t("p8BriefPaletteLabel")}
+                <input name="briefColorPalette" maxLength={80} placeholder="#0B0A09, #EDBD89" />
+              </label>
+              <label className="field">
+                {t("p8BriefDosLabel")}
+                <textarea name="briefDos" rows={3} placeholder={t("p8BriefDosPlaceholder")} />
+              </label>
+              <label className="field">
+                {t("p8BriefDontsLabel")}
+                <textarea name="briefDonts" rows={3} placeholder={t("p8BriefDontsPlaceholder")} />
+              </label>
+              <label className="field full-width">
+                {t("p8BriefAssetsLabel")}
+                <textarea
+                  name="briefAssetUrls"
+                  rows={2}
+                  placeholder="https://example.com/press-kit"
+                />
+              </label>
+            </div>
+          </details>
+
+          <details className="optional-section" style={{ marginTop: 10 }}>
+            <summary>{t("p4AbSection")}</summary>
+            <div className="form-grid" style={{ marginTop: 14 }}>
+              <label className="field">
+                {t("p5MaxPerCreatorLabel")}
+                <input
+                  name="maxActivitiesPerCreator"
+                  type="number"
+                  min="1"
+                  max="500"
+                  placeholder="5"
+                />
+              </label>
+              <div />
+              <label className="field">
+                {t("p4AbVariantALabel")}
+                <input name="abVariantALabel" maxLength={60} placeholder="Landing A" />
+              </label>
+              <label className="field">
+                {t("p4AbVariantAUrl")}
+                <input name="abVariantAUrl" type="url" pattern="https://.*" />
+              </label>
+              <label className="field">
+                {t("p5AbVariantWeight")} (A)
+                <input name="abVariantAWeight" type="number" min="1" max="100" defaultValue={50} />
+              </label>
+              <label className="field">
+                {t("p4AbVariantBLabel")}
+                <input name="abVariantBLabel" maxLength={60} placeholder="Landing B" />
+              </label>
+              <label className="field">
+                {t("p4AbVariantBUrl")}
+                <input name="abVariantBUrl" type="url" pattern="https://.*" />
+              </label>
+              <label className="field">
+                {t("p5AbVariantWeight")} (B)
+                <input name="abVariantBWeight" type="number" min="1" max="100" defaultValue={50} />
+              </label>
+            </div>
+          </details>
+
+          <details className="optional-section" style={{ marginTop: 10 }}>
+            <summary>{t("p7SmartRoutingTitle")}</summary>
+            <p className="field-hint" style={{ marginTop: 10 }}>
+              {t("p7SmartRoutingDesc")}
+            </p>
+            <div className="form-grid" style={{ marginTop: 12 }}>
+              <label className="field">
+                {t("p7SmartIosUrl")}
+                <input
+                  name="smartIosUrl"
+                  type="url"
+                  pattern="https://.*"
+                  placeholder="https://apps.apple.com/app/..."
+                />
+              </label>
+              <label className="field">
+                {t("p7SmartAndroidUrl")}
+                <input
+                  name="smartAndroidUrl"
+                  type="url"
+                  pattern="https://.*"
+                  placeholder="https://play.google.com/store/apps/..."
+                />
+              </label>
+              <label className="field">
+                {t("p7SmartLocaleFrUrl")}
+                <input
+                  name="smartLocaleFr"
+                  type="url"
+                  pattern="https://.*"
+                  placeholder="https://example.com/fr"
+                />
+              </label>
+              <label className="field">
+                {t("p7SmartLocaleEnUrl")}
+                <input
+                  name="smartLocaleEn"
+                  type="url"
+                  pattern="https://.*"
+                  placeholder="https://example.com/en"
+                />
+              </label>
+            </div>
+          </details>
+        </div>
 
         {action.notice && <Notice message={action.notice} error={action.failed} />}
-        <div>
+        <div className="campaign-step-footer">
+          <div className="button-row">
+            {step !== "all" && step > 1 && (
+              <button
+                type="button"
+                className="button button-small button-secondary"
+                onClick={() => setStep((s) => (s === 3 ? 2 : 1))}
+              >
+                {t("p16CampPrevStep")}
+              </button>
+            )}
+            {step !== "all" && step < 3 && (
+              <button
+                type="button"
+                className="button button-small button-secondary"
+                onClick={() => setStep((s) => (s === 1 ? 2 : 3))}
+                data-testid="campaign-next-step-btn"
+              >
+                {t("p16CampNextStep")}
+              </button>
+            )}
+          </div>
           <button className="button" disabled={action.busy}>
             {t(action.busy ? "working" : "submitDraft")}
             <Plus size={17} />

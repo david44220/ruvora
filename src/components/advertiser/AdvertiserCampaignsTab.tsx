@@ -7,6 +7,7 @@ import { Empty } from "../ui";
 import { CampaignCard, CampaignForm } from "../campaigns";
 import { AdvertiserPersonalTemplatesPanel, type AdvertiserTemplateDto } from "../pass13-advertiser";
 import { ReachBudgetEstimator } from "../pass14-workspace";
+import { WhatIfBudgetScenariosCard } from "../pass16-clarity";
 
 export function AdvertiserCampaignsTab({
   campaigns,
@@ -30,6 +31,18 @@ export function AdvertiserCampaignsTab({
     template: AdvertiserTemplateDto;
     nonce: number;
   } | null>(null);
+  const [whatIfPreset, setWhatIfPreset] = useState<{
+    budgetMinor: string;
+    dailyBudgetMinor: string;
+    unitCostMinor: string;
+    nonce: number;
+  } | null>(null);
+
+  const formKey = whatIfPreset
+    ? `whatif-${whatIfPreset.nonce}`
+    : appliedTemplate
+      ? `tpl-${appliedTemplate.nonce}`
+      : "new";
 
   return (
     <div className="advertiser-tab-panel" data-testid="advertiser-tab-campaigns">
@@ -37,17 +50,20 @@ export function AdvertiserCampaignsTab({
         campaigns={campaigns}
         workspaceId={workspaceId}
         onApplyTemplate={(template) => {
+          setWhatIfPreset(null);
           setAppliedTemplate({ template, nonce: Date.now() });
           onStartCreate?.();
         }}
       />
-      {(creating || Boolean(appliedTemplate)) && (
+      {(creating || Boolean(appliedTemplate) || Boolean(whatIfPreset)) && (
         <CampaignForm
-          key={appliedTemplate ? `tpl-${appliedTemplate.nonce}` : "new"}
+          key={formKey}
           workspaceId={workspaceId}
           initialPersonalTemplate={appliedTemplate?.template ?? null}
+          whatIfPreset={whatIfPreset}
           onCreated={() => {
             setAppliedTemplate(null);
+            setWhatIfPreset(null);
             onCreated();
           }}
         />
@@ -68,6 +84,21 @@ export function AdvertiserCampaignsTab({
         </div>
       )}
       <ReachBudgetEstimator compact />
+      <WhatIfBudgetScenariosCard
+        baseBudgetMinor={10_000n}
+        unitCostMinor={100n}
+        durationDays={14}
+        onApply={(scenario) => {
+          setAppliedTemplate(null);
+          setWhatIfPreset({
+            budgetMinor: scenario.budgetMinor,
+            dailyBudgetMinor: scenario.dailyBudgetMinor,
+            unitCostMinor: scenario.unitCostMinor,
+            nonce: Date.now(),
+          });
+          onStartCreate?.();
+        }}
+      />
     </div>
   );
 }

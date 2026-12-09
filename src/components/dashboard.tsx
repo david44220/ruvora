@@ -27,7 +27,10 @@ import {
   Megaphone,
   Keyboard,
   Rows3,
+  ChevronLeft,
   ChevronRight,
+  PanelLeftClose,
+  PanelLeftOpen,
   Printer,
 } from "lucide-react";
 import { useLocale } from "@/i18n/provider";
@@ -43,6 +46,7 @@ import {
   type WorkspaceDensity,
 } from "@/lib/pass14";
 import { filterByTimeRange, type TimeRangeFilter } from "@/lib/pass15";
+import { filterSortPaginateLedger, type LedgerKindFilter, type LedgerSortMode } from "@/lib/pass16";
 import {
   AvatarBadge,
   Brand,
@@ -121,6 +125,7 @@ interface NavGroup {
 }
 
 const DENSITY_EVENT = "ruvora-density-change";
+const SIDEBAR_EVENT = "ruvora-sidebar-change";
 
 function subscribeDensity(onStoreChange: () => void) {
   if (typeof window === "undefined") return () => {};
@@ -145,6 +150,29 @@ function getDensityServerSnapshot(): WorkspaceDensity {
   return "comfort";
 }
 
+function subscribeSidebarCollapsed(onStoreChange: () => void) {
+  if (typeof window === "undefined") return () => {};
+  const handler = () => onStoreChange();
+  window.addEventListener("storage", handler);
+  window.addEventListener(SIDEBAR_EVENT, handler);
+  return () => {
+    window.removeEventListener("storage", handler);
+    window.removeEventListener(SIDEBAR_EVENT, handler);
+  };
+}
+
+function getSidebarCollapsedSnapshot(): boolean {
+  try {
+    return window.localStorage.getItem("ruvora_sidebar_collapsed") === "1";
+  } catch {
+    return false;
+  }
+}
+
+function getSidebarCollapsedServerSnapshot(): boolean {
+  return false;
+}
+
 export function AppShell({
   children,
   user,
@@ -164,6 +192,11 @@ export function AppShell({
     getDensitySnapshot,
     getDensityServerSnapshot,
   );
+  const sidebarCollapsed = useSyncExternalStore(
+    subscribeSidebarCollapsed,
+    getSidebarCollapsedSnapshot,
+    getSidebarCollapsedServerSnapshot,
+  );
   const resource = useResource<Dashboard>("/dashboard");
   const badges = resource.data?.navBadges;
 
@@ -172,6 +205,16 @@ export function AppShell({
     try {
       window.localStorage.setItem("ruvora_density", next);
       window.dispatchEvent(new Event(DENSITY_EVENT));
+    } catch {
+      // Ignore storage access restrictions
+    }
+  }
+
+  function toggleSidebar() {
+    const next = !sidebarCollapsed;
+    try {
+      window.localStorage.setItem("ruvora_sidebar_collapsed", next ? "1" : "0");
+      window.dispatchEvent(new Event(SIDEBAR_EVENT));
     } catch {
       // Ignore storage access restrictions
     }
@@ -257,9 +300,25 @@ export function AppShell({
   const activeUser = resource.data?.user ?? user;
   return (
     <AppContext.Provider value={{ data: resource.data, reload: resource.reload }}>
-      <div className="app-layout" data-density={density}>
+      <div
+        className={`app-layout ${sidebarCollapsed ? "is-sidebar-collapsed" : ""}`}
+        data-density={density}
+      >
         <aside className={`sidebar ${menu ? "sidebar-open" : ""}`}>
-          <Brand />
+          <div className="sidebar-head-row">
+            <Brand compact={sidebarCollapsed} />
+            <button
+              type="button"
+              className="sidebar-rail-toggle"
+              onClick={toggleSidebar}
+              aria-label={t(sidebarCollapsed ? "p16SidebarExpand" : "p16SidebarCollapse")}
+              title={t(sidebarCollapsed ? "p16SidebarExpand" : "p16SidebarCollapse")}
+              aria-pressed={sidebarCollapsed}
+              data-testid="sidebar-collapse-toggle"
+            >
+              {sidebarCollapsed ? <PanelLeftOpen size={15} /> : <PanelLeftClose size={15} />}
+            </button>
+          </div>
           <nav className="side-nav" aria-label={t("menu")}>
             {navGroups.map((group) => {
               const visibleItems = group.items.filter((item) => item.visible);
@@ -272,6 +331,7 @@ export function AppShell({
                       className={pathname === item.href ? "active" : ""}
                       key={item.href}
                       href={item.href}
+                      title={t(item.key)}
                       onClick={() => setMenu(false)}
                     >
                       {item.icon}
@@ -286,9 +346,9 @@ export function AppShell({
             })}
           </nav>
           <div className="sidebar-bottom">
-            <button onClick={logout}>
+            <button onClick={logout} title={t("logout")}>
               <LogOut size={16} />
-              {t("logout")}
+              <span className="sidebar-logout-text">{t("logout")}</span>
             </button>
             <div className="sidebar-profile">
               <AvatarBadge
@@ -396,8 +456,31 @@ export function AppShell({
   );
 }
 import { PageTitle, Stats, Stat, ActivityTable, EventCard } from "./workspace-ui";
+type OverviewTabKey = "today" | "growth" | "activity";
+const OVERVIEW_TABS: readonly OverviewTabKey[] = ["today", "growth", "activity"];
+
+function parseOverviewTab(raw: string | null): OverviewTabKey {
+  return raw && (OVERVIEW_TABS as readonly string[]).includes(raw)
+    ? (raw as OverviewTabKey)
+    : "today";
+}
+
 function OverviewScreen({ data, reload }: { data: Dashboard; reload: () => Promise<void> }) {
   const { t } = useLocale();
+  const [activeTab, setActiveTab] = useState<OverviewTabKey>(() => {
+    if (typeof window === "undefined") return "today";
+    return parseOverviewTab(new URLSearchParams(window.location.search).get("tab"));
+  });
+
+  function switchTab(next: OverviewTabKey) {
+    setActiveTab(next);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      url.searchParams.set("tab", next);
+      window.history.replaceState(null, "", url.pathname + url.search);
+    }
+  }
+
   return (
     <>
       <PageTitle
@@ -405,81 +488,123 @@ function OverviewScreen({ data, reload }: { data: Dashboard; reload: () => Promi
         description={t("dashboardIntro")}
       />
       <Stats data={data} />
-      {data.cockpit && <OverviewCockpit cockpit={data.cockpit} onReload={() => void reload()} />}
-      <OnboardingChecklistCard
-        roles={data.user.roles}
-        hasAvatar={Boolean(data.user.avatarUrl)}
-        hasBio={Boolean(data.user.bio && data.user.bio.trim().length > 0)}
-        hasLinksOrSocials={Boolean(
-          (data.user.socialLinks && data.user.socialLinks.length > 0) ||
-          (data.user.customLinks && data.user.customLinks.length > 0),
-        )}
-        audienceVerified={data.user.audienceStatus === "VERIFIED"}
-        mfaEnabled={Boolean(data.user.mfaEnabledAt)}
-        hasShareLinks={Boolean(
-          data.cockpit?.checklist.hasTrackedLink || data.activities.length > 0,
-        )}
-        hasCampaigns={data.campaigns.length > 0}
-      />
-      <div className="dashboard-grid">
-        <div className="dashboard-feature">
-          <Orb size={350} loading="eager" />
-          <Eyebrow>{t("nextStep")}</Eyebrow>
-          <h2>{t("nextTitle")}</h2>
-          <p>{t("nextDescription")}</p>
-          <div className="form-actions">
-            <ButtonLink href="/app/promote" small>
-              {t("p6PromoteCtaOverview")}
-            </ButtonLink>
-            <ButtonLink href="/app/opportunities" small secondary>
-              {t("opportunities")}
-            </ButtonLink>
+
+      <nav
+        className="promote-tabs creator-tabs"
+        role="tablist"
+        aria-label={t("overview")}
+        data-testid="overview-tabs"
+      >
+        {(
+          [
+            { key: "today", label: t("p16OverviewTabToday") },
+            { key: "growth", label: t("p16OverviewTabGrowth") },
+            { key: "activity", label: t("p16OverviewTabActivity") },
+          ] as const
+        ).map((tab) => (
+          <button
+            key={tab.key}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === tab.key}
+            className={`promote-tab ${activeTab === tab.key ? "is-active" : ""}`}
+            onClick={() => switchTab(tab.key)}
+            data-testid={`overview-tab-${tab.key}`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </nav>
+
+      {activeTab === "today" && (
+        <>
+          {data.cockpit && (
+            <OverviewCockpit cockpit={data.cockpit} onReload={() => void reload()} />
+          )}
+          <OnboardingChecklistCard
+            roles={data.user.roles}
+            hasAvatar={Boolean(data.user.avatarUrl)}
+            hasBio={Boolean(data.user.bio && data.user.bio.trim().length > 0)}
+            hasLinksOrSocials={Boolean(
+              (data.user.socialLinks && data.user.socialLinks.length > 0) ||
+              (data.user.customLinks && data.user.customLinks.length > 0),
+            )}
+            audienceVerified={data.user.audienceStatus === "VERIFIED"}
+            mfaEnabled={Boolean(data.user.mfaEnabledAt)}
+            hasShareLinks={Boolean(
+              data.cockpit?.checklist.hasTrackedLink || data.activities.length > 0,
+            )}
+            hasCampaigns={data.campaigns.length > 0}
+          />
+          <div className="quick-profile" style={{ marginTop: 18 }}>
+            <div className="quick-profile-top">
+              <AvatarBadge avatarUrl={data.user.avatarUrl} name={data.user.displayName} size={44} />
+              <div>
+                <h3>{data.user.displayName}</h3>
+                <p className="handle">@{data.user.handle}</p>
+              </div>
+            </div>
+            <p>{t("linkDescriptionLabel")}</p>
+            <Link className="profile-link" href={`/@${data.user.handle}`}>
+              <span>
+                <Link2 size={16} />@{data.user.handle}
+              </span>
+              <ArrowUpRight size={17} />
+            </Link>
+            <Link className="text-link" href="/app/settings">
+              {t("manageProfile")}
+              <ArrowUpRight size={15} />
+            </Link>
           </div>
-        </div>
-        <div className="quick-profile">
-          <div className="quick-profile-top">
-            <AvatarBadge avatarUrl={data.user.avatarUrl} name={data.user.displayName} size={44} />
-            <div>
-              <h3>{data.user.displayName}</h3>
-              <p className="handle">@{data.user.handle}</p>
+        </>
+      )}
+
+      {activeTab === "growth" && (
+        <>
+          <ReliabilityAndQuests data={data} reload={reload} />
+          <div className="dashboard-feature" style={{ marginTop: 18 }}>
+            <Orb size={300} loading="eager" />
+            <Eyebrow>{t("nextStep")}</Eyebrow>
+            <h2>{t("nextTitle")}</h2>
+            <p>{t("nextDescription")}</p>
+            <div className="form-actions">
+              <ButtonLink href="/app/promote" small>
+                {t("p6PromoteCtaOverview")}
+              </ButtonLink>
+              <ButtonLink href="/app/opportunities" small secondary>
+                {t("opportunities")}
+              </ButtonLink>
             </div>
           </div>
-          <p>{t("linkDescriptionLabel")}</p>
-          <Link className="profile-link" href={`/@${data.user.handle}`}>
-            <span>
-              <Link2 size={16} />@{data.user.handle}
-            </span>
-            <ArrowUpRight size={17} />
-          </Link>
-          <Link className="text-link" href="/app/settings">
-            {t("manageProfile")}
-            <ArrowUpRight size={15} />
-          </Link>
-        </div>
-      </div>
-      <ReliabilityAndQuests data={data} reload={reload} />
-      <section className="panel">
-        <div className="panel-header">
-          <h3>{t("recentActivity")}</h3>
-          <Link href="/app/activity">
-            {t("allActivity")}
-            <ArrowUpRight size={14} />
-          </Link>
-        </div>
-        <ActivityTable items={data.activities.slice(0, 5)} />
-      </section>
-      {data.events.length > 0 && (
-        <section className="admin-section">
-          <div className="panel-header">
-            <h3>{t("activeEvents")}</h3>
-            <Link href="/app/events">{t("eventLink")}</Link>
-          </div>
-          <div className="campaign-grid">
-            {data.events.map((event) => (
-              <EventCard key={event.id} event={event} />
-            ))}
-          </div>
-        </section>
+        </>
+      )}
+
+      {activeTab === "activity" && (
+        <>
+          <section className="panel">
+            <div className="panel-header">
+              <h3>{t("recentActivity")}</h3>
+              <Link href="/app/activity">
+                {t("allActivity")}
+                <ArrowUpRight size={14} />
+              </Link>
+            </div>
+            <ActivityTable items={data.activities.slice(0, 8)} />
+          </section>
+          {data.events.length > 0 && (
+            <section className="admin-section">
+              <div className="panel-header">
+                <h3>{t("activeEvents")}</h3>
+                <Link href="/app/events">{t("eventLink")}</Link>
+              </div>
+              <div className="campaign-grid">
+                {data.events.map((event) => (
+                  <EventCard key={event.id} event={event} />
+                ))}
+              </div>
+            </section>
+          )}
+        </>
       )}
     </>
   );
@@ -594,106 +719,170 @@ function CreatorScreen({ data, reload }: { data: Dashboard; reload: () => Promis
     </>
   );
 }
+type WalletTabKey = "overview" | "ledger" | "payouts";
+const WALLET_TABS: readonly WalletTabKey[] = ["overview", "ledger", "payouts"];
+
+function parseWalletTab(raw: string | null): WalletTabKey {
+  return raw && (WALLET_TABS as readonly string[]).includes(raw)
+    ? (raw as WalletTabKey)
+    : "overview";
+}
+
 function WalletScreen({ data, reload }: { data: Dashboard; reload: () => Promise<void> }) {
   const { t, locale } = useLocale();
+  const [activeTab, setActiveTab] = useState<WalletTabKey>(() => {
+    if (typeof window === "undefined") return "overview";
+    return parseWalletTab(new URLSearchParams(window.location.search).get("tab"));
+  });
   const [ledgerQuery, setLedgerQuery] = useState("");
+  const [ledgerKind, setLedgerKind] = useState<LedgerKindFilter>("ALL");
+  const [ledgerSort, setLedgerSort] = useState<LedgerSortMode>("date_desc");
+  const [ledgerPage, setLedgerPage] = useState(1);
   const [ruStateFilter, setRuStateFilter] = useState("ALL");
 
-  const ledgerNeedle = ledgerQuery.trim().toLowerCase();
-  const filteredTransactions = ledgerNeedle
-    ? data.transactions.filter((entry) => {
-        const hay = [
-          entry.transaction.kind,
-          entry.transaction.description,
-          entry.transaction.reference,
-          entry.transaction.id,
-        ]
-          .filter(Boolean)
-          .join(" ")
-          .toLowerCase();
-        return hay.includes(ledgerNeedle);
-      })
-    : data.transactions;
+  function switchTab(next: WalletTabKey) {
+    setActiveTab(next);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      url.searchParams.set("tab", next);
+      window.history.replaceState(null, "", url.pathname + url.search);
+    }
+  }
+
+  const pageSize = activeTab === "ledger" ? 20 : 8;
+  const ledgerPaged = filterSortPaginateLedger(data.transactions, {
+    query: ledgerQuery,
+    kind: ledgerKind,
+    sort: ledgerSort,
+    page: ledgerPage,
+    pageSize,
+  });
 
   const filteredRu =
     ruStateFilter === "ALL"
       ? data.rewardUnits
       : data.rewardUnits.filter((ru) => ru.state === ruStateFilter);
 
-  return (
+  const renderLedgerAndRu = () => (
     <>
-      <PageTitle title={t("rewards")} description={t("walletIntro")}>
-        <button
-          type="button"
-          className="button button-small button-secondary no-print"
-          onClick={() => window.print()}
-          data-testid="wallet-print-btn"
-        >
-          <Printer size={14} /> {t("p15PrintViewBtn")}
-        </button>
-      </PageTitle>
-      <Stats data={data} />
-      <p className="panel-description">{t("walletNote")}</p>
-      <WalletBreakdownCharts transactions={data.transactions} rewardUnits={data.rewardUnits} />
-      <WalletCyclePanel data={data} />
-      <WalletPayoutsAndStatementPanel
-        user={data.user}
-        availableMinor={data.summary.moneyMinor}
-        onPayoutCreated={() => void reload()}
-      />
       <div className="panel">
         <div className="panel-header wallet-filter-head">
           <h3>{t("ledger")}</h3>
-          <input
-            type="search"
-            className="wallet-filter-input"
-            value={ledgerQuery}
-            onChange={(e) => setLedgerQuery(e.target.value)}
-            placeholder={t("p13WalletFilterPlaceholder")}
-            aria-label={t("p13WalletFilterPlaceholder")}
-            data-testid="wallet-ledger-filter"
-          />
+          <div className="wallet-filter-controls">
+            <input
+              type="search"
+              className="wallet-filter-input"
+              value={ledgerQuery}
+              onChange={(e) => {
+                setLedgerQuery(e.target.value);
+                setLedgerPage(1);
+              }}
+              placeholder={t("p13WalletFilterPlaceholder")}
+              aria-label={t("p13WalletFilterPlaceholder")}
+              data-testid="wallet-ledger-filter"
+            />
+            <select
+              className="wallet-filter-select"
+              value={ledgerKind}
+              onChange={(e) => {
+                setLedgerKind(e.target.value as LedgerKindFilter);
+                setLedgerPage(1);
+              }}
+              aria-label={t("type")}
+              data-testid="wallet-ledger-kind-filter"
+            >
+              <option value="ALL">{t("p16LedgerKindAll")}</option>
+              <option value="DISTRIBUTION">{t("p16LedgerKindDistribution")}</option>
+              <option value="PRIZE">{t("p16LedgerKindPrize")}</option>
+              <option value="DEPOSIT">{t("p16LedgerKindDeposit")}</option>
+              <option value="PAYOUT">{t("p16LedgerKindPayout")}</option>
+              <option value="OTHER">{t("p16LedgerKindOther")}</option>
+            </select>
+            <select
+              className="wallet-filter-select"
+              value={ledgerSort}
+              onChange={(e) => {
+                setLedgerSort(e.target.value as LedgerSortMode);
+                setLedgerPage(1);
+              }}
+              aria-label={t("p14OppSortLabel")}
+              data-testid="wallet-ledger-sort"
+            >
+              <option value="date_desc">{t("p16LedgerSortNewest")}</option>
+              <option value="date_asc">{t("p16LedgerSortOldest")}</option>
+              <option value="amount_desc">{t("p16LedgerSortAmountDesc")}</option>
+              <option value="amount_asc">{t("p16LedgerSortAmountAsc")}</option>
+            </select>
+          </div>
         </div>
-        {!filteredTransactions.length ? (
+        {!ledgerPaged.items.length ? (
           <Empty />
         ) : (
-          <div className="table-scroll wallet-ledger">
-            <table>
-              <thead>
-                <tr>
-                  <th>{t("type")}</th>
-                  <th>{t("date")}</th>
-                  <th>{t("amount")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredTransactions.map((entry) => (
-                  <tr key={entry.id}>
-                    <td>
-                      <strong>
-                        {entry.transaction.kind === "EVENT_PRIZE_SETTLEMENT"
-                          ? t("p2PrizeLedger")
-                          : entry.transaction.kind === "REVENUE_DISTRIBUTION"
-                            ? t("p2DistributionLedger")
-                            : entry.transaction.kind === "DEVELOPMENT_DEPOSIT"
-                              ? t("p2DepositLedger")
-                              : entry.transaction.kind === "DEVELOPMENT_REFUND"
-                                ? t("p2RefundLedger")
-                                : entry.transaction.kind === "DEVELOPMENT_CHARGEBACK"
-                                  ? t("p2ChargebackLedger")
-                                  : entry.transaction.description ||
-                                    entry.transaction.kind ||
-                                    entry.transaction.reference ||
-                                    entry.transaction.id.slice(0, 12)}
-                      </strong>
-                    </td>
-                    <td>{new Date(entry.createdAt).toLocaleDateString(locale)}</td>
-                    <td className="number">{minorMoney(entry.amountMinor, locale)}</td>
+          <>
+            <div className="table-scroll wallet-ledger">
+              <table>
+                <thead>
+                  <tr>
+                    <th>{t("type")}</th>
+                    <th>{t("date")}</th>
+                    <th>{t("amount")}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {ledgerPaged.items.map((entry) => (
+                    <tr key={entry.id}>
+                      <td>
+                        <strong>
+                          {entry.transaction.kind === "EVENT_PRIZE_SETTLEMENT"
+                            ? t("p2PrizeLedger")
+                            : entry.transaction.kind === "REVENUE_DISTRIBUTION"
+                              ? t("p2DistributionLedger")
+                              : entry.transaction.kind === "DEVELOPMENT_DEPOSIT"
+                                ? t("p2DepositLedger")
+                                : entry.transaction.kind === "DEVELOPMENT_REFUND"
+                                  ? t("p2RefundLedger")
+                                  : entry.transaction.kind === "DEVELOPMENT_CHARGEBACK"
+                                    ? t("p2ChargebackLedger")
+                                    : entry.transaction.description ||
+                                      entry.transaction.kind ||
+                                      entry.transaction.reference ||
+                                      entry.transaction.id.slice(0, 12)}
+                        </strong>
+                      </td>
+                      <td>{new Date(entry.createdAt).toLocaleDateString(locale)}</td>
+                      <td className="number">{minorMoney(entry.amountMinor, locale)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {ledgerPaged.totalPages > 1 && (
+              <div className="table-pagination-bar" data-testid="wallet-ledger-pagination">
+                <span>
+                  {t("p16PaginationPageOf")} {ledgerPaged.page} / {ledgerPaged.totalPages} (
+                  {ledgerPaged.totalItems})
+                </span>
+                <div className="button-row">
+                  <button
+                    type="button"
+                    className="button button-small button-secondary"
+                    disabled={ledgerPaged.page <= 1}
+                    onClick={() => setLedgerPage((p) => Math.max(1, p - 1))}
+                  >
+                    <ChevronLeft size={14} /> {t("p16PaginationPrev")}
+                  </button>
+                  <button
+                    type="button"
+                    className="button button-small button-secondary"
+                    disabled={ledgerPaged.page >= ledgerPaged.totalPages}
+                    onClick={() => setLedgerPage((p) => Math.min(ledgerPaged.totalPages, p + 1))}
+                  >
+                    {t("p16PaginationNext")} <ChevronRight size={14} />
+                  </button>
+                </div>
+              </div>
+            )}
+          </>
         )}
       </div>
       <div className="panel admin-section">
@@ -741,9 +930,73 @@ function WalletScreen({ data, reload }: { data: Dashboard; reload: () => Promise
           </div>
         )}
       </div>
-      <p className="field-hint" style={{ marginTop: 24 }}>
-        {t("payoutsUnavailable")}
-      </p>
+    </>
+  );
+
+  return (
+    <>
+      <PageTitle title={t("rewards")} description={t("walletIntro")}>
+        <button
+          type="button"
+          className="button button-small button-secondary no-print"
+          onClick={() => window.print()}
+          data-testid="wallet-print-btn"
+        >
+          <Printer size={14} /> {t("p15PrintViewBtn")}
+        </button>
+      </PageTitle>
+      <Stats data={data} />
+      <p className="panel-description">{t("walletNote")}</p>
+
+      <nav
+        className="promote-tabs creator-tabs"
+        role="tablist"
+        aria-label={t("rewards")}
+        data-testid="wallet-tabs"
+      >
+        {(
+          [
+            { key: "overview", label: t("p16WalletTabOverview") },
+            { key: "ledger", label: t("p16WalletTabLedger") },
+            { key: "payouts", label: t("p16WalletTabPayouts") },
+          ] as const
+        ).map((tab) => (
+          <button
+            key={tab.key}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === tab.key}
+            className={`promote-tab ${activeTab === tab.key ? "is-active" : ""}`}
+            onClick={() => switchTab(tab.key)}
+            data-testid={`wallet-tab-${tab.key}`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </nav>
+
+      {activeTab === "overview" && (
+        <>
+          <WalletBreakdownCharts transactions={data.transactions} rewardUnits={data.rewardUnits} />
+          {renderLedgerAndRu()}
+        </>
+      )}
+
+      {activeTab === "ledger" && renderLedgerAndRu()}
+
+      {activeTab === "payouts" && (
+        <>
+          <WalletCyclePanel data={data} />
+          <WalletPayoutsAndStatementPanel
+            user={data.user}
+            availableMinor={data.summary.moneyMinor}
+            onPayoutCreated={() => void reload()}
+          />
+          <p className="field-hint" style={{ marginTop: 24 }}>
+            {t("payoutsUnavailable")}
+          </p>
+        </>
+      )}
     </>
   );
 }
@@ -752,16 +1005,29 @@ function ActivityScreen({ data }: { data: Dashboard }) {
   const [query, setQuery] = useState("");
   const [stateFilter, setStateFilter] = useState("ALL");
   const [range, setRange] = useState<TimeRangeFilter>("all");
+  const [sortDir, setSortDir] = useState<"desc" | "asc">("desc");
+  const [page, setPage] = useState(1);
   const [nowMs] = useState(() => Date.now());
+  const pageSize = 10;
 
   const rangeFiltered = filterByTimeRange(data.activities, range, (a) => a.createdAt, nowMs);
   const needle = query.trim().toLowerCase();
-  const filtered = rangeFiltered.filter((item) => {
-    if (stateFilter !== "ALL" && item.state !== stateFilter) return false;
-    if (!needle) return true;
-    const hay = `${item.campaign.name} ${item.type} ${item.state}`.toLowerCase();
-    return hay.includes(needle);
-  });
+  const filtered = rangeFiltered
+    .filter((item) => {
+      if (stateFilter !== "ALL" && item.state !== stateFilter) return false;
+      if (!needle) return true;
+      const hay = `${item.campaign.name} ${item.type} ${item.state}`.toLowerCase();
+      return hay.includes(needle);
+    })
+    .sort((a, b) =>
+      sortDir === "asc"
+        ? a.createdAt.localeCompare(b.createdAt)
+        : b.createdAt.localeCompare(a.createdAt),
+    );
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const safePage = Math.max(1, Math.min(totalPages, page));
+  const pagedItems = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   return (
     <>
@@ -769,7 +1035,10 @@ function ActivityScreen({ data }: { data: Dashboard }) {
       <ActivityOverviewControls
         items={rangeFiltered}
         range={range}
-        onRangeChange={setRange}
+        onRangeChange={(nextRange) => {
+          setRange(nextRange);
+          setPage(1);
+        }}
         statusFilter={stateFilter === "ALL" ? "" : stateFilter}
       />
       <div className="panel">
@@ -780,7 +1049,10 @@ function ActivityScreen({ data }: { data: Dashboard }) {
               type="search"
               className="wallet-filter-input"
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setPage(1);
+              }}
               placeholder={t("p13WalletFilterPlaceholder")}
               aria-label={t("p13WalletFilterPlaceholder")}
               data-testid="activity-search-filter"
@@ -788,7 +1060,10 @@ function ActivityScreen({ data }: { data: Dashboard }) {
             <select
               className="wallet-filter-select"
               value={stateFilter}
-              onChange={(e) => setStateFilter(e.target.value)}
+              onChange={(e) => {
+                setStateFilter(e.target.value);
+                setPage(1);
+              }}
               aria-label={t("status")}
               data-testid="activity-state-filter"
             >
@@ -798,9 +1073,47 @@ function ActivityScreen({ data }: { data: Dashboard }) {
               <option value="REJECTED">{t("statusREJECTED")}</option>
               <option value="REVERSED">{t("statusREVERSED")}</option>
             </select>
+            <select
+              className="wallet-filter-select"
+              value={sortDir}
+              onChange={(e) => {
+                setSortDir(e.target.value as "desc" | "asc");
+                setPage(1);
+              }}
+              aria-label={t("p14OppSortLabel")}
+              data-testid="activity-sort-select"
+            >
+              <option value="desc">{t("p16ActivitySortNewest")}</option>
+              <option value="asc">{t("p16ActivitySortOldest")}</option>
+            </select>
           </div>
         </div>
-        <ActivityTable items={filtered} />
+        <ActivityTable items={pagedItems} />
+        {totalPages > 1 && (
+          <div className="table-pagination-bar" data-testid="activity-pagination">
+            <span>
+              {t("p16PaginationPageOf")} {safePage} / {totalPages} ({filtered.length})
+            </span>
+            <div className="button-row">
+              <button
+                type="button"
+                className="button button-small button-secondary"
+                disabled={safePage <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+              >
+                <ChevronLeft size={14} /> {t("p16PaginationPrev")}
+              </button>
+              <button
+                type="button"
+                className="button button-small button-secondary"
+                disabled={safePage >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              >
+                {t("p16PaginationNext")} <ChevronRight size={14} />
+              </button>
+            </div>
+          </div>
+        )}
       </div>
       <ActivityDisputePanel activities={data.activities} />
     </>
@@ -837,8 +1150,8 @@ function AppEvents() {
         <Notice error message={t("unavailable")} />
       ) : visible.length ? (
         <div className="events-grid">
-          {visible.map((e) => (
-            <EventCard key={e.id} event={e} />
+          {visible.map((e, idx) => (
+            <EventCard key={e.id} event={e} priority={idx === 0} />
           ))}
         </div>
       ) : (

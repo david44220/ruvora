@@ -8,6 +8,7 @@ import {
   BadgeCheck,
   BarChart3,
   CheckCircle2,
+  Contact,
   Copy,
   FileText,
   Filter,
@@ -32,6 +33,7 @@ import {
   type EventLifecycleFilter,
   type EventMilestoneDef,
 } from "@/lib/pass14";
+import { parseCompareHandlesParam, serializeCompareHandlesParam } from "@/lib/pass16";
 import type { PublicCreatorsDirectoryData } from "@/server/explore";
 import type { PublicCampaignReportData } from "@/server/campaign-reports";
 import type { PublicProfileData } from "./public-pages";
@@ -41,10 +43,36 @@ import { PublicRateCardSection, PublicSpotlightBanner } from "./pass13-creator";
 import { CreatorCompareBarAndModal, type ComparableCreatorItem } from "./pass15-public";
 import { useToast } from "./toast";
 
+function toComparableCreator(
+  c: PublicCreatorsDirectoryData["creators"][number],
+): ComparableCreatorItem {
+  return {
+    handle: c.handle,
+    displayName: c.displayName,
+    avatarUrl: c.avatarUrl,
+    category: c.category,
+    country: c.country,
+    followers: c.followers,
+    audienceStatus: c.audienceStatus,
+    platforms: c.socialPlatforms,
+    brandInquiriesEnabled: c.brandInquiriesEnabled,
+    serviceOffers: c.serviceOffersPreview.map((o) => ({
+      title: o.title,
+      priceLabel: o.indicativePriceLabel,
+    })),
+  };
+}
+
 /**
  * Public SEO Verified Creators Directory (/creators).
  */
-export function PublicCreatorsDirectory({ initial }: { initial: PublicCreatorsDirectoryData }) {
+export function PublicCreatorsDirectory({
+  initial,
+  initialCompare,
+}: {
+  initial: PublicCreatorsDirectoryData;
+  initialCompare?: string;
+}) {
   const { t, locale } = useLocale();
   const { showToast } = useToast();
   const [data, setData] = useState<PublicCreatorsDirectoryData>(initial);
@@ -57,36 +85,38 @@ export function PublicCreatorsDirectory({ initial }: { initial: PublicCreatorsDi
   const [hasRateCard, setHasRateCard] = useState(false);
   const [sort, setSort] = useState<"trust" | "followers" | "recent">("trust");
   const [loading, setLoading] = useState(false);
-  const [compareItems, setCompareItems] = useState<ComparableCreatorItem[]>([]);
+  const [compareItems, setCompareItems] = useState<ComparableCreatorItem[]>(() => {
+    const handles = parseCompareHandlesParam(initialCompare);
+    if (!handles.length) return [];
+    return handles
+      .map((h) => initial.creators.find((c) => c.handle.toLowerCase() === h))
+      .filter((c): c is PublicCreatorsDirectoryData["creators"][number] => Boolean(c))
+      .map(toComparableCreator);
+  });
+
+  function syncCompareUrl(items: ComparableCreatorItem[]) {
+    if (typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    const param = serializeCompareHandlesParam(items.map((i) => i.handle));
+    if (param) url.searchParams.set("compare", param);
+    else url.searchParams.delete("compare");
+    window.history.replaceState(null, "", url.pathname + url.search);
+  }
 
   function toggleCompare(c: PublicCreatorsDirectoryData["creators"][number]) {
-    setCompareItems((prev) => {
-      if (prev.some((p) => p.handle === c.handle)) {
-        return prev.filter((p) => p.handle !== c.handle);
-      }
-      if (prev.length >= 3) {
-        showToast(t("p15CompareLimitReached"), "info");
-        return prev;
-      }
-      return [
-        ...prev,
-        {
-          handle: c.handle,
-          displayName: c.displayName,
-          avatarUrl: c.avatarUrl,
-          category: c.category,
-          country: c.country,
-          followers: c.followers,
-          audienceStatus: c.audienceStatus,
-          platforms: c.socialPlatforms,
-          brandInquiriesEnabled: c.brandInquiriesEnabled,
-          serviceOffers: c.serviceOffersPreview.map((o) => ({
-            title: o.title,
-            priceLabel: o.indicativePriceLabel,
-          })),
-        },
-      ];
-    });
+    if (compareItems.some((p) => p.handle === c.handle)) {
+      const next = compareItems.filter((p) => p.handle !== c.handle);
+      setCompareItems(next);
+      syncCompareUrl(next);
+      return;
+    }
+    if (compareItems.length >= 3) {
+      showToast(t("p15CompareLimitReached"), "info");
+      return;
+    }
+    const next = [...compareItems, toComparableCreator(c)];
+    setCompareItems(next);
+    syncCompareUrl(next);
   }
 
   async function runQuery(overrides?: {
@@ -410,8 +440,15 @@ export function PublicCreatorsDirectory({ initial }: { initial: PublicCreatorsDi
         </section>
         <CreatorCompareBarAndModal
           selected={compareItems}
-          onRemove={(h) => setCompareItems((prev) => prev.filter((item) => item.handle !== h))}
-          onClear={() => setCompareItems([])}
+          onRemove={(h) => {
+            const next = compareItems.filter((item) => item.handle !== h);
+            setCompareItems(next);
+            syncCompareUrl(next);
+          }}
+          onClear={() => {
+            setCompareItems([]);
+            syncCompareUrl([]);
+          }}
         />
       </main>
       <Footer />
@@ -502,6 +539,16 @@ export function PublicWebMediaKit({
               >
                 <FileText size={14} />
                 {t("p14MediaKitDownloadPdf")}
+              </a>
+              <a
+                href={`/api/public/profiles/${encodeURIComponent(p.handle)}/vcard`}
+                className="button button-small button-secondary"
+                download
+                title={t("p16VcardHint")}
+                data-testid="mediakit-vcard-btn"
+              >
+                <Contact size={14} />
+                {t("p16VcardDownloadBtn")}
               </a>
               <button
                 type="button"

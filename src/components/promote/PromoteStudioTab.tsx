@@ -32,6 +32,7 @@ import { Empty, Eyebrow, Notice } from "../ui";
 import { PromoQrBox } from "../pass04-creator";
 import { VideoScriptAndCarouselPanel } from "../pass09-studio";
 import { SocialOgPreviewCard } from "../pass12-visibility";
+import { LegalDisclosureAssistant } from "../pass16-clarity";
 import { useToast } from "../toast";
 import { MATCH_REASON_LABELS, type PromoteCampaignItem, type PromoteHubData } from "./types";
 
@@ -78,6 +79,8 @@ export default function PromoteStudioTab({
 }: PromoteStudioTabProps) {
   const { t, locale } = useLocale();
   const { showToast } = useToast();
+  const [focusMode, setFocusMode] = useState<"all" | "essential" | "visuals" | "kits">("all");
+  const [captionEdit, setCaptionEdit] = useState<{ base: string; text: string } | null>(null);
   const [embedCopied, setEmbedCopied] = useState(false);
   const [showOfferEmbedPreview, setShowOfferEmbedPreview] = useState(false);
   const [embedStyle, setEmbedStyle] = useState<"obsidian" | "champagne" | "compact">("obsidian");
@@ -184,6 +187,9 @@ export default function PromoteStudioTab({
     setTimeout(() => setEventCopyFlag((cur) => (cur === kind ? null : cur)), 2000);
   }
 
+  const effectiveCaption =
+    captionEdit?.base === template.caption ? captionEdit.text : template.caption;
+
   return (
     <div
       id="promote-panel-studio"
@@ -191,8 +197,38 @@ export default function PromoteStudioTab({
       aria-labelledby="promote-tab-studio"
       className="promote-stack"
     >
+      <div
+        className="studio-focus-bar"
+        role="tablist"
+        aria-label={t("p6StudioTitle")}
+        data-testid="studio-focus-bar"
+      >
+        {(
+          [
+            { id: "all" as const, label: t("p16StudioFocusAll") },
+            { id: "essential" as const, label: t("p16StudioFocusEssential") },
+            { id: "visuals" as const, label: t("p16StudioFocusVisuals") },
+            { id: "kits" as const, label: t("p16StudioFocusKits") },
+          ] as const
+        ).map((pill) => (
+          <button
+            key={pill.id}
+            type="button"
+            role="tab"
+            aria-selected={focusMode === pill.id}
+            className={`pill-btn ${focusMode === pill.id ? "is-active" : ""}`}
+            onClick={() => setFocusMode(pill.id)}
+            data-testid={`studio-focus-${pill.id}`}
+          >
+            {pill.label}
+          </button>
+        ))}
+      </div>
+
       {/* Social Kit & Multi-Network Link Studio */}
-      <section className="panel promote-studio">
+      <section
+        className={`panel promote-studio studio-focus-pane ${focusMode === "all" || focusMode === "essential" ? "" : "is-hidden-focus"}`}
+      >
         <div className="panel-header">
           <div>
             <Eyebrow>{t("p6NavPromote")}</Eyebrow>
@@ -434,16 +470,22 @@ export default function PromoteStudioTab({
             </div>
             <textarea
               id="promote-caption-text"
-              readOnly
               rows={7}
-              value={template.caption}
+              value={effectiveCaption}
+              onChange={(e) => setCaptionEdit({ base: template.caption, text: e.target.value })}
               className="promote-caption-textarea"
+            />
+            <LegalDisclosureAssistant
+              caption={effectiveCaption}
+              country={hub.user.country}
+              channel={channel}
+              onInsert={(updated) => setCaptionEdit({ base: template.caption, text: updated })}
             />
             <div className="form-actions">
               <button
                 type="button"
                 className="button button-small"
-                onClick={() => void onCopyPost(template.caption)}
+                onClick={() => void onCopyPost(effectiveCaption)}
               >
                 {copiedFlag === "post" ? <Check size={14} /> : <Copy size={14} />}
                 {t(copiedFlag === "post" ? "p6PostCopied" : "p6CopyPostBtn")}
@@ -451,7 +493,7 @@ export default function PromoteStudioTab({
               <button
                 type="button"
                 className="button button-small button-secondary"
-                onClick={() => void onNativeShare(template.caption)}
+                onClick={() => void onNativeShare(effectiveCaption)}
               >
                 <Share2 size={14} />
                 {t("p6NativeShareBtn")}
@@ -525,96 +567,102 @@ export default function PromoteStudioTab({
       </section>
 
       {/* Live Social Link Open Graph Preview (X / WhatsApp / LinkedIn / Instagram Story) */}
-      {cardPreviewUrl && (
-        <SocialOgPreviewCard
-          url={
-            absoluteShareUrl ||
-            (hub.user.handle ? `https://ruvora.app/@${hub.user.handle}` : "https://ruvora.app")
-          }
-          title={
-            activeCampaign
-              ? `${activeCampaign.name} · @${hub.user.handle || "ruvora"}`
-              : `${hub.user.displayName} (@${hub.user.handle || "ruvora"}) · Ruvora`
-          }
-          description={
-            activeCampaign
-              ? activeCampaign.creativeBrief?.headline || activeCampaign.description
-              : hub.user.bio || t("p2SiteDescription")
-          }
-          imageUrl={cardPreviewUrl.replace(/format=(story|square|banner)/, "format=banner")}
-          storyImageUrl={cardPreviewUrl.replace(/format=(story|square|banner)/, "format=story")}
-        />
-      )}
+      <div
+        className={`promote-stack studio-focus-pane ${focusMode === "all" || focusMode === "visuals" ? "" : "is-hidden-focus"}`}
+      >
+        {cardPreviewUrl && (
+          <SocialOgPreviewCard
+            url={
+              absoluteShareUrl ||
+              (hub.user.handle ? `https://ruvora.app/@${hub.user.handle}` : "https://ruvora.app")
+            }
+            title={
+              activeCampaign
+                ? `${activeCampaign.name} · @${hub.user.handle || "ruvora"}`
+                : `${hub.user.displayName} (@${hub.user.handle || "ruvora"}) · Ruvora`
+            }
+            description={
+              activeCampaign
+                ? activeCampaign.creativeBrief?.headline || activeCampaign.description
+                : hub.user.bio || t("p2SiteDescription")
+            }
+            imageUrl={cardPreviewUrl.replace(/format=(story|square|banner)/, "format=banner")}
+            storyImageUrl={cardPreviewUrl.replace(/format=(story|square|banner)/, "format=story")}
+          />
+        )}
 
-      {/* Downloadable Multi-Format Visual Cards (9:16 / 1:1 / 16:9) */}
-      {cardPreviewUrl && (
-        <section className="panel promote-visuals">
-          <div className="panel-header">
-            <div>
-              <h2>{t("p6VisualsTitle")}</h2>
-              <p className="panel-description">{t("p6VisualsSubtitle")}</p>
+        {/* Downloadable Multi-Format Visual Cards (9:16 / 1:1 / 16:9) */}
+        {cardPreviewUrl && (
+          <section className="panel promote-visuals">
+            <div className="panel-header">
+              <div>
+                <h2>{t("p6VisualsTitle")}</h2>
+                <p className="panel-description">{t("p6VisualsSubtitle")}</p>
+              </div>
+              <div className="form-actions">
+                {(
+                  [
+                    ["story", "p6FormatStory"],
+                    ["square", "p6FormatSquare"],
+                    ["banner", "p6FormatBanner"],
+                  ] as const
+                ).map(([fmt, labelKey]) => (
+                  <button
+                    key={fmt}
+                    type="button"
+                    onClick={() => setCardFormat(fmt)}
+                    className={`chip-toggle ${cardFormat === fmt ? "chip-active" : ""}`}
+                    aria-pressed={cardFormat === fmt}
+                  >
+                    {t(labelKey)}
+                  </button>
+                ))}
+              </div>
             </div>
-            <div className="form-actions">
-              {(
-                [
-                  ["story", "p6FormatStory"],
-                  ["square", "p6FormatSquare"],
-                  ["banner", "p6FormatBanner"],
-                ] as const
-              ).map(([fmt, labelKey]) => (
-                <button
-                  key={fmt}
-                  type="button"
-                  onClick={() => setCardFormat(fmt)}
-                  className={`chip-toggle ${cardFormat === fmt ? "chip-active" : ""}`}
-                  aria-pressed={cardFormat === fmt}
+
+            <div className="promote-card-preview-wrap">
+              {/* eslint-disable-next-line @next/next/no-img-element -- Live dynamic server-rendered PNG card */}
+              <img
+                src={cardPreviewUrl}
+                alt={t("p6VisualsTitle")}
+                className={`promote-card-img promote-card-img-${cardFormat}`}
+              />
+              <div className="form-actions">
+                <a
+                  href={`${cardPreviewUrl}&download=1`}
+                  download
+                  className="button button-small"
+                  onClick={() => void onRecordTelemetry()}
                 >
-                  {t(labelKey)}
-                </button>
-              ))}
+                  <Download size={15} />
+                  {t("p6DownloadPng")}
+                </a>
+                <a
+                  href={cardPreviewUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="button button-small button-secondary"
+                >
+                  {t("p6OpenCardTab")}
+                  <ArrowUpRight size={15} />
+                </a>
+              </div>
             </div>
-          </div>
+          </section>
+        )}
 
-          <div className="promote-card-preview-wrap">
-            {/* eslint-disable-next-line @next/next/no-img-element -- Live dynamic server-rendered PNG card */}
-            <img
-              src={cardPreviewUrl}
-              alt={t("p6VisualsTitle")}
-              className={`promote-card-img promote-card-img-${cardFormat}`}
-            />
-            <div className="form-actions">
-              <a
-                href={`${cardPreviewUrl}&download=1`}
-                download
-                className="button button-small"
-                onClick={() => void onRecordTelemetry()}
-              >
-                <Download size={15} />
-                {t("p6DownloadPng")}
-              </a>
-              <a
-                href={cardPreviewUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="button button-small button-secondary"
-              >
-                {t("p6OpenCardTab")}
-                <ArrowUpRight size={15} />
-              </a>
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* Short-Form Video Scripts (15-30s) & 3-Slide Carousel PNG Kit */}
-      <VideoScriptAndCarouselPanel
-        handle={hub.user.handle}
-        campaign={activeCampaign}
-        shareUrl={absoluteShareUrl || null}
-      />
+        {/* Short-Form Video Scripts (15-30s) & 3-Slide Carousel PNG Kit */}
+        <VideoScriptAndCarouselPanel
+          handle={hub.user.handle}
+          campaign={activeCampaign}
+          shareUrl={absoluteShareUrl || null}
+        />
+      </div>
 
       {/* Sponsored Event Social Promotion Kit */}
-      <section className="panel promote-event-kit">
+      <section
+        className={`panel promote-event-kit studio-focus-pane ${focusMode === "all" || focusMode === "kits" ? "" : "is-hidden-focus"}`}
+      >
         <div className="panel-header">
           <div>
             <Eyebrow>{t("p11EventPromoEyebrow")}</Eyebrow>

@@ -10,6 +10,7 @@ import { Empty, Eyebrow, Notice } from "../ui";
 import { SocialPostPlannerPanel, StreakBadgesMilestonePanel } from "../pass08-retention";
 import { AudienceSubscribersPanel } from "../pass09-collections";
 import { CreatorGoalsCard } from "../pass12-cockpit";
+import { UnifiedEditorialCalendar } from "../pass16-clarity";
 import { useToast } from "../toast";
 import type { PromoteCampaignItem, PromoteHubData } from "./types";
 
@@ -405,6 +406,9 @@ export default function PromoteAudienceTab({
           </div>
         )}
       </section>
+
+      {/* Unified Editorial Calendar (Posts + CRM follow-ups + Events + .ics export) */}
+      <UnifiedEditorialCalendar />
 
       {/* Social Content Planner & .ics Calendar Export */}
       <SocialPostPlannerPanel

@@ -23,6 +23,7 @@ import { api, ruNumber } from "@/lib/api";
 import type { MobileBridgeCardData, PublicCampaignOffer } from "@/server/offers";
 import { Eyebrow, Footer, LanguageSwitch, Notice, Orb, PublicNav } from "./ui";
 import { ShareQrModalButton } from "./pass12-visibility";
+import { LegalDisclosureAssistant } from "./pass16-clarity";
 
 export function PublicOfferSheet({
   offer,
@@ -254,6 +255,7 @@ export function PublicOfferSheet({
                   <span className="tag">{offer.creatorCategories.join(" · ")}</span>
                 ) : null}
               </div>
+              <LegalDisclosureAssistant country={offer.allowedCountries[0] ?? null} />
             </section>
 
             <section className="panel">

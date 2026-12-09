@@ -330,6 +330,47 @@ Delivered all 13 Pass 13 upgrades across Packs A–D without mutating finalized 
 - Playwright E2E (`tests/e2e/*.spec.ts`, including `pass15-economy-packs-cohorts-filters.spec.ts`) — **14/14 specs, 30/30 tests PASS** (0 retries, 0 console errors, strict `0px` horizontal overflow on desktop & `390×844` mobile)
 - Live French visual QA: 19 screenshots captured and visually inspected via `view_file`; 4 visual polishes caught, fixed, and re-verified (`.profile-mediakit-bar` flex wrapping on `/@mira`, inline Lucide icon alignment on Pass 15 headings/metrics, `· @handle` separator in top-creator cohort cards, and responsive mobile `/economy` panel heading scale).
 
+### 6n. Pass 16 — Clarity & Decluttered UI, Unified Editorial Calendar, Legal Disclosure Assistant, Link Health Score, What-If Scenarios, Zero-PII vCard & Technical Debt (2026-12-09)
+
+- **Zero New Schema Migrations:** Reused existing 62 Prisma models and 19 committed forward-only migrations (`202609130001..202612070019`), introducing zero monetary/RU side effects (`0 EUR / 0 RU`) and zero private email PII exposure.
+- **5 UI Clarity & Decluttering Refactors:**
+  - Collapsible desktop sidebar rail (`76px`) in `AppShell` (`src/components/dashboard.tsx`) persisted to `localStorage` via `useSyncExternalStore` without layout flicker.
+  - Streamlined public navigation bar (`PublicNav` in `src/components/ui.tsx`) grouping `/explore`, `/deals`, `/creators`, and `/packs` into an accessible keyboard/click `Discover ▾` dropdown on desktop while keeping flat navigation links inside the mobile drawer.
+  - Focused 3-tab URL-synced layouts on `/app` (`OverviewScreen`: `?tab=today|growth|activity`, deduplicating the onboarding checklist) and `/app/wallet` (`WalletScreen`: `?tab=overview|ledger|payouts`).
+  - 3-step progressive `CampaignForm` stepper (`1. Basics & Budget`, `2. Targeting & Reach`, `3. Brief, A/B & Routing` + `Show all fields` toggle) in `src/components/campaigns.tsx` preserving DOM availability for all fields.
+  - Studio focus sub-pills (`All / Links & QR / Scripts & Visuals / Share`) in `PromoteStudioTab` and compact collapsible CRM V3 inquiry cards (`Expand all / Compact list`, 1st card auto-expanded) in `pass12-cockpit.tsx`.
+- **5 Non-Redundant New Features (0 EUR / 0 RU):**
+  - Unified Editorial Monthly Calendar (42-cell 7-column grid, `UnifiedEditorialCalendar`, `GET /api/creator/calendar`, `GET /api/creator/calendar/ics`) merging `CreatorPostPlan`, non-archived `BrandInquiry.followUpAt`, and active/scheduled public `Event` deadlines.
+  - FR/EU Commercial Legal Disclosure Assistant (`LegalDisclosureAssistant`, NFD diacritic-normalized detection of `#ad`/`Publicité`/`Partenariat rémunéré`, 1-click insertion in `PromoteStudioTab` and `/offers/[id]`).
+  - Ruvora Link Health Score `0–100` (`ProfileLinkHealthCard` in `/app/settings`) scoring 6 actionable profile completeness dimensions with 1-click section jump.
+  - 3-Scenario What-If Budget Comparator (`WhatIfBudgetScenariosCard`, exact `BigInt` math for Test / Growth / Scale tiers) on `/explore` and `/app/advertiser` with 1-click preset apply into `CampaignForm`.
+  - Zero-PII RFC 6350 Public Creator vCard `.vcf` (`GET /api/public/profiles/[handle]/vcard`, rate-limited, 404 for invalid/suspended/anonymized accounts, zero private email PII) linked on `/@handle` and `/media-kit/[handle]`.
+- **5 Targeted Upgrades to Existing Features:**
+  - Notifications V3 (`NotificationsBell`): chronological grouping (`Today / This week / Earlier`) + `Mark tab read` action.
+  - Creator Comparator V2: shareable `?compare=mira,nora` URL sync (SSR-hydrated cleanly via `searchParams` in `src/app/creators/page.tsx`) + formula-safe CSV export (`buildCreatorCompareCsv`).
+  - Ledger & Activity V3: transaction kind filter, date/amount sort, and 12-row pagination across `/app/wallet` and `/app/activity`.
+  - Command Palette `⌘K` V3: `Recent` actions ring buffer (`localStorage`) + `For this page` contextual actions.
+  - Public `/economy` V2: interactive 4-step visual campaign lifecycle flow (`EconomyLifecycleFlowCard`).
+- **Technical Debt Cleanup:**
+  - Resolved Next.js LCP warning on `/assets/events/ruvora-event.webp` by adding `priority?: boolean` to `EventCard` (`src/components/workspace-ui.tsx`) and setting `priority={idx === 0}` on `/events` and `/app/events`.
+  - Deduplicated helpers: exported canonical `appOrigin()` (`src/server/environment.ts`) reused by `src/server/pass16.ts` and `src/server/audience-capture.ts`; exported `formatUtcIcsDate` (`src/lib/ics.ts`) reused by `src/lib/pass16.ts`; delegated `escapeCsvCell` in `src/server/audience-capture.ts` to canonical `csvCell` (`src/server/export.ts`).
+  - Audited 0 `TODO/FIXME/@ts-ignore/: any`, 0 dead/unreferenced source modules, 0 ESLint warnings, and 0 production dependency vulnerabilities.
+
+### Verified checks on `feature/pass-16-clarity-ux-calendar-compliance-debt` (2026-12-09)
+
+- `node scripts/verify-migrations.mjs` — **PASS** (`cleanMigrations: 19`, `upgradeMigrations: 19`, `exactEconomicHistoryPreserved: true`)
+- `pnpm format:check` — **PASS**
+- `pnpm lint` (`eslint . --max-warnings 0`) — **PASS (0 warnings, 0 errors)**
+- `pnpm typecheck` (`prisma generate && next typegen && tsc --noEmit`) — **PASS**
+- `pnpm audit --prod --audit-level=high` — **PASS (0 production vulnerabilities)**
+- `APP_URL=http://localhost:3000 pnpm test` (Vitest unit + provider contracts) — **27/27 files, 381/381 tests PASS** (including `tests/unit/pass16.test.ts` 9/9)
+- `DATABASE_URL="$TEST_DATABASE_URL" pnpm test:integration` (isolated PostgreSQL 18.4 `ruvora_test`) — **19/19 files, 134/134 tests PASS** (including `tests/integration/pass16-clarity-vcard-calendar-compare.test.ts` 2/2)
+- `pnpm worker:once` — **PASS**
+- `pnpm ops:preflight` — **PASS** (`19 migrations applied`, `Ledger balanced (netSum=0, unbalanced=0)`)
+- `DATABASE_URL=postgresql://build:build@127.0.0.1:5432/build pnpm build` — **PASS**
+- Playwright E2E (`tests/e2e/*.spec.ts`, including `pass16-clarity-ux-calendar-compliance.spec.ts`) — **15/15 specs, 31/31 tests PASS** (0 failures, 0 retries, 0 console errors, strict `0px` horizontal overflow on desktop & `390×844` mobile)
+- Live French visual QA: 19 screenshots captured and visually inspected via `view_file`; 3 visual polishes caught, fixed, and re-verified (SSR `searchParams.compare` hydration parity on `/creators?compare=mira,nora`, `.creator-compare-modal-card` heading/cell fit at `1440×900`, and single-line notification drawer action bar).
+
 ---
 
 ## 7. Remaining Launch Gates (Do Not Claim Production Readiness Before Completion)
