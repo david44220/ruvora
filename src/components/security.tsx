@@ -10,6 +10,7 @@ import { PageTitle } from "./workspace-ui";
 import { Notice, Loading, Empty, PublicNav, Footer } from "./ui";
 import { PasskeysAndGdprPanel } from "./pass05-security-admin";
 import { SecurityActivityLogPanel, SecurityPostureCard } from "./pass14-workspace";
+import { computeSessionRemaining } from "@/lib/pass17";
 interface SecurityData {
   development: boolean;
   emailVerified: boolean;
@@ -250,16 +251,46 @@ export function SecurityScreen() {
             </button>
           </div>
           <div className="compact-list security-sessions-scroll">
-            {state.data.sessions.map((session) => (
-              <div key={session.id}>
-                <span>
-                  {session.id === state.data!.currentSessionId
-                    ? t("p2CurrentSession")
-                    : t("p2OtherSession")}
-                </span>
-                <time>{new Date(session.createdAt).toLocaleString(locale)}</time>
-              </div>
-            ))}
+            {state.data.sessions.map((session) => {
+              const isCurrent = session.id === state.data!.currentSessionId;
+              const rem = computeSessionRemaining(session.expiresAt);
+              const remLabel =
+                rem.daysLeft >= 1
+                  ? t("p17SecExpiresDays").replace("{days}", String(rem.daysLeft))
+                  : t("p17SecExpiresHours").replace("{hours}", String(rem.hoursLeft));
+              return (
+                <div
+                  key={session.id}
+                  data-testid={isCurrent ? "security-session-current" : undefined}
+                >
+                  <span
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 8,
+                      flexWrap: "wrap",
+                    }}
+                  >
+                    {isCurrent ? (
+                      <span
+                        className="sec-device-current-pill"
+                        data-testid="security-this-device-badge"
+                      >
+                        {t("p17SecThisDeviceBadge")}
+                      </span>
+                    ) : (
+                      t("p2OtherSession")
+                    )}
+                    {!rem.expired && (
+                      <small className="muted-copy" style={{ fontSize: "0.75rem" }}>
+                        · {remLabel}
+                      </small>
+                    )}
+                  </span>
+                  <time>{new Date(session.createdAt).toLocaleString(locale)}</time>
+                </div>
+              );
+            })}
           </div>
           <form className="form-stack" onSubmit={(e) => form(e, "/security/sessions/revoke")}>
             {state.data.sessions.length > 1 && (

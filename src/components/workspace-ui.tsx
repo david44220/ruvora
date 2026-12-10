@@ -7,7 +7,9 @@ import { useLocale } from "@/i18n/provider";
 import type { MessageKey } from "@/i18n/messages";
 import { minorMoney, ruNumber } from "@/lib/api";
 import type { Dashboard, Activity, RuvoraEvent } from "@/lib/types";
+import { maskSensitiveAmount, type ValueSystemKind } from "@/lib/pass17";
 import { Eyebrow, Empty, Status } from "./ui";
+import { usePrivacyEye } from "./pass17-visual-ux";
 export function PageTitle({
   title,
   description,
@@ -34,17 +36,28 @@ export function Stat({
   value,
   hint,
   icon,
+  system,
+  systemBadge,
+  privacyKind,
 }: {
   label: string;
   value: string | number;
   hint?: string;
   icon?: ReactNode;
+  system?: ValueSystemKind;
+  systemBadge?: string;
+  privacyKind?: "money" | "ru";
 }) {
+  const privacyHidden = usePrivacyEye();
+  const displayValue = privacyKind
+    ? maskSensitiveAmount(String(value), privacyHidden, privacyKind)
+    : value;
   return (
-    <article className="stat-card">
+    <article className={`stat-card ${system ? `system-${system}` : ""}`}>
       {icon}
+      {systemBadge && <span className="stat-system-pill">{systemBadge}</span>}
       <span className="stat-label">{label}</span>
-      <strong className="stat-value">{value}</strong>
+      <strong className="stat-value">{displayValue}</strong>
       {hint && <small className="stat-hint">{hint}</small>}
     </article>
   );
@@ -58,24 +71,34 @@ export function Stats({ data }: { data: Dashboard }) {
         value={minorMoney(data.summary.moneyMinor, locale)}
         hint="EUR"
         icon={<CircleDollarSign />}
+        system="money"
+        systemBadge={t("p17SystemBadgeMoney")}
+        privacyKind="money"
       />
       <Stat
         label={t("validatedRU")}
         value={ruNumber(data.summary.ruMicros, locale)}
         hint={t("noCashValue")}
         icon={<Layers3 />}
+        system="ru"
+        systemBadge={t("p17SystemBadgeRu")}
+        privacyKind="ru"
       />
       <Stat
         label={t("progression")}
         value={data.summary.xp.toLocaleString(locale)}
         hint={t("xpUnit")}
         icon={<Zap />}
+        system="xp"
+        systemBadge={t("p17SystemBadgeXp")}
       />
       <Stat
         label={t("eventPoints")}
         value={data.summary.eventPoints.toLocaleString(locale)}
         hint={t("eventPointsNote")}
         icon={<Trophy />}
+        system="event"
+        systemBadge={t("p17SystemBadgeEvent")}
       />
     </div>
   );

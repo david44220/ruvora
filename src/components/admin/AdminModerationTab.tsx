@@ -7,6 +7,7 @@ import { useAction } from "@/lib/hooks";
 import type { Activity, Campaign } from "@/lib/types";
 import { Empty, Notice, Status } from "../ui";
 import { AdminPass05Queues } from "../pass05-security-admin";
+import { AdminBioVerificationAuditPanel } from "../pass17-visual-ux";
 import type { AdminData } from "./types";
 
 function ReviewCard({
@@ -232,6 +233,7 @@ export function AdminModerationTab({
         </section>
       )}
       <AdminPass05Queues onChanged={() => void reload()} />
+      <AdminBioVerificationAuditPanel />
     </div>
   );
 }

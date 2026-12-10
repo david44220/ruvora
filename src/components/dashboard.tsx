@@ -2,8 +2,8 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 
-import { usePathname, useRouter } from "next/navigation";
-import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useState, useSyncExternalStore, type ReactNode } from "react";
 import {
   LayoutDashboard,
   Fingerprint,
@@ -32,6 +32,8 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Printer,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import { useLocale } from "@/i18n/provider";
 import { type MessageKey } from "@/i18n/messages";
@@ -47,6 +49,15 @@ import {
 } from "@/lib/pass14";
 import { filterByTimeRange, type TimeRangeFilter } from "@/lib/pass15";
 import { filterSortPaginateLedger, type LedgerKindFilter, type LedgerSortMode } from "@/lib/pass16";
+import {
+  getSidebarCollapsedServerSnapshot,
+  getSidebarCollapsedSnapshot,
+  maskSensitiveAmount,
+  resolveWorkspaceTabLabelKey,
+  subscribeSidebarCollapsed,
+  togglePrivacyEyeStore,
+  toggleSidebarCollapsedStore,
+} from "@/lib/pass17";
 import {
   AvatarBadge,
   Brand,
@@ -74,6 +85,7 @@ import { KeyboardShortcutsController } from "./pass13-shortcuts";
 import { ReliabilityAndQuests, WalletCyclePanel } from "./pass04-creator";
 import { EventsFilterStrip } from "./pass14-public";
 import { ActivityOverviewControls, OnboardingChecklistCard } from "./pass15-workspace";
+import { MonthlyAccountingZipCard, XpLevelAvatarRing, usePrivacyEye } from "./pass17-visual-ux";
 
 const CreatorInquiriesTab = dynamic(
   () => import("./creator/CreatorInquiriesTab").then((m) => m.CreatorInquiriesTab),
@@ -125,7 +137,6 @@ interface NavGroup {
 }
 
 const DENSITY_EVENT = "ruvora-density-change";
-const SIDEBAR_EVENT = "ruvora-sidebar-change";
 
 function subscribeDensity(onStoreChange: () => void) {
   if (typeof window === "undefined") return () => {};
@@ -150,27 +161,24 @@ function getDensityServerSnapshot(): WorkspaceDensity {
   return "comfort";
 }
 
-function subscribeSidebarCollapsed(onStoreChange: () => void) {
-  if (typeof window === "undefined") return () => {};
-  const handler = () => onStoreChange();
-  window.addEventListener("storage", handler);
-  window.addEventListener(SIDEBAR_EVENT, handler);
-  return () => {
-    window.removeEventListener("storage", handler);
-    window.removeEventListener(SIDEBAR_EVENT, handler);
-  };
-}
-
-function getSidebarCollapsedSnapshot(): boolean {
-  try {
-    return window.localStorage.getItem("ruvora_sidebar_collapsed") === "1";
-  } catch {
-    return false;
+function BreadcrumbTabTrail({ pathname, baseLabel }: { pathname: string; baseLabel: string }) {
+  const { t } = useLocale();
+  const searchParams = useSearchParams();
+  const tabKey = resolveWorkspaceTabLabelKey(pathname, searchParams.get("tab"));
+  if (!tabKey) {
+    return <span className="breadcrumb-current">{baseLabel}</span>;
   }
-}
-
-function getSidebarCollapsedServerSnapshot(): boolean {
-  return false;
+  return (
+    <>
+      <Link href={pathname} className="breadcrumb-root">
+        {baseLabel}
+      </Link>
+      <ChevronRight size={13} aria-hidden="true" />
+      <span className="breadcrumb-current" data-testid="breadcrumb-active-tab">
+        {t(tabKey as MessageKey)}
+      </span>
+    </>
+  );
 }
 
 export function AppShell({
@@ -197,6 +205,7 @@ export function AppShell({
     getSidebarCollapsedSnapshot,
     getSidebarCollapsedServerSnapshot,
   );
+  const privacyHidden = usePrivacyEye();
   const resource = useResource<Dashboard>("/dashboard");
   const badges = resource.data?.navBadges;
 
@@ -211,13 +220,7 @@ export function AppShell({
   }
 
   function toggleSidebar() {
-    const next = !sidebarCollapsed;
-    try {
-      window.localStorage.setItem("ruvora_sidebar_collapsed", next ? "1" : "0");
-      window.dispatchEvent(new Event(SIDEBAR_EVENT));
-    } catch {
-      // Ignore storage access restrictions
-    }
+    toggleSidebarCollapsedStore();
   }
 
   const navGroups: NavGroup[] = [
@@ -351,10 +354,11 @@ export function AppShell({
               <span className="sidebar-logout-text">{t("logout")}</span>
             </button>
             <div className="sidebar-profile">
-              <AvatarBadge
+              <XpLevelAvatarRing
                 avatarUrl={activeUser.avatarUrl}
                 name={activeUser.displayName}
-                size={38}
+                xp={resource.data?.summary.xp ?? 0}
+                size={36}
               />
               <div>
                 <strong>{activeUser.displayName}</strong>
@@ -378,7 +382,9 @@ export function AppShell({
                 {t("p14BreadcrumbRoot")}
               </Link>
               <ChevronRight size={13} aria-hidden="true" />
-              <span className="breadcrumb-current">{t(current)}</span>
+              <Suspense fallback={<span className="breadcrumb-current">{t(current)}</span>}>
+                <BreadcrumbTabTrail pathname={pathname} baseLabel={t(current)} />
+              </Suspense>
             </nav>
             <div className="topbar-actions">
               <CommandPalette
@@ -386,6 +392,18 @@ export function AppShell({
                 campaigns={resource.data?.campaigns ?? []}
                 paletteMeta={resource.data?.paletteMeta}
               />
+              <button
+                type="button"
+                className={`privacy-eye-btn ${privacyHidden ? "is-active" : ""}`}
+                title={t(privacyHidden ? "p17PrivacyEyeShow" : "p17PrivacyEyeHide")}
+                aria-label={t(privacyHidden ? "p17PrivacyEyeShow" : "p17PrivacyEyeHide")}
+                aria-pressed={privacyHidden}
+                data-testid="privacy-eye-toggle"
+                onClick={() => togglePrivacyEyeStore()}
+              >
+                {privacyHidden ? <EyeOff size={14} /> : <Eye size={14} />}
+                {privacyHidden && <span>{t("p17PrivacyEyeActiveBadge")}</span>}
+              </button>
               <button
                 type="button"
                 className={`density-toggle-btn ${density === "compact" ? "is-compact" : ""}`}
@@ -446,7 +464,7 @@ export function AppShell({
             )}
           </main>
         </div>
-        <MobileBottomNav />
+        <MobileBottomNav roles={activeUser.roles} />
         <KeyboardShortcutsController
           openExternal={shortcutsOpen}
           onOpenExternalChange={setShortcutsOpen}
@@ -730,6 +748,7 @@ function parseWalletTab(raw: string | null): WalletTabKey {
 
 function WalletScreen({ data, reload }: { data: Dashboard; reload: () => Promise<void> }) {
   const { t, locale } = useLocale();
+  const privacyHidden = usePrivacyEye();
   const [activeTab, setActiveTab] = useState<WalletTabKey>(() => {
     if (typeof window === "undefined") return "overview";
     return parseWalletTab(new URLSearchParams(window.location.search).get("tab"));
@@ -850,7 +869,13 @@ function WalletScreen({ data, reload }: { data: Dashboard; reload: () => Promise
                         </strong>
                       </td>
                       <td>{new Date(entry.createdAt).toLocaleDateString(locale)}</td>
-                      <td className="number">{minorMoney(entry.amountMinor, locale)}</td>
+                      <td className="number">
+                        {maskSensitiveAmount(
+                          minorMoney(entry.amountMinor, locale),
+                          privacyHidden,
+                          "money",
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -921,7 +946,9 @@ function WalletScreen({ data, reload }: { data: Dashboard; reload: () => Promise
                       <Status value={ru.state} />
                     </td>
                     <td>
-                      {ruNumber(ru._sum.amountMicros, locale)} {t("ruUnit")}
+                      {privacyHidden
+                        ? "••• RU"
+                        : `${ruNumber(ru._sum.amountMicros, locale)} ${t("ruUnit")}`}
                     </td>
                   </tr>
                 ))}
@@ -986,6 +1013,7 @@ function WalletScreen({ data, reload }: { data: Dashboard; reload: () => Promise
 
       {activeTab === "payouts" && (
         <>
+          <MonthlyAccountingZipCard scope="creator" />
           <WalletCyclePanel data={data} />
           <WalletPayoutsAndStatementPanel
             user={data.user}

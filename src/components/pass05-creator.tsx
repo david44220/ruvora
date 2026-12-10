@@ -19,6 +19,7 @@ import { useLocale } from "@/i18n/provider";
 import { Empty, Notice } from "./ui";
 import { UgcThreadDrawer } from "./pass10-advertiser-pro";
 import { PayoutProgressStepper } from "./pass13-wallet-events";
+import { UgcPreflightChecklistCard } from "./pass17-visual-ux";
 
 interface PayoutItem {
   id: string;
@@ -368,6 +369,12 @@ export function CreatorInvitationsAndUgcPanel({
                   {(deliv.state === "APPROVED_TO_CREATE" ||
                     deliv.state === "REVISION_REQUESTED") && (
                     <div className="form-grid">
+                      <UgcPreflightChecklistCard
+                        draftUrl={draftUrls[deliv.id]?.draft ?? ""}
+                        publishedUrl={draftUrls[deliv.id]?.published ?? ""}
+                        noteOrPitch={deliv.pitch}
+                        hasTrackedLink={true}
+                      />
                       <label className="field">
                         {t("p5UgcDraftUrl")}
                         <input

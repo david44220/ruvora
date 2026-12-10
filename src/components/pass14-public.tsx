@@ -15,6 +15,7 @@ import {
   Flame,
   FlaskConical,
   Layers3,
+  Link2,
   Printer,
   QrCode,
   Scale,
@@ -34,6 +35,7 @@ import {
   type EventMilestoneDef,
 } from "@/lib/pass14";
 import { parseCompareHandlesParam, serializeCompareHandlesParam } from "@/lib/pass16";
+import { serializeDirectoryQuery } from "@/lib/pass17";
 import type { PublicCreatorsDirectoryData } from "@/server/explore";
 import type { PublicCampaignReportData } from "@/server/campaign-reports";
 import type { PublicProfileData } from "./public-pages";
@@ -41,6 +43,7 @@ import { AvatarBadge, Empty, Eyebrow, Footer, Orb, PublicNav, Status } from "./u
 import { PublicBrandInquiryBox } from "./pass12-visibility";
 import { PublicRateCardSection, PublicSpotlightBanner } from "./pass13-creator";
 import { CreatorCompareBarAndModal, type ComparableCreatorItem } from "./pass15-public";
+import { XpLevelAvatarRing } from "./pass17-visual-ux";
 import { useToast } from "./toast";
 
 function toComparableCreator(
@@ -63,27 +66,42 @@ function toComparableCreator(
   };
 }
 
+export interface CreatorsDirectoryInitialFilters {
+  q?: string;
+  category?: string;
+  country?: string;
+  platform?: string;
+  verified?: boolean;
+  openToBrands?: boolean;
+  hasRateCard?: boolean;
+  sort?: "trust" | "followers" | "recent";
+}
+
 /**
  * Public SEO Verified Creators Directory (/creators).
  */
 export function PublicCreatorsDirectory({
   initial,
   initialCompare,
+  initialFilters,
 }: {
   initial: PublicCreatorsDirectoryData;
   initialCompare?: string;
+  initialFilters?: CreatorsDirectoryInitialFilters;
 }) {
   const { t, locale } = useLocale();
   const { showToast } = useToast();
   const [data, setData] = useState<PublicCreatorsDirectoryData>(initial);
-  const [q, setQ] = useState("");
-  const [category, setCategory] = useState("");
-  const [country, setCountry] = useState("");
-  const [platform, setPlatform] = useState("");
-  const [verified, setVerified] = useState(false);
-  const [openToBrands, setOpenToBrands] = useState(false);
-  const [hasRateCard, setHasRateCard] = useState(false);
-  const [sort, setSort] = useState<"trust" | "followers" | "recent">("trust");
+  const [q, setQ] = useState(initialFilters?.q ?? "");
+  const [category, setCategory] = useState(initialFilters?.category ?? "");
+  const [country, setCountry] = useState(initialFilters?.country ?? "");
+  const [platform, setPlatform] = useState(initialFilters?.platform ?? "");
+  const [verified, setVerified] = useState(Boolean(initialFilters?.verified));
+  const [openToBrands, setOpenToBrands] = useState(Boolean(initialFilters?.openToBrands));
+  const [hasRateCard, setHasRateCard] = useState(Boolean(initialFilters?.hasRateCard));
+  const [sort, setSort] = useState<"trust" | "followers" | "recent">(
+    initialFilters?.sort ?? "trust",
+  );
   const [loading, setLoading] = useState(false);
   const [compareItems, setCompareItems] = useState<ComparableCreatorItem[]>(() => {
     const handles = parseCompareHandlesParam(initialCompare);
@@ -94,13 +112,57 @@ export function PublicCreatorsDirectory({
       .map(toComparableCreator);
   });
 
-  function syncCompareUrl(items: ComparableCreatorItem[]) {
+  function syncCreatorsUrl(
+    filters: {
+      q: string;
+      category: string;
+      country: string;
+      platform: string;
+      verified: boolean;
+      openToBrands: boolean;
+      hasRateCard: boolean;
+      sort: "trust" | "followers" | "recent";
+    },
+    items: ComparableCreatorItem[],
+  ) {
     if (typeof window === "undefined") return;
-    const url = new URL(window.location.href);
-    const param = serializeCompareHandlesParam(items.map((i) => i.handle));
-    if (param) url.searchParams.set("compare", param);
-    else url.searchParams.delete("compare");
-    window.history.replaceState(null, "", url.pathname + url.search);
+    const compareParam = serializeCompareHandlesParam(items.map((i) => i.handle));
+    const qs = serializeDirectoryQuery(
+      {
+        q: filters.q,
+        category: filters.category,
+        country: filters.country,
+        platform: filters.platform,
+        verified: filters.verified,
+        openToBrands: filters.openToBrands,
+        hasRateCard: filters.hasRateCard,
+        sort: filters.sort,
+        compare: compareParam || undefined,
+      },
+      { sort: "trust" },
+    );
+    window.history.replaceState(null, "", qs ? `/creators?${qs}` : "/creators");
+  }
+
+  function syncCompareUrl(items: ComparableCreatorItem[]) {
+    syncCreatorsUrl(
+      { q, category, country, platform, verified, openToBrands, hasRateCard, sort },
+      items,
+    );
+  }
+
+  async function copySearchLink() {
+    if (typeof window === "undefined") return;
+    syncCreatorsUrl(
+      { q, category, country, platform, verified, openToBrands, hasRateCard, sort },
+      compareItems,
+    );
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      showToast(t("p17DirSearchCopiedToast"), "success");
+    } catch {
+      showToast(t("p17DirSearchCopiedToast"), "info");
+    }
   }
 
   function toggleCompare(c: PublicCreatorsDirectoryData["creators"][number]) {
@@ -139,6 +201,7 @@ export function PublicCreatorsDirectory({
       hasRateCard: overrides?.hasRateCard ?? hasRateCard,
       sort: overrides?.sort ?? sort,
     };
+    syncCreatorsUrl(next, compareItems);
     setLoading(true);
     try {
       const sp = new URLSearchParams();
@@ -336,6 +399,15 @@ export function PublicCreatorsDirectory({
                 >
                   {t("p7ExploreResetFilters")}
                 </button>
+                <button
+                  type="button"
+                  className="button button-small button-secondary"
+                  onClick={() => void copySearchLink()}
+                  data-testid="creators-copy-search-btn"
+                >
+                  <Link2 size={14} />
+                  {t("p17DirCopySearchBtn")}
+                </button>
               </div>
             </div>
           </form>
@@ -499,7 +571,7 @@ export function PublicWebMediaKit({
         <article className="wrap web-mediakit-shell">
           <header className="panel web-mediakit-hero">
             <div className="web-mediakit-identity">
-              <AvatarBadge avatarUrl={p.avatarUrl} name={p.displayName} size={84} />
+              <XpLevelAvatarRing avatarUrl={p.avatarUrl} name={p.displayName} xp={p.xp} size={84} />
               <div>
                 <Eyebrow>{t("p14MediaKitEyebrow")}</Eyebrow>
                 <h1>{p.displayName}</h1>

@@ -1,4 +1,3 @@
-import { randomBytes } from "node:crypto";
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import type { User } from "@prisma/client";
@@ -9,6 +8,7 @@ import { publicUser } from "./auth";
 import { isDevelopment } from "./environment";
 import { safeUrl } from "./validation";
 import { notifyUser } from "./notifications";
+import { computeDeterministicBioChallenge } from "./pass17";
 
 const SUPPORTED_PLATFORMS = [
   "Instagram",
@@ -52,7 +52,7 @@ const beginSchema = z
 
 export async function beginAudienceVerification(user: User, input: unknown) {
   const value = beginSchema.parse(input);
-  const code = `ruvora-verify-${randomBytes(4).toString("hex").toUpperCase()}`;
+  const code = computeDeterministicBioChallenge(user.id, value.platform);
   return atomic(async (tx) => {
     const fresh = await tx.user.findUniqueOrThrow({ where: { id: user.id } });
     assert(

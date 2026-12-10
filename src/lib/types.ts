@@ -234,6 +234,7 @@ export interface CockpitSummary {
   priorities: {
     pendingInvitations: number;
     newBrandInquiries: number;
+    overdueBrandFollowUps?: number;
     pendingUgcReview: number;
     lowBudgetSavedOffers: number;
     nextPostPlan: { id: string; title: string; scheduledFor: string; socialChannel: string } | null;

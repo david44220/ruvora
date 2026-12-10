@@ -293,6 +293,14 @@ export function OverviewCockpit({
   const { sparkline14d, priorities, goal } = cockpit;
 
   const priorityRows: { id: string; label: string; badge: string; href: string }[] = [];
+  if ((priorities.overdueBrandFollowUps ?? 0) > 0) {
+    priorityRows.push({
+      id: "overdue-followups",
+      label: t("p17CockpitOverdueFollowUps"),
+      badge: String(priorities.overdueBrandFollowUps),
+      href: "/app/creator",
+    });
+  }
   if (priorities.newBrandInquiries > 0) {
     priorityRows.push({
       id: "inquiries",
@@ -399,6 +407,11 @@ export function OverviewCockpit({
 }
 
 import { BRAND_INQUIRY_STATUSES, type BrandInquiryStatus } from "@/lib/pass14";
+import {
+  computeSnoozedFollowUpDateInput,
+  filterAndSortBrandInquiries,
+  isInquiryFollowUpOverdue,
+} from "@/lib/pass17";
 
 interface BrandInquiryItem {
   id: string;
@@ -431,10 +444,14 @@ export function BrandInquiriesInboxPanel({
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [filterStatus, setFilterStatus] = useState<"ALL" | BrandInquiryStatus>("ALL");
+  const [overdueOnly, setOverdueOnly] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [sortBy, setSortBy] = useState<"recent" | "followup">("recent");
   const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
   const [estimateDrafts, setEstimateDrafts] = useState<Record<string, string>>({});
   const [followUpDrafts, setFollowUpDrafts] = useState<Record<string, string>>({});
-  const [followUpDueCutoffMs] = useState(() => Date.now() + 2 * 86_400_000);
+  const [nowMs] = useState(() => Date.now());
+  const followUpDueCutoffMs = nowMs + 2 * 86_400_000;
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
@@ -476,6 +493,7 @@ export function BrandInquiriesInboxPanel({
       agreedEstimateLabel?: string;
       followUpAt?: string | null;
     },
+    customToast?: string,
   ) {
     setBusyId(id);
     setError(null);
@@ -508,13 +526,19 @@ export function BrandInquiriesInboxPanel({
             : it,
         ),
       );
-      showToast(extra ? t("p13InquiryNoteSaved") : statusLabel(status), "success");
+      showToast(customToast ?? (extra ? t("p13InquiryNoteSaved") : statusLabel(status)), "success");
       onChanged?.();
     } catch (ex) {
       setError(errorMessage(ex instanceof ApiError ? ex.code : "REQUEST_FAILED", locale));
     } finally {
       setBusyId(null);
     }
+  }
+
+  async function snoozeFollowUp(item: BrandInquiryItem, addDays: number) {
+    const nextDate = computeSnoozedFollowUpDateInput(item.followUpAt, addDays);
+    setFollowUpDrafts((prev) => ({ ...prev, [item.id]: nextDate }));
+    await updateInquiry(item.id, item.status, { followUpAt: nextDate }, t("p17CrmSnoozedToast"));
   }
 
   async function schedulePost(id: string) {
@@ -574,7 +598,18 @@ export function BrandInquiriesInboxPanel({
   const countByStatus = (st: "ALL" | BrandInquiryStatus) =>
     st === "ALL" ? items.length : items.filter((it) => it.status === st).length;
 
-  const filteredItems = items.filter((it) => filterStatus === "ALL" || it.status === filterStatus);
+  const overdueCount = items.filter((it) => isInquiryFollowUpOverdue(it, nowMs)).length;
+
+  const filteredItems = filterAndSortBrandInquiries(
+    items,
+    {
+      status: filterStatus,
+      overdueOnly,
+      query: searchQuery,
+      sort: sortBy,
+    },
+    nowMs,
+  );
   const mediaKitUrl = creatorHandle
     ? `https://ruvora.app/media-kit/${encodeURIComponent(creatorHandle)}`
     : "https://ruvora.app";
@@ -642,14 +677,50 @@ export function BrandInquiriesInboxPanel({
             key={tab.id}
             type="button"
             role="tab"
-            aria-selected={filterStatus === tab.id}
-            className={`pill-btn ${filterStatus === tab.id ? "is-active" : ""}`}
-            onClick={() => setFilterStatus(tab.id)}
+            aria-selected={filterStatus === tab.id && !overdueOnly}
+            className={`pill-btn ${filterStatus === tab.id && !overdueOnly ? "is-active" : ""}`}
+            onClick={() => {
+              setFilterStatus(tab.id);
+              if (tab.id === "ALL") setOverdueOnly(false);
+            }}
             data-testid={`inquiry-filter-${tab.id.toLowerCase()}`}
           >
             {tab.label} ({countByStatus(tab.id)})
           </button>
         ))}
+        <button
+          type="button"
+          className={`pill-btn ${overdueOnly ? "is-active" : ""}`}
+          onClick={() => setOverdueOnly((v) => !v)}
+          data-testid="inquiry-filter-overdue"
+        >
+          <CalendarClock size={13} />{" "}
+          {t("p17CrmFilterOverdue").replace("{count}", String(overdueCount))}
+        </button>
+      </div>
+
+      <div className="crm-v4-toolbar">
+        <label className="field" style={{ flex: "1 1 240px", margin: 0 }}>
+          <span className="sr-only">{t("p17CrmSearchPlaceholder")}</span>
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder={t("p17CrmSearchPlaceholder")}
+            data-testid="crm-search-input"
+          />
+        </label>
+        <label className="field" style={{ width: "auto", minWidth: 180, margin: 0 }}>
+          <span className="sr-only">{t("p14OppSortLabel")}</span>
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as "recent" | "followup")}
+            data-testid="crm-sort-select"
+          >
+            <option value="recent">{t("p17CrmSortRecent")}</option>
+            <option value="followup">{t("p17CrmSortFollowUp")}</option>
+          </select>
+        </label>
       </div>
 
       {error && <Notice message={error} error />}
@@ -669,7 +740,9 @@ export function BrandInquiriesInboxPanel({
               brandName: item.brandName,
               mediaKitUrl,
             });
+            const isOverdue = isInquiryFollowUpOverdue(item, nowMs);
             const isFollowUpDue = Boolean(
+              !isOverdue &&
               item.followUpAt &&
               new Date(item.followUpAt).getTime() <= followUpDueCutoffMs &&
               !["COMPLETED", "ARCHIVED"].includes(item.status),
@@ -691,11 +764,18 @@ export function BrandInquiriesInboxPanel({
                     </span>
                   </div>
                   <div className="button-row">
-                    {isFollowUpDue && (
+                    {isOverdue ? (
+                      <span
+                        className="crm-overdue-pill"
+                        data-testid={`inquiry-overdue-badge-${item.id}`}
+                      >
+                        <CalendarClock size={12} /> {t("p17CrmOverdueBadge")}
+                      </span>
+                    ) : isFollowUpDue ? (
                       <span className="pill-tag pacing-status-fast_burn">
                         <CalendarClock size={12} /> {t("p14InquiryFollowUpDue")}
                       </span>
-                    )}
+                    ) : null}
                     <span className={`status status-${item.status.toLowerCase()}`}>
                       {statusLabel(item.status)}
                     </span>
@@ -792,20 +872,41 @@ export function BrandInquiriesInboxPanel({
                           data-testid={`inquiry-estimate-input-${item.id}`}
                         />
                       </label>
-                      <label className="field">
+                      <div className="field">
                         <span>{t("p14InquiryFollowUpLabel")}</span>
-                        <input
-                          type="date"
-                          value={
-                            followUpDrafts[item.id] ??
-                            (item.followUpAt ? item.followUpAt.slice(0, 10) : "")
-                          }
-                          onChange={(e) =>
-                            setFollowUpDrafts((prev) => ({ ...prev, [item.id]: e.target.value }))
-                          }
-                          data-testid={`inquiry-followup-input-${item.id}`}
-                        />
-                      </label>
+                        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                          <input
+                            type="date"
+                            value={
+                              followUpDrafts[item.id] ??
+                              (item.followUpAt ? item.followUpAt.slice(0, 10) : "")
+                            }
+                            onChange={(e) =>
+                              setFollowUpDrafts((prev) => ({ ...prev, [item.id]: e.target.value }))
+                            }
+                            data-testid={`inquiry-followup-input-${item.id}`}
+                            style={{ flex: 1, minWidth: 0 }}
+                          />
+                          <button
+                            type="button"
+                            className="pill-btn"
+                            disabled={busyId === item.id}
+                            onClick={() => void snoozeFollowUp(item, 3)}
+                            data-testid={`inquiry-snooze-3d-${item.id}`}
+                          >
+                            {t("p17CrmSnooze3d")}
+                          </button>
+                          <button
+                            type="button"
+                            className="pill-btn"
+                            disabled={busyId === item.id}
+                            onClick={() => void snoozeFollowUp(item, 7)}
+                            data-testid={`inquiry-snooze-7d-${item.id}`}
+                          >
+                            {t("p17CrmSnooze7d")}
+                          </button>
+                        </div>
+                      </div>
                     </div>
 
                     <div className="inquiry-note-row">

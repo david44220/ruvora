@@ -21,18 +21,7 @@ import { useLocale } from "@/i18n/provider";
 import { api, minorMoney } from "@/lib/api";
 import { useResource, useAction } from "@/lib/hooks";
 import { type RuvoraEvent, type EventDetail } from "@/lib/types";
-import {
-  AvatarBadge,
-  PublicNav,
-  Footer,
-  Orb,
-  Brand,
-  Eyebrow,
-  Notice,
-  Loading,
-  Empty,
-  ButtonLink,
-} from "./ui";
+import { PublicNav, Footer, Orb, Brand, Eyebrow, Notice, Loading, Empty, ButtonLink } from "./ui";
 import { TrackedShare } from "./growth";
 import { defaultProfileModules } from "./profile-modules";
 import type { ProfileModule } from "@/lib/types";
@@ -44,6 +33,7 @@ import { PublicRateCardSection, PublicSpotlightBanner } from "./pass13-creator";
 import { EventCountdownBar, EventTop3Podium } from "./pass13-wallet-events";
 import { EventMilestoneProgressCard, EventsFilterStrip } from "./pass14-public";
 import { PublicNativeShareButton } from "./pass15-public";
+import { XpLevelAvatarRing } from "./pass17-visual-ux";
 import {
   classifyEventLifecycle,
   filterEventsByLifecycle,
@@ -196,16 +186,13 @@ export function PublicProfile({
               <span className="tag">{t("linkBrand")}</span>
             </div>
             <div className="public-profile-content">
-              <div className="avatar avatar-large avatar-with-image">
-                <AvatarBadge
+              <div style={{ display: "flex", justifyContent: "center", marginBottom: 10 }}>
+                <XpLevelAvatarRing
                   avatarUrl={p.avatarUrl}
                   name={p.displayName}
+                  xp={p.xp}
                   size={84}
-                  className="avatar-hero-fill"
                 />
-                <span>
-                  <Sparkles size={14} />
-                </span>
               </div>
               <h1>{p.displayName}</h1>
               <p className="handle">@{p.handle}</p>

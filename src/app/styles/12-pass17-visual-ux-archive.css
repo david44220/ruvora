@@ -1,0 +1,509 @@
+/* ==========================================================================
+   Pass 17 — Luxury Warm Futurism Visual Polish (Privacy Eye, 4-System KPI
+   Coding, SVG XP Level Ring, Interactive Landing Preview, Branded QR SVG/PNG),
+   Role-Adaptive Mobile Bottom Sheet, Sticky Unsaved Bar, Monthly .ZIP Audit,
+   UGC Pre-Flight Checklist, Link Lifecycle Manager, Calendar V2 & CRM V4
+   ========================================================================== */
+
+/* ---- 1. Privacy Eye Toggle & Masked Amount Styling ---- */
+.privacy-eye-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(244, 240, 232, 0.14);
+  background: rgba(255, 255, 255, 0.03);
+  color: rgba(244, 240, 232, 0.82);
+  font: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+  transition:
+    border-color 0.16s ease,
+    background 0.16s ease,
+    color 0.16s ease;
+}
+
+.privacy-eye-btn:hover {
+  border-color: rgba(237, 189, 137, 0.48);
+  color: #edbd89;
+}
+
+.privacy-eye-btn.is-active {
+  border-color: rgba(237, 189, 137, 0.65);
+  background: rgba(237, 189, 137, 0.14);
+  color: #edbd89;
+}
+
+@media (max-width: 820px) {
+  .privacy-eye-btn span {
+    display: none;
+  }
+  .privacy-eye-btn {
+    padding: 6px 8px;
+  }
+}
+
+/* ---- 2. Four Separate Value Systems Visual Coding on KPI Cards ---- */
+.stat-card.system-money {
+  border-top: 2px solid rgba(237, 189, 137, 0.72);
+  box-shadow: inset 0 18px 34px -26px rgba(237, 189, 137, 0.34);
+}
+
+.stat-card.system-ru {
+  border-top: 2px solid rgba(217, 146, 95, 0.68);
+  box-shadow: inset 0 18px 34px -26px rgba(217, 146, 95, 0.3);
+}
+
+.stat-card.system-xp {
+  border-top: 2px solid rgba(139, 212, 156, 0.64);
+  box-shadow: inset 0 18px 34px -26px rgba(139, 212, 156, 0.26);
+}
+
+.stat-card.system-event {
+  border-top: 2px solid rgba(168, 201, 248, 0.62);
+  box-shadow: inset 0 18px 34px -26px rgba(168, 201, 248, 0.25);
+}
+
+.stat-system-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 2px 7px;
+  border-radius: 999px;
+  margin-bottom: 4px;
+  width: fit-content;
+}
+
+.system-money .stat-system-pill {
+  background: rgba(237, 189, 137, 0.13);
+  color: #edbd89;
+}
+
+.system-ru .stat-system-pill {
+  background: rgba(217, 146, 95, 0.14);
+  color: #e4a574;
+}
+
+.system-xp .stat-system-pill {
+  background: rgba(139, 212, 156, 0.13);
+  color: #8bd49c;
+}
+
+.system-event .stat-system-pill {
+  background: rgba(168, 201, 248, 0.13);
+  color: #a8c9f8;
+}
+
+@media (max-width: 520px) {
+  .stat-system-pill {
+    font-size: 0.6rem;
+    padding: 2px 6px;
+    letter-spacing: 0.03em;
+    max-width: calc(100% - 28px);
+  }
+}
+
+/* ---- SVG XP Level Progress Ring around Avatar ---- */
+.xp-avatar-ring-wrap,
+.web-mediakit-identity > .xp-avatar-ring-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+}
+
+.xp-avatar-ring-svg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transform: rotate(-90deg);
+}
+
+.xp-avatar-level-chip {
+  position: absolute;
+  bottom: -5px;
+  right: -4px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #15120f;
+  border: 1px solid rgba(139, 212, 156, 0.58);
+  color: #8bd49c;
+  font-size: 0.65rem;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: 0.02em;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.55);
+}
+
+/* ---- 3. Interactive Landing Profile Preview & Live OG Preview Mode ---- */
+.landing-preview-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.landing-theme-dots {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.landing-theme-dot {
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 2px solid rgba(244, 240, 232, 0.22);
+  cursor: pointer;
+  padding: 0;
+  transition:
+    transform 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.landing-theme-dot.is-active {
+  border-color: #f4f0e8;
+  transform: scale(1.1);
+}
+
+.landing-theme-dot.dot-obsidian {
+  background: radial-gradient(circle at 30% 30%, #2b2520, #0b0a09);
+}
+.landing-theme-dot.dot-champagne {
+  background: radial-gradient(circle at 30% 30%, #edbd89, #4d3924);
+}
+.landing-theme-dot.dot-emerald-dusk {
+  background: radial-gradient(circle at 30% 30%, #6cb986, #13281d);
+}
+.landing-theme-dot.dot-amber-glow {
+  background: radial-gradient(circle at 30% 30%, #e5934c, #3b1f0d);
+}
+
+.profile-preview.theme-champagne {
+  border-color: rgba(237, 189, 137, 0.52);
+  background: linear-gradient(165deg, rgba(46, 35, 24, 0.92), rgba(15, 13, 11, 0.98));
+}
+
+.profile-preview.theme-emerald-dusk {
+  border-color: rgba(139, 212, 156, 0.45);
+  background: linear-gradient(165deg, rgba(20, 39, 30, 0.92), rgba(12, 15, 13, 0.98));
+}
+
+.profile-preview.theme-amber-glow {
+  border-color: rgba(229, 147, 76, 0.5);
+  background: linear-gradient(165deg, rgba(48, 26, 14, 0.92), rgba(15, 11, 9, 0.98));
+}
+
+.live-preview-og-card {
+  border-radius: 16px;
+  border: 1px solid rgba(237, 189, 137, 0.34);
+  background: linear-gradient(155deg, #171310, #0b0a09);
+  overflow: hidden;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.live-preview-og-banner {
+  aspect-ratio: 1.91 / 1;
+  border-radius: 12px;
+  border: 1px solid rgba(237, 189, 137, 0.25);
+  background: radial-gradient(circle at 80% 20%, rgba(237, 189, 137, 0.22), rgba(11, 10, 9, 0.95));
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+/* ---- 4. Branded QR Card Frame ---- */
+.branded-qr-card-preview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 16px;
+  border-radius: 18px;
+  border: 1px solid rgba(237, 189, 137, 0.38);
+  background: linear-gradient(160deg, #161310, #0b0a09);
+  margin: 12px 0;
+}
+
+/* ---- 5. Role-Adaptive Mobile Bottom Sheet ("More") ---- */
+.mobile-more-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(5, 4, 4, 0.72);
+  backdrop-filter: blur(8px);
+  z-index: 95;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.mobile-more-sheet {
+  width: 100%;
+  max-width: 480px;
+  max-height: 78vh;
+  overflow-y: auto;
+  background: #13110f;
+  border-top: 1px solid rgba(237, 189, 137, 0.34);
+  border-radius: 20px 20px 0 0;
+  padding: 16px 16px calc(22px + env(safe-area-inset-bottom, 0px));
+  box-shadow: 0 -18px 42px rgba(0, 0, 0, 0.65);
+}
+
+.mobile-more-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.mobile-more-link {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 11px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(244, 240, 232, 0.1);
+  background: rgba(255, 255, 255, 0.025);
+  color: #f4f0e8;
+  text-decoration: none;
+  font-size: 0.85rem;
+  min-width: 0;
+}
+
+.mobile-more-link.is-active,
+.mobile-more-link:hover {
+  border-color: rgba(237, 189, 137, 0.52);
+  background: rgba(237, 189, 137, 0.1);
+  color: #edbd89;
+}
+
+/* ---- 8. Sticky Unsaved Profile Changes Bar ---- */
+.unsaved-changes-bar {
+  position: sticky;
+  bottom: 14px;
+  z-index: 40;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(237, 189, 137, 0.55);
+  background: rgba(18, 15, 13, 0.96);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.6);
+  margin-top: 12px;
+}
+
+/* ---- 6 & 9. Advertiser Ops Focus Group & Monthly Accounting .ZIP Card ---- */
+.advertiser-tab-panel,
+.adv-ops-focus-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  min-width: 0;
+}
+
+.advertiser-tab-panel > *,
+.adv-ops-focus-group > * {
+  min-width: 0;
+}
+
+.adv-ops-focus-group.is-hidden-focus {
+  display: none;
+}
+
+.monthly-zip-card {
+  border: 1px solid rgba(237, 189, 137, 0.28);
+  background: linear-gradient(160deg, rgba(237, 189, 137, 0.05), rgba(255, 255, 255, 0.015));
+}
+
+.monthly-zip-card .pdf-period-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.ugc-preflight-box {
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(244, 240, 232, 0.12);
+  background: rgba(255, 255, 255, 0.02);
+  margin: 10px 0;
+}
+
+.ugc-preflight-grid {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 6px;
+  font-size: 0.8rem;
+}
+
+.ugc-preflight-grid li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: rgba(244, 240, 232, 0.72);
+}
+
+.ugc-preflight-grid li.is-ok {
+  color: #9de0ac;
+}
+
+/* ---- 11. Custom Link Lifecycle Pills ---- */
+.link-lifecycle-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(244, 240, 232, 0.1);
+  background: rgba(255, 255, 255, 0.02);
+  margin-bottom: 12px;
+  font-size: 0.82rem;
+}
+
+.link-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.link-status-active,
+.link-status-pinned_active {
+  background: rgba(139, 212, 156, 0.14);
+  color: #9de0ac;
+  border: 1px solid rgba(139, 212, 156, 0.35);
+}
+
+.link-status-scheduled {
+  background: rgba(168, 201, 248, 0.14);
+  color: #a8c9f8;
+  border: 1px solid rgba(168, 201, 248, 0.35);
+}
+
+.link-status-expired,
+.link-status-insecure_http {
+  background: rgba(237, 150, 120, 0.16);
+  color: #f3a98f;
+  border: 1px solid rgba(237, 150, 120, 0.4);
+}
+
+/* ---- 13. Editorial Calendar V2 Quick-Add & 14d Agenda ---- */
+.editorial-cal-dayhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.editorial-cal-addbtn {
+  appearance: none;
+  border: 1px solid rgba(237, 189, 137, 0.25);
+  background: rgba(237, 189, 137, 0.07);
+  color: #edbd89;
+  border-radius: 5px;
+  width: 18px;
+  height: 18px;
+  font-size: 0.72rem;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  opacity: 0.78;
+}
+
+.editorial-cal-addbtn:hover {
+  opacity: 1;
+  background: rgba(237, 189, 137, 0.2);
+}
+
+.editorial-agenda-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.editorial-agenda-day {
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(244, 240, 232, 0.1);
+  background: rgba(255, 255, 255, 0.018);
+}
+
+/* ---- 14. CRM V4 Overdue Badge & Search Bar ---- */
+.crm-overdue-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.73rem;
+  font-weight: 600;
+  background: rgba(237, 189, 137, 0.18);
+  border: 1px solid rgba(237, 189, 137, 0.55);
+  color: #edbd89;
+}
+
+.crm-v4-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0 12px;
+}
+
+/* ---- 16. Security V3 This-Device Pill ---- */
+.sec-device-current-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  background: rgba(139, 212, 156, 0.15);
+  border: 1px solid rgba(139, 212, 156, 0.42);
+  color: #9de0ac;
+}
+
+@media (max-width: 760px) {
+  .mobile-more-grid {
+    grid-template-columns: 1fr;
+  }
+  .unsaved-changes-bar {
+    bottom: 72px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .privacy-eye-btn,
+  .landing-theme-dot {
+    transition: none;
+  }
+}

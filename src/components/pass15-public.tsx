@@ -14,6 +14,7 @@ import {
   Filter,
   FlaskConical,
   Layers3,
+  Link2,
   Package,
   Scale,
   Search,
@@ -29,6 +30,7 @@ import { useLocale } from "@/i18n/provider";
 import { api, minorMoney } from "@/lib/api";
 import { compareCreatorsHighlights, simulatePedagogicalPoolDemo } from "@/lib/pass15";
 import { buildCreatorCompareCsv, serializeCompareHandlesParam } from "@/lib/pass16";
+import { serializeDirectoryQuery } from "@/lib/pass17";
 import type { PublicPacksDirectoryData, PublicTrustMetrics } from "@/server/pass15";
 import { AvatarBadge, ButtonLink, Empty, Eyebrow, Footer, Orb, PublicNav } from "./ui";
 import { EconomyLifecycleFlowCard } from "./pass16-clarity";
@@ -289,18 +291,61 @@ export function PublicEconomyTrustCenter({ metrics }: { metrics: PublicTrustMetr
 export function PublicPacksDirectory({
   initialData,
   initialCreator = "",
+  initialFilters,
 }: {
   initialData: PublicPacksDirectoryData;
   initialCreator?: string;
+  initialFilters?: {
+    q?: string;
+    category?: string;
+    creator?: string;
+    verified?: boolean;
+    sort?: "featured" | "offers" | "recent";
+  };
 }) {
   const { t, locale } = useLocale();
+  const { showToast } = useToast();
   const [data, setData] = useState<PublicPacksDirectoryData>(initialData);
-  const [q, setQ] = useState("");
-  const [category, setCategory] = useState("");
-  const [creator, setCreator] = useState(initialCreator);
-  const [verifiedOnly, setVerifiedOnly] = useState(false);
-  const [sort, setSort] = useState<"featured" | "offers" | "recent">("featured");
+  const [q, setQ] = useState(initialFilters?.q ?? "");
+  const [category, setCategory] = useState(initialFilters?.category ?? "");
+  const [creator, setCreator] = useState(initialFilters?.creator ?? initialCreator);
+  const [verifiedOnly, setVerifiedOnly] = useState(Boolean(initialFilters?.verified));
+  const [sort, setSort] = useState<"featured" | "offers" | "recent">(
+    initialFilters?.sort ?? "featured",
+  );
   const [loading, setLoading] = useState(false);
+
+  function syncPacksUrl(next: {
+    q: string;
+    category: string;
+    creator: string;
+    verified: boolean;
+    sort: "featured" | "offers" | "recent";
+  }) {
+    if (typeof window === "undefined") return;
+    const qs = serializeDirectoryQuery(
+      {
+        q: next.q,
+        category: next.category,
+        creator: next.creator,
+        verified: next.verified,
+        sort: next.sort,
+      },
+      { sort: "featured" },
+    );
+    window.history.replaceState(null, "", qs ? `/packs?${qs}` : "/packs");
+  }
+
+  async function copySearchLink() {
+    if (typeof window === "undefined") return;
+    syncPacksUrl({ q, category, creator, verified: verifiedOnly, sort });
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      showToast(t("p17DirSearchCopiedToast"), "success");
+    } catch {
+      showToast(t("p17DirSearchCopiedToast"), "info");
+    }
+  }
 
   async function runQuery(overrides?: {
     q?: string;
@@ -309,13 +354,20 @@ export function PublicPacksDirectory({
     verified?: boolean;
     sort?: "featured" | "offers" | "recent";
   }) {
+    const nextQ = overrides?.q ?? q;
+    const nextCat = overrides?.category ?? category;
+    const nextCreator = overrides?.creator ?? creator;
+    const nextVer = overrides?.verified ?? verifiedOnly;
+    const nextSort = overrides?.sort ?? sort;
+    syncPacksUrl({
+      q: nextQ,
+      category: nextCat,
+      creator: nextCreator,
+      verified: nextVer,
+      sort: nextSort,
+    });
     setLoading(true);
     try {
-      const nextQ = overrides?.q ?? q;
-      const nextCat = overrides?.category ?? category;
-      const nextCreator = overrides?.creator ?? creator;
-      const nextVer = overrides?.verified ?? verifiedOnly;
-      const nextSort = overrides?.sort ?? sort;
       const sp = new URLSearchParams();
       if (nextQ.trim()) sp.set("q", nextQ.trim());
       if (nextCat) sp.set("category", nextCat);
@@ -450,6 +502,15 @@ export function PublicPacksDirectory({
                   onClick={resetAll}
                 >
                   {t("p7ExploreResetFilters")}
+                </button>
+                <button
+                  type="button"
+                  className="button button-small button-secondary"
+                  onClick={() => void copySearchLink()}
+                  data-testid="packs-copy-search-btn"
+                >
+                  <Link2 size={14} />
+                  {t("p17DirCopySearchBtn")}
                 </button>
               </div>
             </div>
