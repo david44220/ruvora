@@ -17,9 +17,31 @@ import type { MessageKey } from "@/i18n/messages";
 import { api, minorMoney } from "@/lib/api";
 import { useAction, useResource } from "@/lib/hooks";
 import { encodeQr } from "@/lib/qr";
+import { buildReadyToPasteBioLine } from "@/lib/pass17";
 import type { Dashboard } from "@/lib/types";
 import { Eyebrow, Notice, Empty, Loading } from "./ui";
 import { PromoCodeRulesEditor } from "./pass10-advertiser-pro";
+
+const PLATFORM_DOMAIN_HINTS: Record<string, readonly string[]> = {
+  Instagram: ["instagram.com"],
+  TikTok: ["tiktok.com"],
+  YouTube: ["youtube.com", "youtu.be"],
+  Twitch: ["twitch.tv"],
+  X: ["x.com", "twitter.com"],
+  Discord: ["discord.gg", "discord.com"],
+  Website: [],
+};
+
+function checkPlatformDomain(platform: string, rawUrl: string): boolean {
+  const allowed = PLATFORM_DOMAIN_HINTS[platform] ?? [];
+  if (!allowed.length) return true;
+  try {
+    const host = new URL(rawUrl.trim()).hostname.toLowerCase();
+    return allowed.some((d) => host === d || host.endsWith(`.${d}`));
+  } catch {
+    return false;
+  }
+}
 
 interface QuestItem {
   code: string;
@@ -237,7 +259,7 @@ export function AudienceVerificationCard({
       </div>
 
       {code && (
-        <div className="challenge-code-box">
+        <div className="challenge-code-box" data-testid="audience-bio-challenge-box">
           <small>{t("p4AudienceCodeLabel")}</small>
           <div className="share-copy">
             <code>{code}</code>
@@ -252,6 +274,30 @@ export function AudienceVerificationCard({
               <Copy size={15} />
             </button>
           </div>
+          <div style={{ marginTop: 10 }}>
+            <small>{t("p17BioLineReadyLabel")}</small>
+            <div className="share-copy" style={{ marginTop: 4 }}>
+              <code data-testid="ready-bio-line-code">
+                {buildReadyToPasteBioLine(data.user.handle, code)}
+              </code>
+              <button
+                type="button"
+                className="button button-small button-secondary"
+                onClick={() =>
+                  void action.run(
+                    () =>
+                      navigator.clipboard.writeText(
+                        buildReadyToPasteBioLine(data.user.handle, code),
+                      ),
+                    t("p2CopySuccess"),
+                  )
+                }
+                data-testid="copy-ready-bio-line-btn"
+              >
+                <Copy size={13} /> {t("p17BioLineCopyBtn")}
+              </button>
+            </div>
+          </div>
           <form onSubmit={confirm} className="form-grid" style={{ marginTop: 14 }}>
             <label className="field">
               {t("p4AudienceProofUrlLabel")}
@@ -263,6 +309,20 @@ export function AudienceVerificationCard({
                 value={proofUrl}
                 onChange={(e) => setProofUrl(e.target.value)}
               />
+              {proofUrl.trim().startsWith("https://") && (
+                <small
+                  className="field-hint"
+                  style={{
+                    color: checkPlatformDomain(platform, proofUrl) ? "#9de0ac" : "#f3a98f",
+                  }}
+                >
+                  {t(
+                    checkPlatformDomain(platform, proofUrl)
+                      ? "p17BioUrlMatchOk"
+                      : "p17BioUrlMatchWarn",
+                  )}
+                </small>
+              )}
             </label>
             <label className="field">
               {t("p4AudienceFollowersLabel")}

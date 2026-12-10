@@ -97,6 +97,7 @@ export async function getDashboard(user: User) {
   const [
     pendingInvitations,
     pendingBrandInquiries,
+    overdueBrandFollowUps,
     pendingAdminReviews,
     pendingUgcReview,
     trackedLinksCount,
@@ -116,6 +117,13 @@ export async function getDashboard(user: User) {
       ? db.campaignInvitation.count({ where: { creatorId: user.id, state: "PENDING" } })
       : Promise.resolve(0),
     db.brandInquiry.count({ where: { creatorId: user.id, status: "NEW" } }),
+    db.brandInquiry.count({
+      where: {
+        creatorId: user.id,
+        status: { notIn: ["COMPLETED", "ARCHIVED"] },
+        followUpAt: { lte: now },
+      },
+    }),
     user.roles.includes("ADMIN")
       ? Promise.all([
           db.campaign.count({ where: { state: "PENDING_REVIEW" } }),
@@ -261,6 +269,7 @@ export async function getDashboard(user: User) {
       priorities: {
         pendingInvitations,
         newBrandInquiries: pendingBrandInquiries,
+        overdueBrandFollowUps,
         pendingUgcReview,
         lowBudgetSavedOffers: savedLowBudgetCount,
         nextPostPlan: nextPostPlan

@@ -27,10 +27,31 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function CreatorsDirectoryPage({
   searchParams,
 }: {
-  searchParams?: Promise<{ compare?: string | string[] }>;
+  searchParams?: Promise<{
+    compare?: string | string[];
+    q?: string | string[];
+    category?: string | string[];
+    country?: string | string[];
+    platform?: string | string[];
+    verified?: string | string[];
+    openToBrands?: string | string[];
+    hasRateCard?: string | string[];
+    sort?: string | string[];
+  }>;
 }) {
   const sp = searchParams ? await searchParams : {};
-  const initialCompare = typeof sp.compare === "string" ? sp.compare : undefined;
+  const str = (v: string | string[] | undefined) => (typeof v === "string" ? v : undefined);
+  const initialCompare = str(sp.compare);
+  const rawFilters = {
+    q: str(sp.q),
+    category: str(sp.category),
+    country: str(sp.country),
+    platform: str(sp.platform),
+    verified: str(sp.verified),
+    openToBrands: str(sp.openToBrands),
+    hasRateCard: str(sp.hasRateCard),
+    sort: str(sp.sort),
+  };
   let initial: Awaited<ReturnType<typeof getPublicCreatorsDirectory>> = {
     creators: [],
     categories: [],
@@ -40,7 +61,7 @@ export default async function CreatorsDirectoryPage({
     development: false,
   };
   try {
-    initial = await getPublicCreatorsDirectory();
+    initial = await getPublicCreatorsDirectory(rawFilters);
   } catch {
     // Safe fallback if DB is unavailable at build time
   }
@@ -54,13 +75,29 @@ export default async function CreatorsDirectoryPage({
     })),
   });
 
+  const sortVal =
+    rawFilters.sort === "followers" || rawFilters.sort === "recent" ? rawFilters.sort : "trust";
+
   return (
     <>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
-      <PublicCreatorsDirectory initial={initial} initialCompare={initialCompare} />
+      <PublicCreatorsDirectory
+        initial={initial}
+        initialCompare={initialCompare}
+        initialFilters={{
+          q: rawFilters.q,
+          category: rawFilters.category,
+          country: rawFilters.country,
+          platform: rawFilters.platform,
+          verified: rawFilters.verified === "1" || rawFilters.verified === "true",
+          openToBrands: rawFilters.openToBrands === "1" || rawFilters.openToBrands === "true",
+          hasRateCard: rawFilters.hasRateCard === "1" || rawFilters.hasRateCard === "true",
+          sort: sortVal,
+        }}
+      />
     </>
   );
 }

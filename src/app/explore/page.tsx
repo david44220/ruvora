@@ -29,7 +29,33 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default async function ExplorePage() {
-  const [initialData, user] = await Promise.all([getExploreMarketplace(), getCurrentUser()]);
-  return <ExploreMarketplace initialData={initialData} initialSignedIn={Boolean(user)} />;
+export default async function ExplorePage({
+  searchParams,
+}: {
+  searchParams?: Promise<{
+    q?: string | string[];
+    objective?: string | string[];
+    platform?: string | string[];
+    country?: string | string[];
+  }>;
+}) {
+  const sp = searchParams ? await searchParams : {};
+  const str = (v: string | string[] | undefined) => (typeof v === "string" ? v : undefined);
+  const rawFilters = {
+    q: str(sp.q),
+    objective: str(sp.objective),
+    platform: str(sp.platform),
+    country: str(sp.country),
+  };
+  const [initialData, user] = await Promise.all([
+    getExploreMarketplace(rawFilters),
+    getCurrentUser(),
+  ]);
+  return (
+    <ExploreMarketplace
+      initialData={initialData}
+      initialSignedIn={Boolean(user)}
+      initialFilters={rawFilters}
+    />
+  );
 }

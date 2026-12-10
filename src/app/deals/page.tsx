@@ -24,7 +24,17 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default async function DealsPage() {
+export default async function DealsPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{
+    q?: string | string[];
+    category?: string | string[];
+    platform?: string | string[];
+  }>;
+}) {
+  const sp = searchParams ? await searchParams : {};
+  const str = (v: string | string[] | undefined) => (typeof v === "string" ? v : undefined);
   let initial: Awaited<ReturnType<typeof getPublicDeals>> = {
     deals: [],
     categories: [],
@@ -53,7 +63,14 @@ export default async function DealsPage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
-      <DealsDirectoryView initial={initial} />
+      <DealsDirectoryView
+        initial={initial}
+        initialFilters={{
+          q: str(sp.q),
+          category: str(sp.category),
+          platform: str(sp.platform),
+        }}
+      />
     </>
   );
 }

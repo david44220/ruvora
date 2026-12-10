@@ -35,7 +35,7 @@ export interface LiveProfilePreviewProps {
  */
 export function LiveProfilePreview(props: LiveProfilePreviewProps) {
   const { t } = useLocale();
-  const [mode, setMode] = useState<"mobile" | "desktop">("mobile");
+  const [mode, setMode] = useState<"mobile" | "og" | "desktop">("mobile");
   const activeLinks = props.links.filter((l) => l.title.trim() && l.url.trim());
   const activeSocials = props.socials.filter((s) => s.platform.trim());
   const cleanHandle = props.handle.trim().replace(/^@/, "") || "handle";
@@ -62,6 +62,14 @@ export function LiveProfilePreview(props: LiveProfilePreviewProps) {
           </button>
           <button
             type="button"
+            className={`pill-btn ${mode === "og" ? "is-active" : ""}`}
+            onClick={() => setMode("og")}
+            data-testid="preview-mode-og"
+          >
+            <Sparkles size={14} /> {t("p17PreviewModeOg")}
+          </button>
+          <button
+            type="button"
             className={`pill-btn ${mode === "desktop" ? "is-active" : ""}`}
             onClick={() => setMode("desktop")}
             data-testid="preview-mode-desktop"
@@ -72,79 +80,116 @@ export function LiveProfilePreview(props: LiveProfilePreviewProps) {
       </div>
       <p className="muted-copy">{t("p13LivePreviewHint")}</p>
 
-      <div
-        className={`live-preview-device theme-${props.theme} ${mode === "desktop" ? "is-desktop" : "is-mobile"}`}
-      >
-        <div className="live-preview-notch" aria-hidden="true">
-          <span>ruvora.app/@{cleanHandle}</span>
-        </div>
-
-        <div className="live-preview-inner">
-          {props.spotlightBanner && props.spotlightBanner.title.trim().length > 0 && (
-            <div className="live-preview-spotlight" data-testid="preview-spotlight-banner">
-              <span className="pill-tag">
-                <Megaphone size={12} /> {t("p13SpotlightActiveBadge")}
-              </span>
-              <strong>{props.spotlightBanner.title}</strong>
-              {props.spotlightBanner.ctaLabel && (
-                <span className="live-preview-spotlight-cta">
-                  {props.spotlightBanner.ctaLabel} <ArrowUpRight size={13} />
-                </span>
-              )}
-            </div>
-          )}
-
-          <div className="live-preview-identity">
-            <AvatarBadge
-              avatarUrl={props.avatarUrl}
-              name={props.displayName || cleanHandle}
-              size={64}
-            />
-            <strong>{props.displayName.trim() || `@${cleanHandle}`}</strong>
-            <span className="live-preview-handle">
-              @{cleanHandle} · {props.category.trim() || "Creator"}
+      {mode === "og" ? (
+        <div className="live-preview-og-card" data-testid="preview-og-card-frame">
+          <div className="live-preview-og-banner">
+            <span className="pill-tag" style={{ width: "fit-content" }}>
+              RUVORA LINK · @{cleanHandle}
             </span>
-            {props.bio.trim() && <p className="live-preview-bio">{props.bio.trim()}</p>}
+            <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+              <AvatarBadge
+                avatarUrl={props.avatarUrl}
+                name={props.displayName || cleanHandle}
+                size={52}
+              />
+              <div>
+                <strong style={{ display: "block", fontSize: "1.08rem", color: "#f4f0e8" }}>
+                  {props.displayName.trim() || `@${cleanHandle}`}
+                </strong>
+                <small style={{ color: "#edbd89" }}>
+                  {props.category.trim() || "Creator"} · {activeLinks.length}{" "}
+                  {t("p17LandingTabLinks")}
+                </small>
+              </div>
+            </div>
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+            <small style={{ color: "#edbd89", fontFamily: "ui-monospace, monospace" }}>
+              ruvora.app/@{cleanHandle}
+            </small>
+            <strong style={{ color: "#f4f0e8" }}>
+              {props.displayName.trim() || `@${cleanHandle}`} · Ruvora
+            </strong>
+            <p className="muted-copy" style={{ margin: 0, fontSize: "0.82rem" }}>
+              {props.bio.trim() || t("p2SiteDescription")}
+            </p>
+          </div>
+        </div>
+      ) : (
+        <div
+          className={`live-preview-device theme-${props.theme} ${mode === "desktop" ? "is-desktop" : "is-mobile"}`}
+        >
+          <div className="live-preview-notch" aria-hidden="true">
+            <span>ruvora.app/@{cleanHandle}</span>
           </div>
 
-          {activeSocials.length > 0 && (
-            <div className="live-preview-socials">
-              {activeSocials.slice(0, 4).map((social, idx) => (
-                <span key={`${social.platform}-${idx}`} className="live-preview-chip">
-                  {social.platform}
+          <div className="live-preview-inner">
+            {props.spotlightBanner && props.spotlightBanner.title.trim().length > 0 && (
+              <div className="live-preview-spotlight" data-testid="preview-spotlight-banner">
+                <span className="pill-tag">
+                  <Megaphone size={12} /> {t("p13SpotlightActiveBadge")}
                 </span>
-              ))}
-            </div>
-          )}
-
-          {props.serviceOffers.length > 0 && (
-            <div className="live-preview-ratecard" data-testid="preview-rate-card">
-              <span className="live-preview-subhead">
-                <Briefcase size={13} /> {t("p13RateCardPublicEyebrow")}
-              </span>
-              {props.serviceOffers.slice(0, 3).map((offer) => (
-                <div key={offer.id} className="live-preview-rate-row">
-                  <span>{offer.title}</span>
-                  <strong>{offer.indicativePriceLabel}</strong>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {activeLinks.length > 0 && (
-            <div className="live-preview-links">
-              {activeLinks.slice(0, 5).map((link, idx) => (
-                <div key={`${link.title}-${idx}`} className="live-preview-link-pill">
-                  <span>
-                    {link.pinned && <Sparkles size={12} />} {link.title}
+                <strong>{props.spotlightBanner.title}</strong>
+                {props.spotlightBanner.ctaLabel && (
+                  <span className="live-preview-spotlight-cta">
+                    {props.spotlightBanner.ctaLabel} <ArrowUpRight size={13} />
                   </span>
-                  <ExternalLink size={13} />
-                </div>
-              ))}
+                )}
+              </div>
+            )}
+
+            <div className="live-preview-identity">
+              <AvatarBadge
+                avatarUrl={props.avatarUrl}
+                name={props.displayName || cleanHandle}
+                size={64}
+              />
+              <strong>{props.displayName.trim() || `@${cleanHandle}`}</strong>
+              <span className="live-preview-handle">
+                @{cleanHandle} · {props.category.trim() || "Creator"}
+              </span>
+              {props.bio.trim() && <p className="live-preview-bio">{props.bio.trim()}</p>}
             </div>
-          )}
+
+            {activeSocials.length > 0 && (
+              <div className="live-preview-socials">
+                {activeSocials.slice(0, 4).map((social, idx) => (
+                  <span key={`${social.platform}-${idx}`} className="live-preview-chip">
+                    {social.platform}
+                  </span>
+                ))}
+              </div>
+            )}
+
+            {props.serviceOffers.length > 0 && (
+              <div className="live-preview-ratecard" data-testid="preview-rate-card">
+                <span className="live-preview-subhead">
+                  <Briefcase size={13} /> {t("p13RateCardPublicEyebrow")}
+                </span>
+                {props.serviceOffers.slice(0, 3).map((offer) => (
+                  <div key={offer.id} className="live-preview-rate-row">
+                    <span>{offer.title}</span>
+                    <strong>{offer.indicativePriceLabel}</strong>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {activeLinks.length > 0 && (
+              <div className="live-preview-links">
+                {activeLinks.slice(0, 5).map((link, idx) => (
+                  <div key={`${link.title}-${idx}`} className="live-preview-link-pill">
+                    <span>
+                      {link.pinned && <Sparkles size={12} />} {link.title}
+                    </span>
+                    <ExternalLink size={13} />
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
-      </div>
+      )}
     </aside>
   );
 }

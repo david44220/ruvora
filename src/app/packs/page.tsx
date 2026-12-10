@@ -32,14 +32,24 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function PublicPacksPage({
   searchParams,
 }: {
-  searchParams: Promise<{ creator?: string; q?: string; category?: string }>;
+  searchParams?: Promise<{
+    creator?: string | string[];
+    q?: string | string[];
+    category?: string | string[];
+    verified?: string | string[];
+    sort?: string | string[];
+  }>;
 }) {
-  const sp = await searchParams;
-  const initialData = await getPublicPacksDirectory({
-    creator: sp.creator,
-    q: sp.q,
-    category: sp.category,
-  });
+  const sp = searchParams ? await searchParams : {};
+  const str = (v: string | string[] | undefined) => (typeof v === "string" ? v : undefined);
+  const rawFilters = {
+    creator: str(sp.creator),
+    q: str(sp.q),
+    category: str(sp.category),
+    verified: str(sp.verified),
+    sort: str(sp.sort),
+  };
+  const initialData = await getPublicPacksDirectory(rawFilters);
   const jsonLd = buildPacksCollectionJsonLd({
     origin: publicSiteOrigin(),
     items: initialData.packs.map((p) => ({
@@ -49,13 +59,25 @@ export default async function PublicPacksPage({
       creatorName: p.creator.displayName,
     })),
   });
+  const sortVal =
+    rawFilters.sort === "offers" || rawFilters.sort === "recent" ? rawFilters.sort : "featured";
   return (
     <>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
-      <PublicPacksDirectory initialData={initialData} initialCreator={sp.creator || ""} />
+      <PublicPacksDirectory
+        initialData={initialData}
+        initialCreator={rawFilters.creator || ""}
+        initialFilters={{
+          q: rawFilters.q,
+          category: rawFilters.category,
+          creator: rawFilters.creator,
+          verified: rawFilters.verified === "1" || rawFilters.verified === "true",
+          sort: sortVal,
+        }}
+      />
     </>
   );
 }

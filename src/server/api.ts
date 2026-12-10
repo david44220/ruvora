@@ -227,6 +227,7 @@ import {
   generatePublicProfileVcard,
   getUnifiedEditorialCalendar,
 } from "./pass16";
+import { exportPersonalSecurityActivity, listAdminAudienceVerifications } from "./pass17";
 export async function readJson(request: Request): Promise<unknown> {
   assert(
     request.headers.get("content-type")?.split(";")[0] === "application/json",
@@ -507,6 +508,28 @@ export async function handleApi(request: NextRequest, path: string[]) {
         );
       if (route === "security/activity")
         return response(await listPersonalSecurityActivity(await requireUser()), requestId);
+      if (route === "security/activity/export") {
+        await limitRate("sec-export-ip", ip, 20, 60);
+        const rawFmt = request.nextUrl.searchParams.get("format");
+        const fmt = rawFmt === "json" ? "json" : "csv";
+        const exported = await exportPersonalSecurityActivity(await requireUser(), fmt);
+        return new NextResponse(exported.body, {
+          status: 200,
+          headers: {
+            "content-type": exported.contentType,
+            "content-disposition": `attachment; filename="${exported.filename}"`,
+            "cache-control": "private, no-store",
+            "x-content-type-options": "nosniff",
+            "x-content-sha256": exported.sha256,
+            "x-request-id": requestId,
+          },
+        });
+      }
+      if (route === "admin/audience-verifications") {
+        const adminUser = await requireUser();
+        if (!isDevelopment()) await requireAdminMfaSession(adminUser, sessionToken);
+        return response(await listAdminAudienceVerifications(adminUser), requestId);
+      }
       if (route === "security/mailbox")
         return response(await developmentMailbox(await requireUser()), requestId);
       if (route === "admin/approvals") {

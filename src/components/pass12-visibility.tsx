@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Check, Copy, Mail, QrCode, Send, Share2, Sparkles, X } from "lucide-react";
+import { Check, Copy, Download, Mail, QrCode, Send, Share2, Sparkles, X } from "lucide-react";
 import { useLocale } from "@/i18n/provider";
 import { errorMessage } from "@/i18n/errors";
 import { api, ApiError } from "@/lib/api";
 import { encodeQr } from "@/lib/qr";
+import { buildBrandedQrCardSvg } from "@/lib/pass17";
 import { buildSocialOgPreview, type SocialPreviewNetwork } from "@/lib/social-preview";
 import { useToast } from "./toast";
 import { Eyebrow, Notice } from "./ui";
@@ -39,6 +40,26 @@ export function ShareQrModalButton({
     }
   }, [open, shareUrl]);
 
+  const brandedSvg = useMemo(() => {
+    if (!qr) return null;
+    return buildBrandedQrCardSvg({
+      qrViewBox: qr.viewBox,
+      qrSvgPath: qr.svgPath,
+      title,
+      subtitleUrl: shareUrl,
+    });
+  }, [qr, title, shareUrl]);
+
+  const slugBase = useMemo(
+    () =>
+      (title || "ruvora-qr")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "")
+        .slice(0, 36) || "ruvora-qr",
+    [title],
+  );
+
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -69,6 +90,49 @@ export function ShareQrModalButton({
     } else {
       await handleCopy();
     }
+  }
+
+  function downloadSvg() {
+    if (!brandedSvg || typeof document === "undefined") return;
+    const blob = new Blob([brandedSvg], { type: "image/svg+xml;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `ruvora-qr-${slugBase}.svg`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast(t("p17QrDownloadedToast"), "success");
+  }
+
+  function downloadPng() {
+    if (!brandedSvg || typeof document === "undefined") return;
+    const blob = new Blob([brandedSvg], { type: "image/svg+xml;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const img = new window.Image();
+    img.onload = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 1280;
+      canvas.height = 1520;
+      const ctx = canvas.getContext("2d");
+      if (ctx) {
+        ctx.fillStyle = "#0b0a09";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const pngUrl = canvas.toDataURL("image/png");
+        const a = document.createElement("a");
+        a.href = pngUrl;
+        a.download = `ruvora-qr-${slugBase}.png`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        showToast(t("p17QrDownloadedToast"), "success");
+      }
+      URL.revokeObjectURL(url);
+    };
+    img.onerror = () => URL.revokeObjectURL(url);
+    img.src = url;
   }
 
   return (
@@ -110,18 +174,40 @@ export function ShareQrModalButton({
             </div>
             <p className="muted-copy">{t("p12ShareModalDesc")}</p>
             {qr && (
-              <div className="share-qr-frame">
-                <svg width={184} height={184} viewBox={qr.viewBox} role="img" aria-label={title}>
-                  <rect width="100%" height="100%" fill="#f4f0e8" />
-                  <path d={qr.svgPath} fill="#0b0a09" />
-                </svg>
+              <div className="branded-qr-card-preview">
+                <span className="pill-tag">RUVORA LINK</span>
+                <strong style={{ color: "#f4f0e8", fontSize: "0.95rem" }}>{title}</strong>
+                <div className="share-qr-frame" style={{ margin: "4px 0" }}>
+                  <svg width={184} height={184} viewBox={qr.viewBox} role="img" aria-label={title}>
+                    <rect width="100%" height="100%" fill="#f4f0e8" />
+                    <path d={qr.svgPath} fill="#0b0a09" />
+                  </svg>
+                </div>
               </div>
             )}
             <code className="share-qr-url">{shareUrl}</code>
-            <div className="button-row">
+            <div className="button-row" style={{ flexWrap: "wrap" }}>
               <button type="button" className="button button-small" onClick={handleCopy}>
                 {copied ? <Check size={15} /> : <Copy size={15} />}
                 {copied ? t("copied") : t("p12ShareCopyLink")}
+              </button>
+              <button
+                type="button"
+                className="button button-small button-secondary"
+                onClick={downloadSvg}
+                data-testid="qr-download-svg-btn"
+              >
+                <Download size={14} />
+                {t("p17QrDownloadSvg")}
+              </button>
+              <button
+                type="button"
+                className="button button-small button-secondary"
+                onClick={downloadPng}
+                data-testid="qr-download-png-btn"
+              >
+                <Download size={14} />
+                {t("p17QrDownloadPng")}
               </button>
               <button
                 type="button"

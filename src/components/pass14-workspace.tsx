@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   Circle,
   Copy,
+  Download,
   ExternalLink,
   Link2,
   ShieldCheck,
@@ -607,14 +608,32 @@ export function SecurityActivityLogPanel({ refreshKey = 0 }: { refreshKey?: numb
       data-testid="security-activity-log"
       style={{ marginTop: 22 }}
     >
-      <div className="panel-header">
+      <div className="panel-header" style={{ flexWrap: "wrap", gap: 10 }}>
         <div>
-          <h3>
+          <h3 style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
             <ActivityIcon size={17} /> {t("p14SecActivityTitle")}
           </h3>
           <p className="panel-description">{t("p14SecActivityDesc")}</p>
         </div>
-        <span className="pill-tag">{events.length}</span>
+        <div className="button-row">
+          <span className="pill-tag">{events.length}</span>
+          <a
+            href="/api/security/activity/export?format=csv"
+            download
+            className="button button-secondary button-small"
+            data-testid="security-export-csv-btn"
+          >
+            <Download size={13} /> {t("p17SecExportCsv")}
+          </a>
+          <a
+            href="/api/security/activity/export?format=json"
+            download
+            className="button button-secondary button-small"
+            data-testid="security-export-json-btn"
+          >
+            <Download size={13} /> {t("p17SecExportJson")}
+          </a>
+        </div>
       </div>
       {loading ? (
         <p className="muted-copy">{t("loading")}</p>

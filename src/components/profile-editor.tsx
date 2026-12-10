@@ -21,6 +21,7 @@ import { type ProfileTheme, type Role, type User } from "@/lib/types";
 import type { CreatorServiceOffer, SpotlightBanner } from "@/lib/pass13";
 import { moveArrayItem } from "@/lib/pass14";
 import { validateHandleCandidate } from "@/lib/pass15";
+import { classifyCustomLinkLifecycle, summarizeCustomLinksLifecycle } from "@/lib/pass17";
 import { AvatarBadge, Eyebrow, Notice } from "./ui";
 import { SocialOgPreviewCard } from "./pass12-visibility";
 import { LiveProfilePreview } from "./pass13-creator";
@@ -63,6 +64,7 @@ export function ProfileForm({ user, onSaved }: { user: User; onSaved?: (user: Us
   const { t, locale } = useLocale();
   const { showToast } = useToast();
   const action = useAction();
+  const [savedBaselineUser, setSavedBaselineUser] = useState<User>(user);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(user.avatarUrl ?? null);
   const [avatarBusy, setAvatarBusy] = useState(false);
   const [avatarError, setAvatarError] = useState<string | null>(null);
@@ -269,6 +271,7 @@ export function ProfileForm({ user, onSaved }: { user: User; onSaved?: (user: Us
       t("saved"),
     );
     if (result) {
+      setSavedBaselineUser(result.user);
       setRoles(result.user.roles);
       if (result.user.customLinks?.length) {
         setLinks(
@@ -325,6 +328,123 @@ export function ProfileForm({ user, onSaved }: { user: User; onSaved?: (user: Us
   >("all");
   const showSec = (sec: "identity" | "links" | "offers" | "modules") =>
     activeSection === "all" || activeSection === sec;
+
+  const [mountNowMs] = useState(() => Date.now());
+  const lifecycleInputs = links.map((l) => ({
+    title: l.title,
+    url: l.url,
+    pinned: l.pinned,
+    startsAt: l.startsAt ? new Date(l.startsAt).toISOString() : null,
+    endsAt: l.endsAt ? new Date(l.endsAt).toISOString() : null,
+  }));
+  const lifecycleSummary = summarizeCustomLinksLifecycle(lifecycleInputs, mountNowMs);
+
+  function pruneExpiredLinks() {
+    setLinks((rows) => {
+      const kept = rows.filter((row) => {
+        const st = classifyCustomLinkLifecycle(
+          {
+            title: row.title,
+            url: row.url,
+            pinned: row.pinned,
+            startsAt: row.startsAt ? new Date(row.startsAt).toISOString() : null,
+            endsAt: row.endsAt ? new Date(row.endsAt).toISOString() : null,
+          },
+          mountNowMs,
+        );
+        return st !== "EXPIRED";
+      });
+      return kept.length > 0
+        ? kept
+        : [{ key: nextKey.current++, title: "", url: "", pinned: false, startsAt: "", endsAt: "" }];
+    });
+    showToast(t("p17LinkPrunedToast"), "info");
+  }
+
+  function extendLink30Days(key: number) {
+    const plus30 = new Date(mountNowMs + 30 * 86_400_000).toISOString();
+    updateLink(key, { endsAt: toLocalDatetimeInput(plus30) });
+  }
+
+  const baselineLinksSig = JSON.stringify(
+    (savedBaselineUser.customLinks ?? []).map((l) => [
+      l.title,
+      l.url,
+      Boolean(l.pinned),
+      toLocalDatetimeInput(l.startsAt),
+      toLocalDatetimeInput(l.endsAt),
+    ]),
+  );
+  const currentLinksSig = JSON.stringify(
+    links
+      .filter((l) => l.url.trim() || l.title.trim())
+      .map((l) => [l.title, l.url, l.pinned, l.startsAt, l.endsAt]),
+  );
+  const baselineServicesSig = JSON.stringify(
+    (savedBaselineUser.serviceOffers ?? []).map((s) => [
+      s.title,
+      s.platform,
+      String(s.turnaroundDays || 5),
+      s.indicativePriceLabel,
+      s.description ?? "",
+    ]),
+  );
+  const currentServicesSig = JSON.stringify(
+    serviceOffers
+      .filter((s) => s.title.trim() || s.indicativePriceLabel.trim())
+      .map((s) => [s.title, s.platform, s.turnaroundDays, s.indicativePriceLabel, s.description]),
+  );
+
+  const isDirty =
+    savedBaselineUser.onboarded &&
+    (liveDisplayName !== savedBaselineUser.displayName ||
+      liveHandle !== (savedBaselineUser.handle || "") ||
+      liveBio !== (savedBaselineUser.bio || "") ||
+      liveCategory !== (savedBaselineUser.category || "") ||
+      liveTheme !== (savedBaselineUser.profileTheme || "obsidian") ||
+      spotlightTitle !== (savedBaselineUser.spotlightBanner?.title ?? "") ||
+      spotlightCtaLabel !== (savedBaselineUser.spotlightBanner?.ctaLabel ?? "") ||
+      spotlightCtaUrl !== (savedBaselineUser.spotlightBanner?.ctaUrl ?? "") ||
+      baselineLinksSig !== currentLinksSig ||
+      baselineServicesSig !== currentServicesSig);
+
+  function discardChanges() {
+    setLiveDisplayName(savedBaselineUser.displayName);
+    setLiveHandle(savedBaselineUser.handle || "");
+    setLiveBio(savedBaselineUser.bio || "");
+    setLiveCategory(savedBaselineUser.category || "");
+    setLiveTheme(savedBaselineUser.profileTheme || "obsidian");
+    setSpotlightTitle(savedBaselineUser.spotlightBanner?.title ?? "");
+    setSpotlightCtaLabel(savedBaselineUser.spotlightBanner?.ctaLabel ?? "");
+    setSpotlightCtaUrl(savedBaselineUser.spotlightBanner?.ctaUrl ?? "");
+    setSpotlightExpiresAt(toLocalDatetimeInput(savedBaselineUser.spotlightBanner?.expiresAt));
+    setLinks(
+      savedBaselineUser.customLinks?.length
+        ? savedBaselineUser.customLinks.map((link, key) => ({
+            key,
+            id: link.id,
+            title: link.title,
+            url: link.url,
+            pinned: Boolean(link.pinned),
+            startsAt: toLocalDatetimeInput(link.startsAt),
+            endsAt: toLocalDatetimeInput(link.endsAt),
+          }))
+        : [{ key: 0, title: "", url: "", pinned: false, startsAt: "", endsAt: "" }],
+    );
+    setServiceOffers(
+      savedBaselineUser.serviceOffers?.length
+        ? savedBaselineUser.serviceOffers.map((offer, key) => ({
+            key,
+            id: offer.id,
+            title: offer.title,
+            platform: offer.platform,
+            turnaroundDays: String(offer.turnaroundDays || 5),
+            indicativePriceLabel: offer.indicativePriceLabel,
+            description: offer.description ?? "",
+          }))
+        : [],
+    );
+  }
 
   return (
     <div className="profile-editor-split">
@@ -698,8 +818,47 @@ export function ProfileForm({ user, onSaved }: { user: User; onSaved?: (user: Us
             </button>
           </div>
 
+          <div className="link-lifecycle-bar" data-testid="link-lifecycle-manager">
+            <span>
+              {t("p17LinkLifecycleSummary")
+                .replace("{active}", String(lifecycleSummary.active))
+                .replace("{scheduled}", String(lifecycleSummary.scheduled))
+                .replace("{expired}", String(lifecycleSummary.expired))}
+            </span>
+            {lifecycleSummary.expired > 0 && (
+              <button
+                type="button"
+                className="button button-small button-secondary"
+                onClick={pruneExpiredLinks}
+                data-testid="prune-expired-links-btn"
+              >
+                <Trash2 size={13} />
+                {t("p17LinkPruneExpiredBtn").replace("{count}", String(lifecycleSummary.expired))}
+              </button>
+            )}
+          </div>
+
           {links.map((link, index) => {
             const clickCount = link.id ? (linkClicks.data?.byLinkId[link.id] ?? 0) : 0;
+            const lifecycleState = classifyCustomLinkLifecycle({
+              title: link.title,
+              url: link.url,
+              pinned: link.pinned,
+              startsAt: link.startsAt ? new Date(link.startsAt).toISOString() : null,
+              endsAt: link.endsAt ? new Date(link.endsAt).toISOString() : null,
+            });
+            const statusText =
+              lifecycleState === "PINNED_ACTIVE"
+                ? t("p17LinkStatusPinned")
+                : lifecycleState === "ACTIVE"
+                  ? t("p17LinkStatusActive")
+                  : lifecycleState === "SCHEDULED"
+                    ? t("p17LinkStatusScheduled")
+                    : lifecycleState === "EXPIRED"
+                      ? t("p17LinkStatusExpired")
+                      : lifecycleState === "INSECURE_HTTP"
+                        ? t("p17LinkStatusInsecure")
+                        : null;
             return (
               <fieldset
                 className="form-stack"
@@ -713,6 +872,30 @@ export function ProfileForm({ user, onSaved }: { user: User; onSaved?: (user: Us
                     <>
                       {" "}
                       · <strong>{clickCount}</strong> {t("p7LinkClicksLabel")}
+                    </>
+                  )}
+                  {statusText && (
+                    <>
+                      {" "}
+                      <span
+                        className={`link-status-pill link-status-${lifecycleState.toLowerCase()}`}
+                        data-testid={`link-status-pill-${index}`}
+                      >
+                        {statusText}
+                      </span>
+                    </>
+                  )}
+                  {lifecycleState === "EXPIRED" && (
+                    <>
+                      {" "}
+                      <button
+                        type="button"
+                        className="pill-btn"
+                        onClick={() => extendLink30Days(link.key)}
+                        data-testid={`link-extend-30d-${index}`}
+                      >
+                        {t("p17LinkExtend30dBtn")}
+                      </button>
                     </>
                   )}
                 </legend>
@@ -1074,6 +1257,37 @@ export function ProfileForm({ user, onSaved }: { user: User; onSaved?: (user: Us
             <ArrowRight size={17} />
           </button>
         </div>
+        {isDirty && (
+          <div
+            className="unsaved-changes-bar"
+            role="region"
+            aria-label={t("p17UnsavedBarMessage")}
+            data-testid="unsaved-profile-changes-bar"
+          >
+            <span style={{ fontSize: "0.86rem", color: "#edbd89", fontWeight: 600 }}>
+              {t("p17UnsavedBarMessage")}
+            </span>
+            <div className="button-row">
+              <button
+                type="button"
+                className="button button-small button-secondary"
+                disabled={action.busy}
+                onClick={discardChanges}
+                data-testid="unsaved-discard-btn"
+              >
+                {t("p17UnsavedDiscard")}
+              </button>
+              <button
+                type="submit"
+                className="button button-small"
+                disabled={action.busy}
+                data-testid="unsaved-save-btn"
+              >
+                {t("p17UnsavedSaveNow")}
+              </button>
+            </div>
+          </div>
+        )}
         {user.handle && (
           <SocialOgPreviewCard
             url={`https://ruvora.app/@${user.handle}`}

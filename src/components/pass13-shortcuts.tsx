@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Keyboard, X } from "lucide-react";
 import { useLocale } from "@/i18n/provider";
+import { togglePrivacyEyeStore, toggleSidebarCollapsedStore } from "@/lib/pass17";
 import { Eyebrow } from "./ui";
 
 function isTypingTarget(target: EventTarget | null): boolean {
@@ -14,8 +15,8 @@ function isTypingTarget(target: EventTarget | null): boolean {
 }
 
 /**
- * Global keyboard navigation controller (g+o/p/w/c/a/s/e) and accessible `?` Shortcuts Help modal.
- * Strictly inert while focus is inside form controls or editable regions.
+ * Global keyboard navigation controller (g+o/p/w/c/a/s/e, `[` sidebar rail, `Alt+P` Privacy Eye)
+ * and accessible `?` Shortcuts Help modal. Strictly inert while focus is inside form controls.
  */
 export function KeyboardShortcutsController({
   openExternal,
@@ -36,13 +37,26 @@ export function KeyboardShortcutsController({
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (isTypingTarget(e.target)) return;
+
+      if (e.altKey && !e.metaKey && !e.ctrlKey && e.key.toLowerCase() === "p") {
+        e.preventDefault();
+        togglePrivacyEyeStore();
+        return;
+      }
+
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
 
       if (e.key === "Escape" && open) {
         e.preventDefault();
         setOpenLocal(false);
         onOpenExternalChange?.(false);
+        return;
+      }
+
+      if (e.key === "[") {
+        e.preventDefault();
+        toggleSidebarCollapsedStore();
         return;
       }
 
@@ -91,6 +105,8 @@ export function KeyboardShortcutsController({
   const rows: { keys: string[]; label: string }[] = [
     { keys: ["⌘ / Ctrl", "K"], label: t("p13ShortcutPalette") },
     { keys: ["?"], label: t("p13ShortcutHelp") },
+    { keys: ["["], label: t("p17ShortcutSidebarRail") },
+    { keys: ["Alt", "P"], label: t("p17ShortcutPrivacyEye") },
     { keys: ["G", "O"], label: t("p13ShortcutGoOverview") },
     { keys: ["G", "P"], label: t("p13ShortcutGoPromote") },
     { keys: ["G", "W"], label: t("p13ShortcutGoWallet") },

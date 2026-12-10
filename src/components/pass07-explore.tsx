@@ -12,6 +12,7 @@ import {
   Filter,
   Flame,
   FlaskConical,
+  Link2,
   Megaphone,
   Scale,
   Search,
@@ -25,10 +26,12 @@ import {
 import { useLocale } from "@/i18n/provider";
 import type { MessageKey } from "@/i18n/messages";
 import { api, ruNumber } from "@/lib/api";
+import { serializeDirectoryQuery } from "@/lib/pass17";
 import type { ExploreMarketplaceData } from "@/server/explore";
 import { AvatarBadge, Empty, Eyebrow, Footer, Notice, Orb, PublicNav } from "./ui";
 import { ReachBudgetEstimator } from "./pass14-workspace";
 import { WhatIfBudgetScenariosCard } from "./pass16-clarity";
+import { useToast } from "./toast";
 
 const PLATFORMS = ["Instagram", "TikTok", "YouTube", "Twitch", "X", "Discord"] as const;
 const OBJECTIVES = ["CLICK", "QUALIFIED_VIEW", "CONVERSION", "SPONSORED_MISSION"] as const;
@@ -36,18 +39,48 @@ const OBJECTIVES = ["CLICK", "QUALIFIED_VIEW", "CONVERSION", "SPONSORED_MISSION"
 export function ExploreMarketplace({
   initialData,
   initialSignedIn = false,
+  initialFilters,
 }: {
   initialData: ExploreMarketplaceData;
   initialSignedIn?: boolean;
+  initialFilters?: { q?: string; objective?: string; platform?: string; country?: string };
 }) {
   const { t, locale } = useLocale();
+  const { showToast } = useToast();
   const [data, setData] = useState<ExploreMarketplaceData>(initialData);
   const [tab, setTab] = useState<"campaigns" | "creators">("campaigns");
-  const [q, setQ] = useState("");
-  const [objective, setObjective] = useState("");
-  const [platform, setPlatform] = useState("");
-  const [country, setCountry] = useState("");
+  const [q, setQ] = useState(initialFilters?.q ?? "");
+  const [objective, setObjective] = useState(initialFilters?.objective ?? "");
+  const [platform, setPlatform] = useState(initialFilters?.platform ?? "");
+  const [country, setCountry] = useState(initialFilters?.country ?? "");
   const [loading, setLoading] = useState(false);
+
+  function syncExploreUrl(next: {
+    q: string;
+    objective: string;
+    platform: string;
+    country: string;
+  }) {
+    if (typeof window === "undefined") return;
+    const qs = serializeDirectoryQuery({
+      q: next.q,
+      objective: next.objective,
+      platform: next.platform,
+      country: next.country.trim().toUpperCase(),
+    });
+    window.history.replaceState(null, "", qs ? `/explore?${qs}` : "/explore");
+  }
+
+  async function copySearchLink() {
+    if (typeof window === "undefined") return;
+    syncExploreUrl({ q, objective, platform, country });
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      showToast(t("p17DirSearchCopiedToast"), "success");
+    } catch {
+      showToast(t("p17DirSearchCopiedToast"), "info");
+    }
+  }
 
   // Pass 09: Saved offers watchlist (when signed in) + Side-by-Side Offer Comparator (up to 3)
   const [savedIds, setSavedIds] = useState<string[] | null>(null);
@@ -110,6 +143,7 @@ export function ExploreMarketplace({
 
   async function applyFilters(e?: FormEvent) {
     if (e) e.preventDefault();
+    syncExploreUrl({ q, objective, platform, country });
     setLoading(true);
     try {
       const sp = new URLSearchParams();
@@ -130,6 +164,7 @@ export function ExploreMarketplace({
     setObjective("");
     setPlatform("");
     setCountry("");
+    syncExploreUrl({ q: "", objective: "", platform: "", country: "" });
     setLoading(true);
     try {
       const fresh = await api<ExploreMarketplaceData>("/explore");
@@ -242,6 +277,15 @@ export function ExploreMarketplace({
                 onClick={() => void resetFilters()}
               >
                 {t("p7ExploreResetFilters")}
+              </button>
+              <button
+                type="button"
+                className="button button-small button-secondary"
+                onClick={() => void copySearchLink()}
+                data-testid="explore-copy-search-btn"
+              >
+                <Link2 size={14} />
+                {t("p17DirCopySearchBtn")}
               </button>
             </div>
           </form>

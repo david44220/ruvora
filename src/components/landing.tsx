@@ -20,16 +20,62 @@ import {
 } from "lucide-react";
 import { useLocale } from "@/i18n/provider";
 import type { LandingShowcaseData } from "@/server/explore";
+import { useState } from "react";
+import type { ProfileTheme } from "@/lib/types";
 import { AvatarBadge, PublicNav, Footer, ButtonLink, Eyebrow, Orb, Brand } from "./ui";
+const PREVIEW_THEMES: readonly ProfileTheme[] = [
+  "obsidian",
+  "champagne",
+  "emerald-dusk",
+  "amber-glow",
+];
 export function ProfilePreview() {
   const { t } = useLocale();
+  const [theme, setTheme] = useState<ProfileTheme>("obsidian");
+  const [tab, setTab] = useState<"links" | "packs" | "events">("links");
   return (
-    <div className="profile-preview">
+    <div className={`profile-preview theme-${theme}`} data-testid="landing-interactive-preview">
       <div className="profile-cover">
         <Orb size={270} sizes="280px" />
         <span className="profile-cover-tag">{t("linkBrand")}</span>
       </div>
       <div className="profile-preview-content">
+        <div className="landing-preview-controls">
+          <div className="landing-theme-dots" role="group" aria-label={t("p17LandingThemeLabel")}>
+            {PREVIEW_THEMES.map((th) => (
+              <button
+                key={th}
+                type="button"
+                className={`landing-theme-dot dot-${th} ${theme === th ? "is-active" : ""}`}
+                aria-label={`${t("p17LandingThemeLabel")}: ${th}`}
+                aria-pressed={theme === th}
+                onClick={() => setTheme(th)}
+                data-testid={`landing-theme-${th}`}
+              />
+            ))}
+          </div>
+          <div className="pill-row" role="tablist" aria-label={t("linkBrand")}>
+            {(
+              [
+                { id: "links", label: t("p17LandingTabLinks") },
+                { id: "packs", label: t("p17LandingTabPacks") },
+                { id: "events", label: t("p17LandingTabEvents") },
+              ] as const
+            ).map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={tab === item.id}
+                className={`pill-btn ${tab === item.id ? "is-active" : ""}`}
+                onClick={() => setTab(item.id)}
+                data-testid={`landing-preview-tab-${item.id}`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        </div>
         <div className="avatar avatar-large">
           am
           <span>
@@ -45,32 +91,60 @@ export function ProfilePreview() {
           <AudioLines size={20} />
           <GlobeMark />
         </div>
-        <div className="profile-link">
-          <span>
-            <span className="link-icon">
-              <Layers3 size={18} />
-            </span>
-            {t("latestWork")}
-          </span>
-          <ArrowUpRight size={17} />
-        </div>
-        <div className="profile-link">
-          <span>
-            <span className="link-icon">
-              <Users size={18} />
-            </span>
-            {t("joinCommunity")}
-          </span>
-          <ArrowUpRight size={17} />
-        </div>
-        <div className="profile-event-mini">
-          <Trophy size={23} />
-          <div>
-            <small>{t("eventTag")}</small>
-            <strong>{t("eventName")}</strong>
+        {tab === "links" && (
+          <>
+            <div className="profile-link">
+              <span>
+                <span className="link-icon">
+                  <Layers3 size={18} />
+                </span>
+                {t("latestWork")}
+              </span>
+              <ArrowUpRight size={17} />
+            </div>
+            <div className="profile-link">
+              <span>
+                <span className="link-icon">
+                  <Users size={18} />
+                </span>
+                {t("joinCommunity")}
+              </span>
+              <ArrowUpRight size={17} />
+            </div>
+          </>
+        )}
+        {tab === "packs" && (
+          <>
+            <div className="profile-link">
+              <span>
+                <span className="link-icon">
+                  <Layers3 size={18} />
+                </span>
+                {t("p17LandingPackSample1")}
+              </span>
+              <ArrowUpRight size={17} />
+            </div>
+            <div className="profile-link">
+              <span>
+                <span className="link-icon">
+                  <Sparkles size={18} />
+                </span>
+                {t("p17LandingPackSample2")}
+              </span>
+              <ArrowUpRight size={17} />
+            </div>
+          </>
+        )}
+        {(tab === "links" || tab === "events") && (
+          <div className="profile-event-mini">
+            <Trophy size={23} />
+            <div>
+              <small>{t("eventTag")}</small>
+              <strong>{t("eventName")}</strong>
+            </div>
+            <ArrowUpRight size={17} />
           </div>
-          <ArrowUpRight size={17} />
-        </div>
+        )}
         <div className="profile-powered">
           <Brand />
         </div>

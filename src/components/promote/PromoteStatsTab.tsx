@@ -1,7 +1,18 @@
 "use client";
 
 import { useMemo, useState, type FormEvent } from "react";
-import { Archive, Check, Copy, Download, Layers3, Link2, Search, Tag } from "lucide-react";
+import {
+  Archive,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  Download,
+  Layers3,
+  Link2,
+  Search,
+  Tag,
+} from "lucide-react";
 import { useLocale } from "@/i18n/provider";
 import { api, ruNumber } from "@/lib/api";
 import { useAction } from "@/lib/hooks";
@@ -31,6 +42,8 @@ export default function PromoteStatsTab({ hub, onReload }: PromoteStatsTabProps)
   const [filterText, setFilterText] = useState("");
   const [sortBy, setSortBy] = useState<"clicks" | "conv" | "recent">("clicks");
   const [archivingId, setArchivingId] = useState<string | null>(null);
+  const [subIdMode, setSubIdMode] = useState<"all" | "single" | "batch">("all");
+  const [subIdPage, setSubIdPage] = useState(1);
 
   const maxChannelVisits = Math.max(1, ...hub.channelAnalytics.map((c) => c.visits));
   const subIdAnalytics = useMemo(() => hub.subIdAnalytics ?? [], [hub.subIdAnalytics]);
@@ -53,6 +66,14 @@ export default function PromoteStatsTab({ hub, onReload }: PromoteStatsTabProps)
       return b.clicks - a.clicks || b.validatedActions - a.validatedActions;
     });
   }, [subIdAnalytics, filterText, sortBy]);
+
+  const subIdPageSize = 10;
+  const subIdTotalPages = Math.max(1, Math.ceil(filteredSubIds.length / subIdPageSize));
+  const safeSubIdPage = Math.max(1, Math.min(subIdTotalPages, subIdPage));
+  const pagedSubIds = filteredSubIds.slice(
+    (safeSubIdPage - 1) * subIdPageSize,
+    safeSubIdPage * subIdPageSize,
+  );
 
   async function createTaggedLink(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -162,7 +183,30 @@ export default function PromoteStatsTab({ hub, onReload }: PromoteStatsTabProps)
           </a>
         </div>
 
-        <form className="form-stack" onSubmit={(e) => void createTaggedLink(e)}>
+        <div className="studio-focus-bar" data-testid="subid-mode-bar">
+          {(
+            [
+              { id: "all", label: t("p17SubIdShowAll") },
+              { id: "single", label: t("p17SubIdModeSingle") },
+              { id: "batch", label: t("p17SubIdModeBatch") },
+            ] as const
+          ).map((pill) => (
+            <button
+              key={pill.id}
+              type="button"
+              className={`pill-btn ${subIdMode === pill.id ? "is-active" : ""}`}
+              onClick={() => setSubIdMode(pill.id)}
+              data-testid={`subid-mode-${pill.id}`}
+            >
+              {pill.label}
+            </button>
+          ))}
+        </div>
+
+        <form
+          className={`form-stack ${subIdMode === "batch" ? "studio-focus-pane is-hidden-focus" : ""}`}
+          onSubmit={(e) => void createTaggedLink(e)}
+        >
           <div className="form-grid">
             <label className="field">
               {t("p10StatsColTarget")}
@@ -231,7 +275,7 @@ export default function PromoteStatsTab({ hub, onReload }: PromoteStatsTabProps)
 
         {/* Batch Post-Tag Generator (1-Click Multi-Post) */}
         <form
-          className="batch-subid-box"
+          className={`batch-subid-box ${subIdMode === "single" ? "studio-focus-pane is-hidden-focus" : ""}`}
           onSubmit={(e) => void createBatchLinks(e)}
           data-testid="batch-subid-form"
         >
@@ -286,14 +330,20 @@ export default function PromoteStatsTab({ hub, onReload }: PromoteStatsTabProps)
               <input
                 type="search"
                 value={filterText}
-                onChange={(e) => setFilterText(e.target.value)}
+                onChange={(e) => {
+                  setFilterText(e.target.value);
+                  setSubIdPage(1);
+                }}
                 placeholder={t("p12SubIdFilterPlaceholder")}
                 aria-label={t("p12SubIdFilterPlaceholder")}
               />
             </label>
             <select
               value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as "clicks" | "conv" | "recent")}
+              onChange={(e) => {
+                setSortBy(e.target.value as "clicks" | "conv" | "recent");
+                setSubIdPage(1);
+              }}
               aria-label={t("p12SubIdSortClicks")}
             >
               <option value="clicks">{t("p12SubIdSortClicks")}</option>
@@ -306,63 +356,91 @@ export default function PromoteStatsTab({ hub, onReload }: PromoteStatsTabProps)
         {filteredSubIds.length === 0 ? (
           <Empty>{t("p11SubIdTableEmpty")}</Empty>
         ) : (
-          <div className="table-scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th>{t("p11SubIdColTag")}</th>
-                  <th>{t("p11SubIdColChannel")}</th>
-                  <th>{t("p11SubIdColOffer")}</th>
-                  <th>{t("p10StatsColUrl")}</th>
-                  <th>{t("p11SubIdColClicks")}</th>
-                  <th>{t("p11SubIdColValidated")}</th>
-                  <th>{t("p11SubIdColConv")}</th>
-                  <th>{t("p6ColCreatorRu")}</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {filteredSubIds.map((row) => (
-                  <tr key={row.id}>
-                    <td>
-                      <span className="tag tag-verified">{row.subId}</span>
-                    </td>
-                    <td>{channelLabel(row.socialChannel, locale)}</td>
-                    <td>
-                      <strong>{row.campaignName || row.source}</strong>
-                    </td>
-                    <td>
-                      <button
-                        type="button"
-                        className="text-link"
-                        onClick={() => void copyRowUrl(row.url, row.id)}
-                      >
-                        <code>{row.url}</code>
-                        {copiedId === row.id ? <Check size={12} /> : <Copy size={12} />}
-                      </button>
-                    </td>
-                    <td className="number">{row.clicks}</td>
-                    <td className="number">{row.validatedActions}</td>
-                    <td className="number">{row.conversionRatePct}%</td>
-                    <td className="number">
-                      {ruNumber(row.creatorRuMicros, locale)} {t("ruUnit")}
-                    </td>
-                    <td>
-                      <button
-                        type="button"
-                        className="button button-small button-secondary"
-                        disabled={archivingId === row.id}
-                        onClick={() => void archiveLink(row.id)}
-                      >
-                        <Archive size={12} />
-                        {t("p12LinkArchiveBtn")}
-                      </button>
-                    </td>
+          <>
+            <div className="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>{t("p11SubIdColTag")}</th>
+                    <th>{t("p11SubIdColChannel")}</th>
+                    <th>{t("p11SubIdColOffer")}</th>
+                    <th>{t("p10StatsColUrl")}</th>
+                    <th>{t("p11SubIdColClicks")}</th>
+                    <th>{t("p11SubIdColValidated")}</th>
+                    <th>{t("p11SubIdColConv")}</th>
+                    <th>{t("p6ColCreatorRu")}</th>
+                    <th />
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {pagedSubIds.map((row) => (
+                    <tr key={row.id}>
+                      <td>
+                        <span className="tag tag-verified">{row.subId}</span>
+                      </td>
+                      <td>{channelLabel(row.socialChannel, locale)}</td>
+                      <td>
+                        <strong>{row.campaignName || row.source}</strong>
+                      </td>
+                      <td>
+                        <button
+                          type="button"
+                          className="text-link"
+                          onClick={() => void copyRowUrl(row.url, row.id)}
+                        >
+                          <code>{row.url}</code>
+                          {copiedId === row.id ? <Check size={12} /> : <Copy size={12} />}
+                        </button>
+                      </td>
+                      <td className="number">{row.clicks}</td>
+                      <td className="number">{row.validatedActions}</td>
+                      <td className="number">{row.conversionRatePct}%</td>
+                      <td className="number">
+                        {ruNumber(row.creatorRuMicros, locale)} {t("ruUnit")}
+                      </td>
+                      <td>
+                        <button
+                          type="button"
+                          className="button button-small button-secondary"
+                          disabled={archivingId === row.id}
+                          onClick={() => void archiveLink(row.id)}
+                        >
+                          <Archive size={12} />
+                          {t("p12LinkArchiveBtn")}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {subIdTotalPages > 1 && (
+              <div className="table-pagination-bar" data-testid="subid-table-pagination">
+                <span>
+                  {t("p16PaginationPageOf")} {safeSubIdPage} / {subIdTotalPages} (
+                  {filteredSubIds.length})
+                </span>
+                <div className="button-row">
+                  <button
+                    type="button"
+                    className="button button-small button-secondary"
+                    disabled={safeSubIdPage <= 1}
+                    onClick={() => setSubIdPage((p) => Math.max(1, p - 1))}
+                  >
+                    <ChevronLeft size={14} /> {t("p16PaginationPrev")}
+                  </button>
+                  <button
+                    type="button"
+                    className="button button-small button-secondary"
+                    disabled={safeSubIdPage >= subIdTotalPages}
+                    onClick={() => setSubIdPage((p) => Math.min(subIdTotalPages, p + 1))}
+                  >
+                    {t("p16PaginationNext")} <ChevronRight size={14} />
+                  </button>
+                </div>
+              </div>
+            )}
+          </>
         )}
       </section>
 

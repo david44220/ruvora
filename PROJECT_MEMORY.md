@@ -371,6 +371,45 @@ Delivered all 13 Pass 13 upgrades across Packs A–D without mutating finalized 
 - Playwright E2E (`tests/e2e/*.spec.ts`, including `pass16-clarity-ux-calendar-compliance.spec.ts`) — **15/15 specs, 31/31 tests PASS** (0 failures, 0 retries, 0 console errors, strict `0px` horizontal overflow on desktop & `390×844` mobile)
 - Live French visual QA: 19 screenshots captured and visually inspected via `view_file`; 3 visual polishes caught, fixed, and re-verified (SSR `searchParams.compare` hydration parity on `/creators?compare=mira,nora`, `.creator-compare-modal-card` heading/cell fit at `1440×900`, and single-line notification drawer action bar).
 
+### 6o. Pass 17 — Privacy Eye, 4-System Visual Coding & XP Level Ring, Interactive Previews & Branded QR SVG/PNG, Role-Adaptive Mobile Nav, Monthly Accounting `.ZIP` Archive, Link Lifecycle, Zero-OAuth HMAC Bio Challenge, Editorial Calendar V2, CRM V4, SSR URL-Synced Directories & Security V3 (2026-12-10)
+
+- **Zero New Schema Migrations & Strict Economic Isolation:** Reused existing 62 Prisma models and 19 committed forward-only migrations (`202609130001..202612070019`). All Pass 17 features operate at strictly `0 EUR / 0 RU` with zero private email PII exposure.
+- **4 Visual & Luxury Warm Futurism Enhancements:**
+  - **Privacy Eye Mode (`Alt+P` + topbar toggle):** Instant client-side masking of EUR and RU amounts (`•••,•• €` / `••• RU`) across KPI cards and Wallet ledger/RU tables, persisted in `localStorage` via `useSyncExternalStore` without SSR hydration drift.
+  - **4-System Visual Coding & Circular SVG XP Level Ring:** Distinct hairline/pill accents (`system-money`, `system-ru`, `system-xp`, `system-event`) visually reinforcing the permanent separation of Money, RU, XP, and Event Points, plus `XpLevelAvatarRing` (`computeXpLevelProgress` aligned with `xpLevel`) on workspace sidebar, `/@handle`, and `/media-kit/[handle]`.
+  - **Interactive `/` Landing Preview & `Social OG Card` Editor Frame:** 4 interactive canonical theme dots (`obsidian`, `champagne`, `emerald-dusk`, `amber-glow`) and `Links / Packs / Events` tabs on `/` `ProfilePreview`, plus a 3rd `"og"` (`Social OG Card`) preview mode in `LiveProfilePreview` (`/app/settings`).
+  - **Branded QR Cards (`.SVG` Vector & `.PNG` HD):** `buildBrandedQrCardSvg` + client canvas rasterizer in `ShareQrModalButton` (`src/components/pass12-visibility.tsx`).
+- **4 UI Clarity, Mobile PWA & Workspace Ergonomics Upgrades:**
+  - **Role-Adaptive Mobile PWA Bottom Navigation + `More` (`Plus`) Bottom Sheet:** `buildRoleAdaptiveMobileNav` dynamically adapts the 4 primary `.mobile-tab` links to Creator vs Advertiser roles + 1 `More` `.mobile-tab` button opening a deduplicated workspace bottom sheet (preserving 5 `.mobile-tab` items and `0px` overflow at `390px`).
+  - **Decluttered `PromoteStatsTab` & `AdvertiserOpsTab`:** Focus mode pills (`All / Single / Batch` + 10-row `subId` pagination) in `PromoteStatsTab`, and `All / Reports & Archives / Webhooks & Integrations / Team & Audit` sub-views in `AdvertiserOpsTab` (`grid-template-columns: minmax(0, 1fr)` + `min-width: 0`).
+  - **`[` Keyboard Shortcut & Contextual `?tab=` Breadcrumbs:** `[` toggles the `76px` desktop sidebar rail; `<Suspense>`-wrapped `BreadcrumbTabTrail` displays the active `?tab=` label in the topbar.
+  - **Sticky Unsaved Profile Changes Bar (`/app/settings`):** Real-time `isDirty` baseline diffing with 1-click `Discard` / `Save changes` sticky bar (`unsaved-profile-changes-bar`).
+- **4 Non-Redundant New Features (`0 EUR / 0 RU`):**
+  - **1-Click Monthly Accounting & Audit `.ZIP` Archive (`GET /api/accounting/monthly-zip`):** Bundles official `%PDF-1.4` statement/invoice + formula-safe `02-ledger-YYYY-MM.csv` + `03-activities-YYYY-MM.csv` + `04-manifest-sha256.txt` (`X-Manifest-SHA256`, workspace `BILLING` RBAC for advertisers) mounted in `/app/wallet?tab=payouts` and `/app/advertiser?tab=ops`.
+  - **Interactive UGC Deliverable Pre-Flight Checklist (`UgcPreflightChecklistCard`):** Live advisory validation of HTTPS URL, FR/EU commercial disclosure (`#ad` / `Publicité`), active tracked Ruvora link, and 15+ char creator pitch.
+  - **Custom Link Lifecycle Manager (`/app/settings`):** Real-time status classification (`Active`, `Pinned · Active`, `Scheduled`, `Expired`, `Requires HTTPS`), `+30d` 1-click extension, and 1-click expired link pruning.
+  - **Zero-OAuth Deterministic HMAC-SHA256 Bio Challenge Token & Admin Audit:** Domain-separated HMAC-SHA256 bio challenge (`computeDeterministicBioChallenge` matching `/^ruvora-verify-[A-F0-9]{8}$/`), ready-to-paste social bio line (`Ruvora @handle · code`), live platform domain hint, and `GET /api/admin/audience-verifications` + `AdminBioVerificationAuditPanel` in `/admin?tab=moderation` (zero email PII).
+- **4 Targeted Upgrades to Existing Features:**
+  - **Unified Editorial Calendar V2:** `Monthly grid` / `14-day agenda` toggle (`groupEditorialAgendaDays`) + `+` quick-schedule inline form on any day cell (`POST /api/promote/plans`).
+  - **CRM Partnerships V4:** Cockpit `overdueBrandFollowUps` priority counter, `Overdue (N)` filter pill, instant search across brand/network/message/note, `Most recent / Nearest follow-up` sort, and `+3d / +7d` 1-click follow-up snooze.
+  - **Public Directories SSR-Safe URL-Synced Filters:** Shareable URL query sync (`serializeDirectoryQuery` + `Copy search link`) across `/explore`, `/deals`, `/creators`, and `/packs` hydrated cleanly from Next.js Server Component `searchParams`.
+  - **Security Center V3:** `This device · Active` green badge, remaining session expiry countdown (`computeSessionRemaining`), and scoped personal security activity log export (`GET /api/security/activity/export?format=csv|json` with `X-Content-SHA256`).
+
+### Verified checks on `feature/pass-17-visual-ux-archive-crm-security` (2026-12-10)
+
+- `node scripts/verify-migrations.mjs` — **PASS** (`cleanMigrations: 19`, `upgradeMigrations: 19`, `exactEconomicHistoryPreserved: true`)
+- `pnpm format:check` — **PASS**
+- `pnpm lint` (`eslint . --max-warnings 0`) — **PASS (0 warnings, 0 errors)**
+- `pnpm typecheck` (`prisma generate && next typegen && tsc --noEmit`) — **PASS**
+- `pnpm audit --prod --audit-level=high` — **PASS (0 production vulnerabilities)**
+- `APP_URL=http://localhost:3000 pnpm test` (Vitest unit + provider contracts) — **28/28 files, 393/393 tests PASS** (including `tests/unit/pass17.test.ts` 12/12)
+- `DATABASE_URL="$TEST_DATABASE_URL" pnpm test:integration` (isolated PostgreSQL 18.4 `ruvora_test`) — **20/20 files, 138/138 tests PASS** (including `tests/integration/pass17-archive-bio-security.test.ts` 4/4)
+- `pnpm worker:once` — **PASS**
+- `pnpm ops:preflight` — **PASS** (`19 migrations applied`, `Ledger balanced (netSum=0, unbalanced=0)`)
+- `DATABASE_URL=postgresql://build:build@127.0.0.1:5432/build pnpm build` — **PASS**
+- Playwright E2E (`tests/e2e/*.spec.ts`, including `pass17-visual-ux-archive-crm-security.spec.ts`) — **16/16 specs, 32/32 tests PASS** (0 failures, 0 console errors, strict `0px` horizontal overflow on desktop & `390×844` mobile)
+- Live French visual QA: 18 screenshots captured and visually inspected via `view_file`; 3 CSS polishes caught, fixed, and re-verified (`grid-template-columns: minmax(0, 1fr)` on `.advertiser-tab-panel`/`.adv-ops-focus-group` for `0px` `390px` overflow, `flex: 0 0 auto` on `.xp-avatar-ring-wrap` inside `.web-mediakit-identity`, and inline icon alignment + compact mobile 4-system KPI pills).
+
 ---
 
 ## 7. Remaining Launch Gates (Do Not Claim Production Readiness Before Completion)

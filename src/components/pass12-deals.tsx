@@ -2,19 +2,43 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { ArrowUpRight, Check, Copy, Search, Sparkles, Tag } from "lucide-react";
+import { ArrowUpRight, Check, Copy, Link2, Search, Sparkles, Tag } from "lucide-react";
 import { useLocale } from "@/i18n/provider";
+import { serializeDirectoryQuery } from "@/lib/pass17";
 import type { PublicDealsData } from "@/server/explore";
 import { useToast } from "./toast";
 import { AvatarBadge, Empty, Eyebrow, Footer, PublicNav } from "./ui";
 
-export function DealsDirectoryView({ initial }: { initial: PublicDealsData }) {
+export function DealsDirectoryView({
+  initial,
+  initialFilters,
+}: {
+  initial: PublicDealsData;
+  initialFilters?: { q?: string; category?: string; platform?: string };
+}) {
   const { t, locale } = useLocale();
   const { showToast } = useToast();
-  const [query, setQuery] = useState("");
-  const [category, setCategory] = useState("");
-  const [platform, setPlatform] = useState("");
+  const [query, setQuery] = useState(initialFilters?.q ?? "");
+  const [category, setCategory] = useState(initialFilters?.category ?? "");
+  const [platform, setPlatform] = useState(initialFilters?.platform ?? "");
   const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  function syncDealsUrl(next: { q: string; category: string; platform: string }) {
+    if (typeof window === "undefined") return;
+    const qs = serializeDirectoryQuery(next);
+    window.history.replaceState(null, "", qs ? `/deals?${qs}` : "/deals");
+  }
+
+  async function copySearchLink() {
+    if (typeof window === "undefined") return;
+    syncDealsUrl({ q: query, category, platform });
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      showToast(t("p17DirSearchCopiedToast"), "success");
+    } catch {
+      showToast(t("p17DirSearchCopiedToast"), "info");
+    }
+  }
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -75,14 +99,23 @@ export function DealsDirectoryView({ initial }: { initial: PublicDealsData }) {
               <input
                 type="search"
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
+                onChange={(e) => {
+                  const nextQ = e.target.value;
+                  setQuery(nextQ);
+                  syncDealsUrl({ q: nextQ, category, platform });
+                }}
                 placeholder={t("p12DealsSearchPlaceholder")}
                 aria-label={t("p12DealsSearchPlaceholder")}
+                data-testid="deals-search-input"
               />
             </label>
             <select
               value={category}
-              onChange={(e) => setCategory(e.target.value)}
+              onChange={(e) => {
+                const nextCat = e.target.value;
+                setCategory(nextCat);
+                syncDealsUrl({ q: query, category: nextCat, platform });
+              }}
               aria-label={t("p12DealsAllCategories")}
             >
               <option value="">{t("p12DealsAllCategories")}</option>
@@ -94,7 +127,11 @@ export function DealsDirectoryView({ initial }: { initial: PublicDealsData }) {
             </select>
             <select
               value={platform}
-              onChange={(e) => setPlatform(e.target.value)}
+              onChange={(e) => {
+                const nextPlat = e.target.value;
+                setPlatform(nextPlat);
+                syncDealsUrl({ q: query, category, platform: nextPlat });
+              }}
               aria-label={t("p12DealsAllNetworks")}
             >
               <option value="">{t("p12DealsAllNetworks")}</option>
@@ -104,6 +141,15 @@ export function DealsDirectoryView({ initial }: { initial: PublicDealsData }) {
                 </option>
               ))}
             </select>
+            <button
+              type="button"
+              className="button button-small button-secondary"
+              onClick={() => void copySearchLink()}
+              data-testid="deals-copy-search-btn"
+            >
+              <Link2 size={14} />
+              {t("p17DirCopySearchBtn")}
+            </button>
           </div>
         </section>
 

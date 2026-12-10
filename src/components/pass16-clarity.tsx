@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import {
   AlertTriangle,
   Calendar,
@@ -10,15 +10,20 @@ import {
   ChevronRight,
   Copy,
   Download,
+  LayoutGrid,
+  List,
+  Plus,
   Printer,
   Scale,
   ShieldCheck,
   Sparkles,
   Wrench,
+  X,
 } from "lucide-react";
 import { useLocale } from "@/i18n/provider";
+import { errorMessage } from "@/i18n/errors";
 import type { MessageKey } from "@/i18n/messages";
-import { minorMoney } from "@/lib/api";
+import { api, ApiError, minorMoney } from "@/lib/api";
 import {
   buildEditorialCalendarMonth,
   buildLegalDisclosure,
@@ -31,8 +36,10 @@ import {
   type ProfileHealthInput,
   type WhatIfScenarioRow,
 } from "@/lib/pass16";
+import { groupEditorialAgendaDays } from "@/lib/pass17";
+import { PROMOTABLE_CHANNELS, channelLabel, type SocialChannel } from "@/lib/social-channels";
 import { useResource } from "@/lib/hooks";
-import { Eyebrow } from "./ui";
+import { Eyebrow, Notice } from "./ui";
 import { useToast } from "./toast";
 
 // ============================================================================
@@ -117,15 +124,23 @@ export function ProfileLinkHealthCard({
 }
 
 // ============================================================================
-// 2. Unified Editorial Calendar (Monthly 7-Col Grid + .ics export)
+// 2. Unified Editorial Calendar V2 (Monthly Grid + 14-Day Agenda + Quick Add)
 // ============================================================================
 
 export function UnifiedEditorialCalendar() {
   const { t, locale } = useLocale();
+  const { showToast } = useToast();
   const [initialNow] = useState(() => new Date());
   const [year, setYear] = useState(() => initialNow.getUTCFullYear());
   const [monthIndex, setMonthIndex] = useState(() => initialNow.getUTCMonth());
   const [kindFilter, setKindFilter] = useState<"ALL" | EditorialCalendarItemKind>("ALL");
+  const [viewMode, setViewMode] = useState<"grid" | "agenda">("grid");
+  const [quickDateKey, setQuickDateKey] = useState<string | null>(null);
+  const [quickTitle, setQuickTitle] = useState("");
+  const [quickChannel, setQuickChannel] = useState<SocialChannel>("INSTAGRAM_STORY");
+  const [quickTimeUtc, setQuickTimeUtc] = useState("18:00");
+  const [quickBusy, setQuickBusy] = useState(false);
+  const [quickError, setQuickError] = useState<string | null>(null);
 
   const calResource = useResource<{ items: EditorialCalendarItem[] }>("/creator/calendar");
 
@@ -138,6 +153,11 @@ export function UnifiedEditorialCalendar() {
   const monthData = useMemo(
     () => buildEditorialCalendarMonth({ year, monthIndex, items: filteredItems }),
     [year, monthIndex, filteredItems],
+  );
+
+  const agendaDays = useMemo(
+    () => groupEditorialAgendaDays(filteredItems, initialNow.getTime(), 14),
+    [filteredItems, initialNow],
   );
 
   const todayKey = useMemo(() => {
@@ -172,6 +192,30 @@ export function UnifiedEditorialCalendar() {
     setMonthIndex(initialNow.getUTCMonth());
   }
 
+  async function submitQuickPlan(e: FormEvent) {
+    e.preventDefault();
+    if (!quickDateKey || quickTitle.trim().length < 3) return;
+    setQuickBusy(true);
+    setQuickError(null);
+    try {
+      const safeTime = /^\d{2}:\d{2}$/.test(quickTimeUtc) ? quickTimeUtc : "18:00";
+      const scheduledFor = new Date(`${quickDateKey}T${safeTime}:00.000Z`).toISOString();
+      await api("/promote/plans", {
+        title: quickTitle.trim(),
+        socialChannel: quickChannel,
+        scheduledFor,
+      });
+      setQuickTitle("");
+      setQuickDateKey(null);
+      showToast(t("p17CalQuickSavedToast"), "success");
+      calResource.reload();
+    } catch (ex) {
+      setQuickError(errorMessage(ex instanceof ApiError ? ex.code : "REQUEST_FAILED", locale));
+    } finally {
+      setQuickBusy(false);
+    }
+  }
+
   const totalThisMonth =
     monthData.countsByKind.POST_PLAN +
     monthData.countsByKind.CRM_FOLLOWUP +
@@ -192,32 +236,54 @@ export function UnifiedEditorialCalendar() {
         </div>
 
         <div className="button-row">
-          <button
-            type="button"
-            className="button button-secondary button-small"
-            onClick={() => shiftMonth(-1)}
-            aria-label={t("p16CalendarPrevMonth")}
-            data-testid="calendar-prev-month"
-          >
-            <ChevronLeft size={14} />
-          </button>
-          <button
-            type="button"
-            className="button button-secondary button-small"
-            onClick={jumpToday}
-            data-testid="calendar-today-btn"
-          >
-            {t("p16CalendarToday")}
-          </button>
-          <button
-            type="button"
-            className="button button-secondary button-small"
-            onClick={() => shiftMonth(1)}
-            aria-label={t("p16CalendarNextMonth")}
-            data-testid="calendar-next-month"
-          >
-            <ChevronRight size={14} />
-          </button>
+          <div className="pill-row" style={{ margin: 0 }}>
+            <button
+              type="button"
+              className={`pill-btn ${viewMode === "grid" ? "is-active" : ""}`}
+              onClick={() => setViewMode("grid")}
+              data-testid="calendar-view-grid"
+            >
+              <LayoutGrid size={13} /> {t("p17CalViewGrid")}
+            </button>
+            <button
+              type="button"
+              className={`pill-btn ${viewMode === "agenda" ? "is-active" : ""}`}
+              onClick={() => setViewMode("agenda")}
+              data-testid="calendar-view-agenda"
+            >
+              <List size={13} /> {t("p17CalViewAgenda")}
+            </button>
+          </div>
+          {viewMode === "grid" && (
+            <>
+              <button
+                type="button"
+                className="button button-secondary button-small"
+                onClick={() => shiftMonth(-1)}
+                aria-label={t("p16CalendarPrevMonth")}
+                data-testid="calendar-prev-month"
+              >
+                <ChevronLeft size={14} />
+              </button>
+              <button
+                type="button"
+                className="button button-secondary button-small"
+                onClick={jumpToday}
+                data-testid="calendar-today-btn"
+              >
+                {t("p16CalendarToday")}
+              </button>
+              <button
+                type="button"
+                className="button button-secondary button-small"
+                onClick={() => shiftMonth(1)}
+                aria-label={t("p16CalendarNextMonth")}
+                data-testid="calendar-next-month"
+              >
+                <ChevronRight size={14} />
+              </button>
+            </>
+          )}
           <a
             href="/api/creator/calendar/ics"
             download
@@ -262,50 +328,188 @@ export function UnifiedEditorialCalendar() {
         </div>
       </div>
 
-      <div className="editorial-cal-weekdays">
-        {weekdays.map((day) => (
-          <div key={day}>{day}</div>
-        ))}
-      </div>
-
-      <div className="editorial-cal-grid">
-        {monthData.cells.map((cell) => (
-          <div
-            key={cell.dateKey}
-            className={`editorial-cal-cell ${cell.inCurrentMonth ? "" : "is-outside"} ${cell.dateKey === todayKey ? "is-today" : ""}`}
-          >
-            <span className="editorial-cal-daynum">{cell.dayOfMonth}</span>
-            {cell.items.slice(0, 3).map((item) => {
-              const kindCls =
-                item.kind === "POST_PLAN"
-                  ? "kind-post"
-                  : item.kind === "CRM_FOLLOWUP"
-                    ? "kind-crm"
-                    : "kind-event";
-              return (
-                <Link
-                  key={`${item.kind}-${item.id}`}
-                  href={item.href || "/app/promote?tab=audience"}
-                  className={`editorial-cal-chip ${kindCls}`}
-                  title={item.subtitle ? `${item.title} — ${item.subtitle}` : item.title}
-                >
-                  {item.title}
-                </Link>
-              );
-            })}
-            {cell.items.length > 3 && (
-              <span className="muted-copy" style={{ fontSize: "0.66rem" }}>
-                +{cell.items.length - 3}
-              </span>
-            )}
+      {quickDateKey && (
+        <form
+          className="panel"
+          style={{ marginBottom: 12, padding: 14 }}
+          onSubmit={(e) => void submitQuickPlan(e)}
+          data-testid="calendar-quick-form"
+        >
+          <div className="section-head-inline" style={{ marginBottom: 10 }}>
+            <strong>
+              <Plus size={14} style={{ display: "inline", marginRight: 4 }} />
+              {t("p17CalQuickModalTitle")} · <code>{quickDateKey}</code>
+            </strong>
+            <button
+              type="button"
+              className="button button-secondary button-small"
+              onClick={() => setQuickDateKey(null)}
+              aria-label={t("close")}
+            >
+              <X size={13} />
+            </button>
           </div>
-        ))}
-      </div>
+          {quickError && <Notice message={quickError} error />}
+          <div className="three-col" style={{ alignItems: "end" }}>
+            <label className="field">
+              <span>{t("p16CalendarKindPost")}</span>
+              <input
+                value={quickTitle}
+                onChange={(e) => setQuickTitle(e.target.value)}
+                placeholder={t("p17CalQuickTitlePlaceholder")}
+                minLength={3}
+                maxLength={120}
+                required
+                data-testid="calendar-quick-title-input"
+              />
+            </label>
+            <label className="field">
+              <span>{t("p17CalQuickChannelLabel")}</span>
+              <select
+                value={quickChannel}
+                onChange={(e) => setQuickChannel(e.target.value as SocialChannel)}
+                data-testid="calendar-quick-channel-select"
+              >
+                {PROMOTABLE_CHANNELS.map((ch) => (
+                  <option key={ch} value={ch}>
+                    {channelLabel(ch, locale)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              <span>{t("p17CalQuickTimeLabel")}</span>
+              <input
+                type="time"
+                value={quickTimeUtc}
+                onChange={(e) => setQuickTimeUtc(e.target.value)}
+                required
+                data-testid="calendar-quick-time-input"
+              />
+            </label>
+          </div>
+          <div className="button-row" style={{ marginTop: 10 }}>
+            <button
+              type="submit"
+              className="button button-small"
+              disabled={quickBusy || quickTitle.trim().length < 3}
+              data-testid="calendar-quick-save-btn"
+            >
+              <Plus size={14} /> {t("p17CalQuickSaveBtn")}
+            </button>
+          </div>
+        </form>
+      )}
 
-      {!calResource.loading && totalThisMonth === 0 && (
-        <p className="field-hint" style={{ marginTop: 10 }}>
-          {t("p16CalendarEmptyMonth")}
-        </p>
+      {viewMode === "agenda" ? (
+        <div className="editorial-agenda-list" data-testid="calendar-agenda-view">
+          {agendaDays.length === 0 ? (
+            <p className="field-hint" style={{ margin: "6px 0" }}>
+              {t("p17CalAgendaEmpty")}
+            </p>
+          ) : (
+            agendaDays.map((day) => (
+              <div key={day.dateKey} className="editorial-agenda-day">
+                <div className="section-head-inline" style={{ marginBottom: 8 }}>
+                  <strong>{day.dateKey}</strong>
+                  <button
+                    type="button"
+                    className="button button-secondary button-small"
+                    onClick={() => {
+                      setQuickDateKey(day.dateKey);
+                      setQuickError(null);
+                    }}
+                  >
+                    <Plus size={13} /> {t("p17CalQuickAddBtn")}
+                  </button>
+                </div>
+                <div className="button-row">
+                  {day.items.map((item) => {
+                    const kindCls =
+                      item.kind === "POST_PLAN"
+                        ? "kind-post"
+                        : item.kind === "CRM_FOLLOWUP"
+                          ? "kind-crm"
+                          : "kind-event";
+                    return (
+                      <Link
+                        key={`${item.kind}-${item.id}`}
+                        href={item.href || "/app/promote?tab=audience"}
+                        className={`editorial-cal-chip ${kindCls}`}
+                      >
+                        {item.title}
+                        {item.subtitle ? ` · ${item.subtitle}` : ""}
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      ) : (
+        <>
+          <div className="editorial-cal-weekdays">
+            {weekdays.map((day) => (
+              <div key={day}>{day}</div>
+            ))}
+          </div>
+
+          <div className="editorial-cal-grid">
+            {monthData.cells.map((cell) => (
+              <div
+                key={cell.dateKey}
+                className={`editorial-cal-cell ${cell.inCurrentMonth ? "" : "is-outside"} ${cell.dateKey === todayKey ? "is-today" : ""}`}
+              >
+                <div className="editorial-cal-dayhead">
+                  <span className="editorial-cal-daynum">{cell.dayOfMonth}</span>
+                  <button
+                    type="button"
+                    className="editorial-cal-addbtn"
+                    title={t("p17CalQuickAddBtn")}
+                    aria-label={`${t("p17CalQuickAddBtn")} (${cell.dateKey})`}
+                    onClick={() => {
+                      setQuickDateKey(cell.dateKey);
+                      setQuickError(null);
+                    }}
+                    data-testid={`calendar-quick-add-${cell.dateKey}`}
+                  >
+                    +
+                  </button>
+                </div>
+                {cell.items.slice(0, 3).map((item) => {
+                  const kindCls =
+                    item.kind === "POST_PLAN"
+                      ? "kind-post"
+                      : item.kind === "CRM_FOLLOWUP"
+                        ? "kind-crm"
+                        : "kind-event";
+                  return (
+                    <Link
+                      key={`${item.kind}-${item.id}`}
+                      href={item.href || "/app/promote?tab=audience"}
+                      className={`editorial-cal-chip ${kindCls}`}
+                      title={item.subtitle ? `${item.title} — ${item.subtitle}` : item.title}
+                    >
+                      {item.title}
+                    </Link>
+                  );
+                })}
+                {cell.items.length > 3 && (
+                  <span className="muted-copy" style={{ fontSize: "0.66rem" }}>
+                    +{cell.items.length - 3}
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
+
+          {!calResource.loading && totalThisMonth === 0 && (
+            <p className="field-hint" style={{ marginTop: 10 }}>
+              {t("p16CalendarEmptyMonth")}
+            </p>
+          )}
+        </>
       )}
     </section>
   );
