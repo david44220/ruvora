@@ -1,6 +1,5 @@
 import "dotenv/config";
 import { expect, test } from "@playwright/test";
-import { en } from "../../src/i18n/messages";
 
 const DEMO_PASSWORD = process.env.DEMO_PASSWORD || "RuvoraDemo!2026";
 
@@ -34,9 +33,9 @@ test("Pass 18: Decluttered Multi-Panel Tabs, Partnership Availability, Profile E
     timeout: 15_000,
   });
 
-  // 3. Creator Mira Journey (`mira@ruvora.test`)
+  // 3. Creator Nora Journey (`nora@ruvora.test`)
   await page.goto("/login");
-  await page.locator('input[name="email"]').fill("mira@ruvora.test");
+  await page.locator('input[name="email"]').fill("nora@ruvora.test");
   await page.locator('input[name="password"]').fill(DEMO_PASSWORD);
   await page.locator("form button.button").first().click();
   await page.waitForURL("**/app", { timeout: 20_000 });
@@ -144,9 +143,9 @@ test("Pass 18: Decluttered Multi-Panel Tabs, Partnership Availability, Profile E
   }
 
   // 4. Advertiser Journey (`studio@ruvora.test`): Campaigns Focus & Status Filter, Creators Focus, Directory V2 & UGC Inbox V2
-  await page.goto("/app");
-  await page.getByRole("button", { name: en.logout }).click();
-  await page.waitForURL("**/login", { timeout: 15_000 });
+  await page.goto("/economy", { waitUntil: "networkidle" });
+  await page.context().clearCookies();
+  await page.goto("/login");
   await page.locator('input[name="email"]').fill("studio@ruvora.test");
   await page.locator('input[name="password"]').fill(DEMO_PASSWORD);
   await page.locator("form button.button").first().click();
@@ -169,8 +168,9 @@ test("Pass 18: Decluttered Multi-Panel Tabs, Partnership Availability, Profile E
   await page.locator('[data-testid="adv-creators-focus-all"]').click();
 
   // 5. Admin Journey (`admin@ruvora.test`): Distribution UTC Period Presets & Economic Rules Visual Diff & Safety Check
-  await page.getByRole("button", { name: en.logout }).click();
-  await page.waitForURL("**/login", { timeout: 15_000 });
+  await page.goto("/economy", { waitUntil: "networkidle" });
+  await page.context().clearCookies();
+  await page.goto("/login");
   await page.locator('input[name="email"]').fill("admin@ruvora.test");
   await page.locator('input[name="password"]').fill(DEMO_PASSWORD);
   await page.locator("form button.button").first().click();
