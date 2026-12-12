@@ -44,6 +44,7 @@ import { PublicBrandInquiryBox } from "./pass12-visibility";
 import { PublicRateCardSection, PublicSpotlightBanner } from "./pass13-creator";
 import { CreatorCompareBarAndModal, type ComparableCreatorItem } from "./pass15-public";
 import { XpLevelAvatarRing } from "./pass17-visual-ux";
+import { PartnershipAvailabilityPill } from "./pass18-clarity-crypto";
 import { useToast } from "./toast";
 
 function toComparableCreator(
@@ -71,6 +72,7 @@ export interface CreatorsDirectoryInitialFilters {
   category?: string;
   country?: string;
   platform?: string;
+  availability?: string;
   verified?: boolean;
   openToBrands?: boolean;
   hasRateCard?: boolean;
@@ -96,6 +98,7 @@ export function PublicCreatorsDirectory({
   const [category, setCategory] = useState(initialFilters?.category ?? "");
   const [country, setCountry] = useState(initialFilters?.country ?? "");
   const [platform, setPlatform] = useState(initialFilters?.platform ?? "");
+  const [availability, setAvailability] = useState(initialFilters?.availability ?? "");
   const [verified, setVerified] = useState(Boolean(initialFilters?.verified));
   const [openToBrands, setOpenToBrands] = useState(Boolean(initialFilters?.openToBrands));
   const [hasRateCard, setHasRateCard] = useState(Boolean(initialFilters?.hasRateCard));
@@ -118,6 +121,7 @@ export function PublicCreatorsDirectory({
       category: string;
       country: string;
       platform: string;
+      availability: string;
       verified: boolean;
       openToBrands: boolean;
       hasRateCard: boolean;
@@ -133,6 +137,7 @@ export function PublicCreatorsDirectory({
         category: filters.category,
         country: filters.country,
         platform: filters.platform,
+        availability: filters.availability,
         verified: filters.verified,
         openToBrands: filters.openToBrands,
         hasRateCard: filters.hasRateCard,
@@ -146,7 +151,17 @@ export function PublicCreatorsDirectory({
 
   function syncCompareUrl(items: ComparableCreatorItem[]) {
     syncCreatorsUrl(
-      { q, category, country, platform, verified, openToBrands, hasRateCard, sort },
+      {
+        q,
+        category,
+        country,
+        platform,
+        availability,
+        verified,
+        openToBrands,
+        hasRateCard,
+        sort,
+      },
       items,
     );
   }
@@ -154,7 +169,17 @@ export function PublicCreatorsDirectory({
   async function copySearchLink() {
     if (typeof window === "undefined") return;
     syncCreatorsUrl(
-      { q, category, country, platform, verified, openToBrands, hasRateCard, sort },
+      {
+        q,
+        category,
+        country,
+        platform,
+        availability,
+        verified,
+        openToBrands,
+        hasRateCard,
+        sort,
+      },
       compareItems,
     );
     try {
@@ -186,6 +211,7 @@ export function PublicCreatorsDirectory({
     category?: string;
     country?: string;
     platform?: string;
+    availability?: string;
     verified?: boolean;
     openToBrands?: boolean;
     hasRateCard?: boolean;
@@ -196,6 +222,7 @@ export function PublicCreatorsDirectory({
       category: overrides?.category ?? category,
       country: overrides?.country ?? country,
       platform: overrides?.platform ?? platform,
+      availability: overrides?.availability ?? availability,
       verified: overrides?.verified ?? verified,
       openToBrands: overrides?.openToBrands ?? openToBrands,
       hasRateCard: overrides?.hasRateCard ?? hasRateCard,
@@ -209,6 +236,7 @@ export function PublicCreatorsDirectory({
       if (next.category) sp.set("category", next.category);
       if (next.country) sp.set("country", next.country);
       if (next.platform) sp.set("platform", next.platform);
+      if (next.availability) sp.set("availability", next.availability);
       if (next.verified) sp.set("verified", "1");
       if (next.openToBrands) sp.set("openToBrands", "1");
       if (next.hasRateCard) sp.set("hasRateCard", "1");
@@ -231,6 +259,7 @@ export function PublicCreatorsDirectory({
     setCategory("");
     setCountry("");
     setPlatform("");
+    setAvailability("");
     setVerified(false);
     setOpenToBrands(false);
     setHasRateCard(false);
@@ -240,6 +269,7 @@ export function PublicCreatorsDirectory({
       category: "",
       country: "",
       platform: "",
+      availability: "",
       verified: false,
       openToBrands: false,
       hasRateCard: false,
@@ -325,6 +355,23 @@ export function PublicCreatorsDirectory({
                       {pl}
                     </option>
                   ))}
+                </select>
+              </label>
+              <label className="field">
+                <span className="sr-only">{t("p18AvailSectionTitle")}</span>
+                <select
+                  value={availability}
+                  onChange={(e) => {
+                    const nextAvail = e.target.value;
+                    setAvailability(nextAvail);
+                    void runQuery({ availability: nextAvail });
+                  }}
+                  data-testid="creators-filter-availability"
+                >
+                  <option value="">{t("p18AvailFilterAll")}</option>
+                  <option value="OPEN">{t("p18AvailStatusOPEN")}</option>
+                  <option value="LIMITED">{t("p18AvailStatusLIMITED")}</option>
+                  <option value="BOOKED">{t("p18AvailStatusBOOKED")}</option>
                 </select>
               </label>
               <label className="field">
@@ -450,7 +497,13 @@ export function PublicCreatorsDirectory({
                       <strong>{c.followers.toLocaleString(locale)}</strong> {t("followers")}
                     </span>
                     {c.brandInquiriesEnabled && (
-                      <span className="tag tag-verified">{t("p14CreatorsOpenBrandsTag")}</span>
+                      <>
+                        <span className="tag tag-verified">{t("p14CreatorsOpenBrandsTag")}</span>
+                        <PartnershipAvailabilityPill
+                          availability={c.partnershipAvailability}
+                          compact
+                        />
+                      </>
                     )}
                     {c.serviceOffersCount > 0 && (
                       <span className="tag">
@@ -597,6 +650,12 @@ export function PublicWebMediaKit({
                       <Flame size={13} />
                       {p.streakWeeks} {t("p8StreakWeekUnit")}
                     </span>
+                  )}
+                  {p.brandInquiriesEnabled && (
+                    <PartnershipAvailabilityPill
+                      availability={p.partnershipAvailability}
+                      showNote
+                    />
                   )}
                 </div>
               </div>
@@ -864,9 +923,10 @@ export function PublicCampaignShareReportView({
               type="button"
               className="button button-small button-secondary no-print"
               onClick={() => window.print()}
+              data-testid="public-report-print-btn"
             >
               <Printer size={14} />
-              {t("p14MediaKitPrintBtn")}
+              {t("p18ReportPrintBtn")}
             </button>
           </header>
 

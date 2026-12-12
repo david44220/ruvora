@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { ArrowUpRight, Pin, Trash2 } from "lucide-react";
 import { useLocale } from "@/i18n/provider";
+import type { MessageKey } from "@/i18n/messages";
 import { api } from "@/lib/api";
 import { useAction } from "@/lib/hooks";
 import { Empty, Notice } from "../ui";
@@ -17,6 +18,8 @@ export interface PromotePacksTabProps {
   onReload: () => void;
 }
 
+type PacksFocusMode = "all" | "collections" | "showcase" | "vanity";
+
 export default function PromotePacksTab({
   hub,
   activeShareLinkObj,
@@ -24,6 +27,7 @@ export default function PromotePacksTab({
 }: PromotePacksTabProps) {
   const { t, locale } = useLocale();
   const showcaseAction = useAction();
+  const [focus, setFocus] = useState<PacksFocusMode>("all");
   const [pinCampaignId, setPinCampaignId] = useState<string>("");
   const [collectionName, setCollectionName] = useState(
     locale === "fr" ? "Mes Bons Plans" : "My Picks",
@@ -58,6 +62,25 @@ export default function PromotePacksTab({
     if (res) onReload();
   }
 
+  const focusPills: { id: PacksFocusMode; key: MessageKey; badge?: number }[] = [
+    { id: "all", key: "p18PromotePacksFocusAll" },
+    {
+      id: "collections",
+      key: "p18PromotePacksFocusCollections",
+      badge: (hub.collections ?? []).length || undefined,
+    },
+    ...(hub.isCreatorEligible
+      ? [
+          {
+            id: "showcase" as const,
+            key: "p18PromotePacksFocusShowcase" as const,
+            badge: hub.showcase.length || undefined,
+          },
+        ]
+      : []),
+    { id: "vanity", key: "p18PromotePacksFocusVanity" },
+  ];
+
   return (
     <div
       id="promote-panel-packs"
@@ -65,21 +88,45 @@ export default function PromotePacksTab({
       aria-labelledby="promote-tab-packs"
       className="promote-stack"
     >
+      <div
+        className="tab-focus-subbar"
+        role="tablist"
+        aria-label={t("p18PromotePacksFocusAll")}
+        data-testid="promote-packs-focus-bar"
+      >
+        {focusPills.map((pill) => (
+          <button
+            key={pill.id}
+            type="button"
+            role="tab"
+            aria-selected={focus === pill.id}
+            className={`pill-btn ${focus === pill.id ? "is-active" : ""}`}
+            onClick={() => setFocus(pill.id)}
+            data-testid={`promote-packs-focus-${pill.id}`}
+          >
+            <span>{t(pill.key)}</span>
+            {typeof pill.badge === "number" && <span className="pill-tag">{pill.badge}</span>}
+          </button>
+        ))}
+      </div>
+
       {/* Shareable Multi-Offer Collections (/c/@handle/slug) + Embed iframe */}
-      <CollectionsManagerPanel
-        handle={hub.user.handle}
-        campaigns={hub.campaigns.map((c) => ({
-          id: c.id,
-          name: c.name,
-          objective: c.objective,
-          canParticipate: c.canParticipate,
-        }))}
-        collections={hub.collections ?? []}
-        onChanged={onReload}
-      />
+      {(focus === "all" || focus === "collections") && (
+        <CollectionsManagerPanel
+          handle={hub.user.handle}
+          campaigns={hub.campaigns.map((c) => ({
+            id: c.id,
+            name: c.name,
+            objective: c.objective,
+            canParticipate: c.canParticipate,
+          }))}
+          collections={hub.collections ?? []}
+          onChanged={onReload}
+        />
+      )}
 
       {/* Curated Public Showcase ("Mes Bons Plans" on /@handle) */}
-      {hub.isCreatorEligible && (
+      {hub.isCreatorEligible && (focus === "all" || focus === "showcase") && (
         <section className="panel promote-showcase">
           <div className="panel-header">
             <div>
@@ -181,11 +228,13 @@ export default function PromotePacksTab({
       )}
 
       {/* Vanity Short Link & Mobile Smart Offer Bridge */}
-      <VanityLinkCard
-        link={activeShareLinkObj}
-        origin={typeof window !== "undefined" ? window.location.origin : ""}
-        onSaved={onReload}
-      />
+      {(focus === "all" || focus === "vanity") && (
+        <VanityLinkCard
+          link={activeShareLinkObj}
+          origin={typeof window !== "undefined" ? window.location.origin : ""}
+          onSaved={onReload}
+        />
+      )}
     </div>
   );
 }

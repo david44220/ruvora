@@ -1,17 +1,6 @@
 "use client";
 import { useState, type ChangeEvent, type FormEvent } from "react";
-import {
-  ArrowUpRight,
-  Code2,
-  Copy,
-  FileText,
-  Mail,
-  Scale,
-  Send,
-  Sparkles,
-  Upload,
-  Wallet,
-} from "lucide-react";
+import { FileText, Mail, Scale, Send, Sparkles, Upload, Wallet } from "lucide-react";
 import { api, minorMoney } from "@/lib/api";
 import { useAction, useResource } from "@/lib/hooks";
 import type { Activity, User } from "@/lib/types";
@@ -20,6 +9,7 @@ import { Empty, Notice } from "./ui";
 import { UgcThreadDrawer } from "./pass10-advertiser-pro";
 import { PayoutProgressStepper } from "./pass13-wallet-events";
 import { UgcPreflightChecklistCard } from "./pass17-visual-ux";
+import { InteractiveProfileEmbedConfigurator } from "./pass18-clarity-crypto";
 
 interface PayoutItem {
   id: string;
@@ -193,49 +183,7 @@ export function WalletPayoutsAndStatementPanel({
 }
 
 export function EmbeddableWidgetCard({ handle }: { handle: string | null }) {
-  const { t } = useLocale();
-  const [copied, setCopied] = useState(false);
-  if (!handle) return null;
-  const origin = typeof window !== "undefined" ? window.location.origin : "";
-  const embedUrl = `${origin}/embed/${encodeURIComponent(handle)}`;
-  const snippet = `<iframe src="${embedUrl}" width="420" height="250" style="border:0;border-radius:18px;overflow:hidden" loading="lazy" title="Ruvora @${handle}"></iframe>`;
-
-  async function copyCode() {
-    try {
-      await navigator.clipboard.writeText(snippet);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2500);
-    } catch {
-      // Clipboard unavailable in restricted contexts
-    }
-  }
-
-  return (
-    <section className="panel admin-section">
-      <div className="panel-header">
-        <div>
-          <h3>{t("p5EmbedTitle")}</h3>
-          <p className="panel-description">{t("p5EmbedSubtitle")}</p>
-        </div>
-        <Code2 size={18} aria-hidden="true" />
-      </div>
-      <pre className="snippet-code">{snippet}</pre>
-      <div className="form-actions">
-        <button type="button" className="button button-secondary button-small" onClick={copyCode}>
-          <Copy size={14} aria-hidden="true" />{" "}
-          {copied ? t("p5EmbedCopied") : t("p5EmbedCopySnippet")}
-        </button>
-        <a
-          className="text-link"
-          href={`/embed/${encodeURIComponent(handle)}`}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          {t("p5EmbedPreview")} <ArrowUpRight size={14} aria-hidden="true" />
-        </a>
-      </div>
-    </section>
-  );
+  return <InteractiveProfileEmbedConfigurator handle={handle} />;
 }
 
 interface InvitationItem {

@@ -144,6 +144,7 @@ model User {
   brandInquiriesEnabled        Boolean              @default(true)
   spotlightBanner              Json?
   serviceOffers                Json?
+  partnershipAvailability      Json?
   notificationPrefs            Json?
   lastWeeklyDigestAt           DateTime?
   kycStatus                    String               @default("UNVERIFIED")

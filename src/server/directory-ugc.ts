@@ -6,6 +6,7 @@ import { safeUrl } from "./validation";
 import { computeReliabilityFromCounts } from "./risk";
 import { notifyUser } from "./notifications";
 import { resolveAdvertiserWorkspace } from "./workspaces";
+import { normalizePartnershipAvailability, type PartnershipAvailability } from "../lib/pass18";
 
 const inviteSchema = z
   .object({
@@ -44,9 +45,13 @@ export async function searchCreatorDirectory(
   user: User,
   filters: {
     city?: string;
+    country?: string;
     language?: string;
     platform?: string;
     category?: string;
+    availability?: string;
+    sort?: "followers" | "reliability";
+    campaignId?: string;
     minFollowers?: number;
     maxFollowers?: number;
     verifiedOnly?: boolean;
@@ -58,6 +63,7 @@ export async function searchCreatorDirectory(
 ) {
   const ws = await resolveAdvertiserWorkspace(user, filters.workspaceId, "VIEW");
   const limit = Math.min(Math.max(filters.limit ?? 20, 1), 50);
+  const countryUpper = filters.country?.trim().toUpperCase();
 
   const candidates = await db.user.findMany({
     where: {
@@ -73,6 +79,7 @@ export async function searchCreatorDirectory(
       },
       ...(filters.verifiedOnly ? { audienceStatus: "VERIFIED" } : {}),
       ...(filters.city ? { city: { contains: filters.city.trim(), mode: "insensitive" } } : {}),
+      ...(countryUpper && /^[A-Z]{2}$/.test(countryUpper) ? { country: countryUpper } : {}),
       ...(filters.category
         ? { category: { contains: filters.category.trim(), mode: "insensitive" } }
         : {}),
@@ -93,6 +100,7 @@ export async function searchCreatorDirectory(
       emailVerifiedAt: true,
       socialLinks: true,
       profileTheme: true,
+      partnershipAvailability: true,
     },
     orderBy: [{ followers: "desc" }, { id: "asc" }],
     take: limit * 3,
@@ -100,13 +108,31 @@ export async function searchCreatorDirectory(
   });
 
   const ids = candidates.map((c) => c.id);
-  const actCounts = ids.length
-    ? await db.activity.groupBy({
-        by: ["userId", "state"],
-        where: { userId: { in: ids } },
-        _count: { _all: true },
-      })
-    : [];
+  const [actCounts, existingInvites] = await Promise.all([
+    ids.length
+      ? db.activity.groupBy({
+          by: ["userId", "state"],
+          where: { userId: { in: ids } },
+          _count: { _all: true },
+        })
+      : Promise.resolve([]),
+    ids.length
+      ? db.campaignInvitation.findMany({
+          where: {
+            creatorId: { in: ids },
+            campaign: { advertiserId: ws.ownerId },
+          },
+          select: { creatorId: true, campaignId: true },
+        })
+      : Promise.resolve([]),
+  ]);
+
+  const invitedCampaignsMap = new Map<string, string[]>();
+  for (const inv of existingInvites) {
+    const arr = invitedCampaignsMap.get(inv.creatorId) ?? [];
+    if (!arr.includes(inv.campaignId)) arr.push(inv.campaignId);
+    invitedCampaignsMap.set(inv.creatorId, arr);
+  }
 
   const countMap = new Map<string, { validated: number; rejected: number; reversed: number }>();
   for (const row of actCounts) {
@@ -118,6 +144,7 @@ export async function searchCreatorDirectory(
   }
 
   const platformNeedle = filters.platform?.trim().toLowerCase();
+  const availFilter = filters.availability?.trim().toUpperCase();
   const minRel = filters.minReliability ?? 0;
 
   const filtered = candidates
@@ -134,9 +161,15 @@ export async function searchCreatorDirectory(
         ? (creator.socialLinks as { platform?: string; url?: string }[])
         : [];
       const platforms = socials.map((s) => String(s.platform ?? "").trim()).filter(Boolean);
+      const partnershipAvailability: PartnershipAvailability = normalizePartnershipAvailability(
+        creator.partnershipAvailability,
+      );
+      const invitedCampaignIds = invitedCampaignsMap.get(creator.id) ?? [];
       return {
         ...creator,
         platforms,
+        partnershipAvailability,
+        invitedCampaignIds,
         reliabilityScore: rel.reliabilityScore,
         trustTier: rel.tier,
         validatedCount: counts.validated,
@@ -147,8 +180,19 @@ export async function searchCreatorDirectory(
       if (platformNeedle && !item.platforms.some((p) => p.toLowerCase().includes(platformNeedle))) {
         return false;
       }
+      if (
+        availFilter &&
+        (availFilter === "OPEN" || availFilter === "LIMITED" || availFilter === "BOOKED") &&
+        item.partnershipAvailability.status !== availFilter
+      ) {
+        return false;
+      }
       return true;
     });
+
+  if (filters.sort === "reliability") {
+    filtered.sort((a, b) => b.reliabilityScore - a.reliabilityScore || b.followers - a.followers);
+  }
 
   const hasMore = filtered.length > limit;
   const page = hasMore ? filtered.slice(0, limit) : filtered;

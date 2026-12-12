@@ -17,7 +17,7 @@ import type { MessageKey } from "@/i18n/messages";
 import { api, minorMoney } from "@/lib/api";
 import { useAction, useResource } from "@/lib/hooks";
 import { encodeQr } from "@/lib/qr";
-import { buildReadyToPasteBioLine } from "@/lib/pass17";
+import { buildReadyToPasteBioLine, computeXpLevelProgress } from "@/lib/pass17";
 import type { Dashboard } from "@/lib/types";
 import { Eyebrow, Notice, Empty, Loading } from "./ui";
 import { PromoCodeRulesEditor } from "./pass10-advertiser-pro";
@@ -61,9 +61,10 @@ export function ReliabilityAndQuests({
   data: Dashboard;
   reload: () => Promise<void>;
 }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const questsRes = useResource<{ quests: QuestItem[]; totalQuestXp: number }>("/quests");
   const action = useAction();
+  const [questFilter, setQuestFilter] = useState<"all" | "todo" | "claimed">("all");
   const rel = data.reliability ?? {
     reliabilityScore: 75,
     tier: "EXPLORER" as const,
@@ -71,6 +72,17 @@ export function ReliabilityAndQuests({
     rejectedCount: 0,
     reversedCount: 0,
   };
+
+  const xpProg = computeXpLevelProgress(data.summary.xp ?? 0);
+  const xpRemaining = xpProg.xpToNextLevel;
+
+  const allQuests = questsRes.data?.quests ?? [];
+  const claimedQuests = allQuests.filter((q) => q.claimed);
+  const visibleQuests = allQuests.filter((q) => {
+    if (questFilter === "todo") return !q.claimed;
+    if (questFilter === "claimed") return q.claimed;
+    return true;
+  });
 
   async function claim(questCode: string) {
     const res = await action.run(
@@ -83,88 +95,152 @@ export function ReliabilityAndQuests({
   }
 
   return (
-    <div className="dashboard-grid pass04-grid">
-      <section className="panel trust-tier-card">
-        <div className="panel-header">
+    <>
+      <section className="xp-growth-banner" data-testid="xp-level-progress-banner">
+        <Eyebrow>{t("p18XpBannerEyebrow")}</Eyebrow>
+        <div className="xp-growth-head">
           <div>
-            <Eyebrow>{t("p4ReliabilityTitle")}</Eyebrow>
-            <h3>{t(`p4Tier${rel.tier}` as MessageKey)}</h3>
+            <h3 style={{ margin: 0 }}>
+              {t("p18XpBannerLevel").replace("{level}", String(xpProg.level))} ·{" "}
+              {xpProg.totalXp.toLocaleString(locale)} XP
+            </h3>
+            <small className="field-hint">
+              {t("p18XpBannerNext")
+                .replace("{remaining}", xpRemaining.toLocaleString(locale))
+                .replace("{next}", String(xpProg.level + 1))}
+            </small>
           </div>
-          <span className={`tier-pill tier-${rel.tier.toLowerCase()}`}>
-            <Award size={14} />
-            {rel.reliabilityScore}%
-          </span>
+          <span className="xp-pill">{xpProg.progressPct}%</span>
         </div>
-        <div className="progress-track" aria-label={t("p4ReliabilityScore")}>
-          <span style={{ width: `${Math.min(100, Math.max(0, rel.reliabilityScore))}%` }} />
+        <div className="progress-track" aria-label={t("p18XpBannerEyebrow")}>
+          <span style={{ width: `${Math.min(100, Math.max(4, xpProg.progressPct))}%` }} />
         </div>
-        <dl className="mini-metrics">
-          <div>
-            <dt>{t("p2Validated")}</dt>
-            <dd>{rel.validatedCount}</dd>
-          </div>
-          <div>
-            <dt>{t("p2Rejected")}</dt>
-            <dd>{rel.rejectedCount}</dd>
-          </div>
-          <div>
-            <dt>{t("statusREVERSED")}</dt>
-            <dd>{rel.reversedCount}</dd>
-          </div>
-        </dl>
-        <p className="field-hint">{t("p4ReliabilityHint")}</p>
+
+        <div className="xp-badges-gallery" data-testid="xp-badges-gallery">
+          <small className="field-hint" style={{ width: "100%" }}>
+            {t("p18BadgesEarnedTitle")} ({claimedQuests.length}/{allQuests.length || 0})
+          </small>
+          {claimedQuests.length === 0 ? (
+            <small className="field-hint">{t("p18BadgesEarnedEmpty")}</small>
+          ) : (
+            claimedQuests.map((badge) => (
+              <span className="verified-badge" key={badge.code}>
+                <BadgeCheck size={13} /> {t(badge.titleKey as MessageKey)}
+              </span>
+            ))
+          )}
+        </div>
       </section>
 
-      <section className="panel quests-panel">
-        <div className="panel-header">
-          <div>
-            <Eyebrow>{t("p4QuestsTitle")}</Eyebrow>
-            <h3>{t("p4QuestsSubtitle")}</h3>
+      <div className="dashboard-grid pass04-grid">
+        <section className="panel trust-tier-card">
+          <div className="panel-header">
+            <div>
+              <Eyebrow>{t("p4ReliabilityTitle")}</Eyebrow>
+              <h3>{t(`p4Tier${rel.tier}` as MessageKey)}</h3>
+            </div>
+            <span className={`tier-pill tier-${rel.tier.toLowerCase()}`}>
+              <Award size={14} />
+              {rel.reliabilityScore}%
+            </span>
           </div>
-          <Sparkles size={18} />
-        </div>
-        {questsRes.loading ? (
-          <Loading />
-        ) : (
-          <div className="quest-list">
-            {(questsRes.data?.quests ?? []).map((q) => (
-              <div className={`quest-row ${q.claimed ? "quest-claimed" : ""}`} key={q.code}>
-                <div className="quest-copy">
-                  <strong>{t(q.titleKey as MessageKey)}</strong>
-                  <small>{t(q.descriptionKey as MessageKey)}</small>
-                </div>
-                <div className="quest-action">
-                  <span className="xp-pill">+{q.xpAwarded} XP</span>
-                  {q.claimed ? (
-                    <span className="quest-done">
-                      <Check size={13} />
-                      {t("p4QuestClaimed")}
-                    </span>
-                  ) : q.completed ? (
-                    <button
-                      type="button"
-                      className="button button-small"
-                      disabled={action.busy}
-                      onClick={() => void claim(q.code)}
-                    >
-                      {t("p4QuestClaim")}
-                    </button>
-                  ) : (
-                    <Link className="text-link" href={q.href}>
-                      {t("p4QuestInProgress")}
-                    </Link>
-                  )}
-                </div>
-              </div>
+          <div className="progress-track" aria-label={t("p4ReliabilityScore")}>
+            <span style={{ width: `${Math.min(100, Math.max(0, rel.reliabilityScore))}%` }} />
+          </div>
+          <dl className="mini-metrics">
+            <div>
+              <dt>{t("p2Validated")}</dt>
+              <dd>{rel.validatedCount}</dd>
+            </div>
+            <div>
+              <dt>{t("p2Rejected")}</dt>
+              <dd>{rel.rejectedCount}</dd>
+            </div>
+            <div>
+              <dt>{t("statusREVERSED")}</dt>
+              <dd>{rel.reversedCount}</dd>
+            </div>
+          </dl>
+          <p className="field-hint">{t("p4ReliabilityHint")}</p>
+        </section>
+
+        <section className="panel quests-panel">
+          <div className="panel-header">
+            <div>
+              <Eyebrow>{t("p4QuestsTitle")}</Eyebrow>
+              <h3>{t("p4QuestsSubtitle")}</h3>
+            </div>
+            <Sparkles size={18} />
+          </div>
+          <div className="pill-row" style={{ marginBottom: 12 }} data-testid="quest-filter-bar">
+            {(
+              [
+                { id: "all", key: "p18QuestFilterAll", count: allQuests.length },
+                {
+                  id: "todo",
+                  key: "p18QuestFilterTodo",
+                  count: allQuests.length - claimedQuests.length,
+                },
+                { id: "claimed", key: "p18QuestFilterClaimed", count: claimedQuests.length },
+              ] as const
+            ).map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                className={`pill-btn ${questFilter === f.id ? "is-active" : ""}`}
+                onClick={() => setQuestFilter(f.id)}
+                data-testid={`quest-filter-${f.id}`}
+              >
+                <span>{t(f.key)}</span>
+                <span className="pill-tag">{f.count}</span>
+              </button>
             ))}
           </div>
-        )}
-        {action.notice && <Notice message={action.notice} error={action.failed} />}
-        <p className="field-hint" style={{ marginTop: 12 }}>
-          {t("p4QuestXpOnlyNote")}
-        </p>
-      </section>
-    </div>
+          {questsRes.loading ? (
+            <Loading />
+          ) : !visibleQuests.length ? (
+            <Empty>{t("noRecords")}</Empty>
+          ) : (
+            <div className="quest-list">
+              {visibleQuests.map((q) => (
+                <div className={`quest-row ${q.claimed ? "quest-claimed" : ""}`} key={q.code}>
+                  <div className="quest-copy">
+                    <strong>{t(q.titleKey as MessageKey)}</strong>
+                    <small>{t(q.descriptionKey as MessageKey)}</small>
+                  </div>
+                  <div className="quest-action">
+                    <span className="xp-pill">+{q.xpAwarded} XP</span>
+                    {q.claimed ? (
+                      <span className="quest-done">
+                        <Check size={13} />
+                        {t("p4QuestClaimed")}
+                      </span>
+                    ) : q.completed ? (
+                      <button
+                        type="button"
+                        className="button button-small"
+                        disabled={action.busy}
+                        onClick={() => void claim(q.code)}
+                      >
+                        {t("p4QuestClaim")}
+                      </button>
+                    ) : (
+                      <Link className="text-link" href={q.href}>
+                        {t("p4QuestInProgress")}
+                      </Link>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          {action.notice && <Notice message={action.notice} error={action.failed} />}
+          <p className="field-hint" style={{ marginTop: 12 }}>
+            {t("p4QuestXpOnlyNote")}
+          </p>
+        </section>
+      </div>
+    </>
   );
 }
 

@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
+  ArrowDown,
   ArrowLeft,
+  ArrowUp,
   ArrowUpRight,
   Award,
   BadgeCheck,
@@ -27,6 +29,7 @@ import type { MessageKey } from "@/i18n/messages";
 import { api } from "@/lib/api";
 import { useAction } from "@/lib/hooks";
 import { COLLECTION_THEMES, slugifyCollectionTitle, type CollectionTheme } from "@/lib/collections";
+import { buildDuplicatedPackDraft, movePickedCampaignOrder } from "@/lib/pass18";
 import type { PublicCollectionData } from "@/server/collections";
 import { AvatarBadge, Empty, Eyebrow, Footer, Notice, Orb, PublicNav } from "./ui";
 import { ShareQrModalButton } from "./pass12-visibility";
@@ -551,22 +554,56 @@ export function CollectionsManagerPanel({
           </div>
 
           {pickedIds.length > 0 && (
-            <div className="form-grid">
-              {pickedIds.map((cid) => {
+            <div className="form-stack">
+              {pickedIds.map((cid, idx) => {
                 const camp = eligibleCampaigns.find((c) => c.id === cid);
                 if (!camp) return null;
                 return (
-                  <label key={cid} className="field">
-                    {camp.name}
-                    <input
-                      value={notesByCampaign[cid] ?? ""}
-                      onChange={(e) =>
-                        setNotesByCampaign((prev) => ({ ...prev, [cid]: e.target.value }))
-                      }
-                      placeholder={t("p9CollectionNotePlaceholder")}
-                      maxLength={220}
-                    />
-                  </label>
+                  <div key={cid} className="pack-picked-offer-row">
+                    <label className="field">
+                      <span>
+                        #{idx + 1} · {camp.name}
+                      </span>
+                      <input
+                        value={notesByCampaign[cid] ?? ""}
+                        onChange={(e) =>
+                          setNotesByCampaign((prev) => ({ ...prev, [cid]: e.target.value }))
+                        }
+                        placeholder={t("p9CollectionNotePlaceholder")}
+                        maxLength={220}
+                      />
+                    </label>
+                    {pickedIds.length > 1 && (
+                      <div className="pack-order-btns">
+                        <button
+                          type="button"
+                          className="button button-small button-secondary"
+                          disabled={idx === 0}
+                          title={t("p18PackOrderUp")}
+                          aria-label={t("p18PackOrderUp")}
+                          onClick={() =>
+                            setPickedIds((prev) => movePickedCampaignOrder(prev, idx, "up"))
+                          }
+                          data-testid={`pack-offer-up-${idx}`}
+                        >
+                          <ArrowUp size={13} />
+                        </button>
+                        <button
+                          type="button"
+                          className="button button-small button-secondary"
+                          disabled={idx === pickedIds.length - 1}
+                          title={t("p18PackOrderDown")}
+                          aria-label={t("p18PackOrderDown")}
+                          onClick={() =>
+                            setPickedIds((prev) => movePickedCampaignOrder(prev, idx, "down"))
+                          }
+                          data-testid={`pack-offer-down-${idx}`}
+                        >
+                          <ArrowDown size={13} />
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 );
               })}
             </div>
@@ -637,6 +674,44 @@ export function CollectionsManagerPanel({
                     </button>
                   </>
                 )}
+                <button
+                  type="button"
+                  className="button button-small button-secondary"
+                  onClick={() => {
+                    const draft = buildDuplicatedPackDraft(
+                      {
+                        slug: col.slug,
+                        title: col.title,
+                        description: col.description,
+                        theme: col.theme,
+                        items: col.items.map((it) => ({
+                          campaignId: it.campaignId,
+                          creatorNote: it.creatorNote,
+                        })),
+                      },
+                      collections.map((c) => c.slug),
+                      locale,
+                    );
+                    setTitle(draft.title);
+                    setSlug(draft.slug);
+                    setDescription(draft.description);
+                    setTheme(
+                      (COLLECTION_THEMES as readonly string[]).includes(draft.theme)
+                        ? (draft.theme as CollectionTheme)
+                        : "obsidian",
+                    );
+                    setPublished(draft.published);
+                    setPickedIds(
+                      draft.pickedIds.filter((cid) => eligibleCampaigns.some((c) => c.id === cid)),
+                    );
+                    setNotesByCampaign(draft.notesByCampaign);
+                    showToast(t("p18PackDuplicatedToast"), "success");
+                  }}
+                  data-testid={`duplicate-pack-${col.slug}`}
+                >
+                  <Copy size={13} />
+                  {t("p18PackDuplicateBtn")}
+                </button>
                 {handle && (
                   <>
                     <button

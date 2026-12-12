@@ -8,10 +8,12 @@ export const dynamic = "force-dynamic";
 
 export default async function EmbedProfilePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ handle: string }>;
+  searchParams: Promise<{ theme?: string; limit?: string; packs?: string }>;
 }) {
-  const { handle } = await params;
+  const [{ handle }, sp] = await Promise.all([params, searchParams]);
   const cleanHandle = handle.replace(/^@/, "").toLowerCase();
   let data: Awaited<ReturnType<typeof getPublicProfile>>;
   try {
@@ -21,9 +23,17 @@ export default async function EmbedProfilePage({
   }
   const locale = (await cookies()).get("ruvora_locale")?.value === "fr" ? "fr" : "en";
   const m = messages[locale];
-  const { profile, opportunities } = data;
-  const theme = profile.profileTheme || "obsidian";
-  const topPromo = opportunities.find((o) => o.promoCode);
+  const { profile, opportunities, collections } = data;
+
+  const requestedTheme = sp.theme?.trim().toLowerCase();
+  const theme =
+    requestedTheme === "obsidian" || requestedTheme === "champagne" || requestedTheme === "light"
+      ? requestedTheme
+      : profile.profileTheme || "obsidian";
+
+  const parsedLimit = sp.limit !== undefined && /^[0-3]$/.test(sp.limit) ? Number(sp.limit) : 1;
+  const visibleOffers = opportunities.slice(0, parsedLimit);
+  const showPacks = sp.packs === "1" && collections.length > 0;
 
   return (
     <main className="embed-shell" data-theme={theme}>
@@ -44,12 +54,18 @@ export default async function EmbedProfilePage({
             : ""}
         </p>
         {profile.bio && <p className="embed-bio">{profile.bio}</p>}
-        {topPromo && topPromo.promoCode && (
-          <div className="promo-inline-pill">
-            <span>{topPromo.name}</span>
-            <code>{topPromo.promoCode}</code>
+
+        {visibleOffers.length > 0 && (
+          <div className="embed-offers-list">
+            {visibleOffers.map((offer) => (
+              <div className="promo-inline-pill" key={offer.id}>
+                <span>{offer.name}</span>
+                {offer.promoCode ? <code>{offer.promoCode}</code> : <small>↗</small>}
+              </div>
+            ))}
           </div>
         )}
+
         <div className="embed-actions">
           <Link
             href={`/@${profile.handle}`}
@@ -59,6 +75,16 @@ export default async function EmbedProfilePage({
           >
             {m.p5EmbedVisitProfile} ↗
           </Link>
+          {showPacks && collections[0] && (
+            <Link
+              href={collections[0].url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="button button-small button-secondary"
+            >
+              {collections[0].title} ({collections[0].itemCount}) ↗
+            </Link>
+          )}
           {data.referralEntry && (
             <Link
               href={data.referralEntry.url}

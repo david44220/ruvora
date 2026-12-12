@@ -228,6 +228,7 @@ import {
   getUnifiedEditorialCalendar,
 } from "./pass16";
 import { exportPersonalSecurityActivity, listAdminAudienceVerifications } from "./pass17";
+import { exportVerifiableLedgerReceipt } from "./pass18";
 export async function readJson(request: Request): Promise<unknown> {
   assert(
     request.headers.get("content-type")?.split(";")[0] === "application/json",
@@ -352,6 +353,7 @@ export async function handleApi(request: NextRequest, path: string[]) {
             category: sp.get("category") || undefined,
             country: sp.get("country") || undefined,
             platform: sp.get("platform") || undefined,
+            availability: sp.get("availability") || undefined,
             verified: sp.get("verified") || undefined,
             openToBrands: sp.get("openToBrands") || undefined,
             hasRateCard: sp.get("hasRateCard") || undefined,
@@ -521,6 +523,27 @@ export async function handleApi(request: NextRequest, path: string[]) {
             "cache-control": "private, no-store",
             "x-content-type-options": "nosniff",
             "x-content-sha256": exported.sha256,
+            "x-request-id": requestId,
+          },
+        });
+      }
+      if (
+        path[0] === "wallet" &&
+        path[1] === "ledger" &&
+        path.length === 4 &&
+        path[3] === "receipt"
+      ) {
+        await limitRate("ledger-receipt-ip", ip, 30, 60);
+        const receipt = await exportVerifiableLedgerReceipt(await requireUser(), path[2]!);
+        return new NextResponse(receipt.body, {
+          status: 200,
+          headers: {
+            "content-type": "application/json; charset=utf-8",
+            "content-disposition": `attachment; filename="${receipt.filename}"`,
+            "cache-control": "private, no-store",
+            "x-content-type-options": "nosniff",
+            "x-content-sha256": receipt.rawBodySha256,
+            "x-canonical-payload-sha256": receipt.canonicalPayloadSha256,
             "x-request-id": requestId,
           },
         });
@@ -699,12 +722,17 @@ export async function handleApi(request: NextRequest, path: string[]) {
           const v = sp.get(k);
           return v && /^\d+$/.test(v) ? Number(v) : undefined;
         };
+        const rawSort = sp.get("sort");
         return response(
           await searchCreatorDirectory(user, {
             city: sp.get("city") || undefined,
+            country: sp.get("country") || undefined,
             language: sp.get("language") || undefined,
             platform: sp.get("platform") || undefined,
             category: sp.get("category") || undefined,
+            availability: sp.get("availability") || undefined,
+            sort: rawSort === "reliability" ? "reliability" : "followers",
+            campaignId: sp.get("campaignId") || undefined,
             minFollowers: num("minFollowers"),
             maxFollowers: num("maxFollowers"),
             verifiedOnly: sp.get("verifiedOnly") === "true",

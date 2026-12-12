@@ -590,6 +590,7 @@ export function buildCreatorCompareCsv(
 // ============================================================================
 
 export type LedgerKindFilter = "ALL" | "DISTRIBUTION" | "PRIZE" | "DEPOSIT" | "PAYOUT" | "OTHER";
+export type LedgerDirectionFilter = "ALL" | "CREDIT" | "DEBIT";
 export type LedgerSortMode = "date_desc" | "date_asc" | "amount_desc" | "amount_asc";
 
 export function classifyLedgerKind(
@@ -615,6 +616,7 @@ export function filterSortPaginateLedger<
   opts: {
     query?: string;
     kind?: LedgerKindFilter;
+    direction?: LedgerDirectionFilter;
     sort?: LedgerSortMode;
     page?: number;
     pageSize?: number;
@@ -627,14 +629,17 @@ export function filterSortPaginateLedger<
 } {
   const needle = (opts.query || "").trim().toLowerCase();
   const kind = opts.kind || "ALL";
+  const direction = opts.direction || "ALL";
   const sort = opts.sort || "date_desc";
   const pageSize = Math.max(1, Math.min(100, opts.pageSize ?? 10));
 
   const filtered = entries.filter((entry) => {
     if (kind !== "ALL" && classifyLedgerKind(entry.transaction.kind) !== kind) return false;
+    if (direction === "CREDIT" && BigInt(entry.amountMinor) <= 0n) return false;
+    if (direction === "DEBIT" && BigInt(entry.amountMinor) >= 0n) return false;
     if (!needle) return true;
     const hay =
-      `${entry.transaction.description || ""} ${entry.transaction.kind || ""} ${entry.transaction.reference || ""} ${entry.transaction.id}`.toLowerCase();
+      `${entry.transaction.description || ""} ${entry.transaction.kind || ""} ${entry.transaction.reference || ""} ${entry.transaction.id} ${entry.id}`.toLowerCase();
     return hay.includes(needle);
   });
 
