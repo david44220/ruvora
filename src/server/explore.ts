@@ -6,6 +6,7 @@ import { normalizeSmartRouting } from "../lib/smart-routing";
 import { userAvatarUrl } from "./avatars";
 import { isSpotlightActive, normalizeServiceOffers, normalizeSpotlightBanner } from "../lib/pass13";
 import { computeReachBudgetEstimate, type ReachBudgetEstimateResult } from "../lib/pass14";
+import { normalizePartnershipAvailability, type PartnershipAvailability } from "../lib/pass18";
 
 const exploreQuerySchema = z.object({
   q: z.string().trim().max(80).optional(),
@@ -596,6 +597,7 @@ export interface PublicCreatorDirectoryItem {
   avatarUrl: string | null;
   socialPlatforms: string[];
   brandInquiriesEnabled: boolean;
+  partnershipAvailability?: PartnershipAvailability;
   serviceOffersCount: number;
   serviceOffersPreview: { title: string; platform: string; indicativePriceLabel: string }[];
   hasSpotlight: boolean;
@@ -625,6 +627,7 @@ export async function getPublicCreatorsDirectory(
   const catLower = (rawFilters.category ?? "").trim().toLowerCase();
   const countryUpper = (rawFilters.country ?? "").trim().toUpperCase();
   const platLower = (rawFilters.platform ?? "").trim().toLowerCase();
+  const availUpper = (rawFilters.availability ?? "").trim().toUpperCase();
   const verifiedOnly = rawFilters.verified === "1" || rawFilters.verified === "true";
   const openToBrandsOnly = rawFilters.openToBrands === "1" || rawFilters.openToBrands === "true";
   const hasRateCardOnly = rawFilters.hasRateCard === "1" || rawFilters.hasRateCard === "true";
@@ -657,6 +660,7 @@ export async function getPublicCreatorsDirectory(
       brandInquiriesEnabled: true,
       serviceOffers: true,
       spotlightBanner: true,
+      partnershipAvailability: true,
       updatedAt: true,
       isDemo: true,
       _count: { select: { showcaseItems: { where: { pinned: true } } } },
@@ -680,6 +684,7 @@ export async function getPublicCreatorsDirectory(
     const uniquePlatforms = [...new Set(socials)];
     const offers = normalizeServiceOffers(u.serviceOffers);
     const spotlight = normalizeSpotlightBanner(u.spotlightBanner);
+    const availability = normalizePartnershipAvailability(u.partnershipAvailability);
 
     if (u.category) allCategories.add(u.category);
     if (u.country) allCountries.add(u.country);
@@ -688,6 +693,13 @@ export async function getPublicCreatorsDirectory(
     if (verifiedOnly && u.audienceStatus !== "VERIFIED") continue;
     if (openToBrandsOnly && !u.brandInquiriesEnabled) continue;
     if (hasRateCardOnly && offers.length === 0) continue;
+    if (
+      availUpper &&
+      (availUpper === "OPEN" || availUpper === "LIMITED" || availUpper === "BOOKED") &&
+      availability.status !== availUpper
+    ) {
+      continue;
+    }
     if (countryUpper && /^[A-Z]{2}$/.test(countryUpper) && u.country !== countryUpper) continue;
     if (catLower && u.category.toLowerCase() !== catLower) continue;
     if (platLower && !uniquePlatforms.some((p) => p.toLowerCase() === platLower)) continue;
@@ -716,6 +728,7 @@ export async function getPublicCreatorsDirectory(
       avatarUrl: userAvatarUrl(u.handle, u.avatarStorageKey),
       socialPlatforms: uniquePlatforms,
       brandInquiriesEnabled: u.brandInquiriesEnabled,
+      partnershipAvailability: availability,
       serviceOffersCount: offers.length,
       serviceOffersPreview: offers.slice(0, 2).map((o) => ({
         title: o.title,

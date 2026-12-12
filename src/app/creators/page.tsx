@@ -33,6 +33,7 @@ export default async function CreatorsDirectoryPage({
     category?: string | string[];
     country?: string | string[];
     platform?: string | string[];
+    availability?: string | string[];
     verified?: string | string[];
     openToBrands?: string | string[];
     hasRateCard?: string | string[];
@@ -47,6 +48,7 @@ export default async function CreatorsDirectoryPage({
     category: str(sp.category),
     country: str(sp.country),
     platform: str(sp.platform),
+    availability: str(sp.availability),
     verified: str(sp.verified),
     openToBrands: str(sp.openToBrands),
     hasRateCard: str(sp.hasRateCard),
@@ -92,6 +94,7 @@ export default async function CreatorsDirectoryPage({
           category: rawFilters.category,
           country: rawFilters.country,
           platform: rawFilters.platform,
+          availability: rawFilters.availability,
           verified: rawFilters.verified === "1" || rawFilters.verified === "true",
           openToBrands: rawFilters.openToBrands === "1" || rawFilters.openToBrands === "true",
           hasRateCard: rawFilters.hasRateCard === "1" || rawFilters.hasRateCard === "true",

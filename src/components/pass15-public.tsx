@@ -34,6 +34,10 @@ import { serializeDirectoryQuery } from "@/lib/pass17";
 import type { PublicPacksDirectoryData, PublicTrustMetrics } from "@/server/pass15";
 import { AvatarBadge, ButtonLink, Empty, Eyebrow, Footer, Orb, PublicNav } from "./ui";
 import { EconomyLifecycleFlowCard } from "./pass16-clarity";
+import {
+  FourSystemsSeparationExplorerCard,
+  OfflineSha256VerifierCard,
+} from "./pass18-clarity-crypto";
 import { useToast } from "./toast";
 
 // ============================================================================
@@ -264,6 +268,12 @@ export function PublicEconomyTrustCenter({ metrics }: { metrics: PublicTrustMetr
             </p>
           </div>
         </section>
+
+        {/* Interactive 4-System Separation Explorer (Pass 18) */}
+        <FourSystemsSeparationExplorerCard />
+
+        {/* Browser-Only WebCrypto Offline SHA-256 Receipt & Archive Verifier (Pass 18) */}
+        <OfflineSha256VerifierCard />
 
         {/* Structured FAQ */}
         <section className="wrap" style={{ marginBottom: 40 }}>

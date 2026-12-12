@@ -33,6 +33,7 @@ import { PromoQrBox } from "../pass04-creator";
 import { VideoScriptAndCarouselPanel } from "../pass09-studio";
 import { SocialOgPreviewCard } from "../pass12-visibility";
 import { LegalDisclosureAssistant } from "../pass16-clarity";
+import { InteractiveProfileEmbedConfigurator } from "../pass18-clarity-crypto";
 import { useToast } from "../toast";
 import { MATCH_REASON_LABELS, type PromoteCampaignItem, type PromoteHubData } from "./types";
 
@@ -620,6 +621,47 @@ export default function PromoteStudioTab({
               </div>
             </div>
 
+            <div style={{ marginBottom: 14 }}>
+              <p className="field-section-title" style={{ marginBottom: 6 }}>
+                {t("p18VisualStripTitle")}
+              </p>
+              <p className="field-hint" style={{ marginBottom: 10 }}>
+                {t("p18VisualStripHint")}
+              </p>
+              <div className="visual-format-mini-strip" data-testid="visual-format-mini-strip">
+                {(
+                  [
+                    ["story", "p6FormatStory"],
+                    ["square", "p6FormatSquare"],
+                    ["banner", "p6FormatBanner"],
+                  ] as const
+                ).map(([fmt, labelKey]) => {
+                  const thumbUrl = cardPreviewUrl.replace(
+                    /format=(story|square|banner)/,
+                    `format=${fmt}`,
+                  );
+                  return (
+                    <button
+                      key={fmt}
+                      type="button"
+                      className={`visual-format-thumb-btn ${cardFormat === fmt ? "is-active" : ""}`}
+                      onClick={() => setCardFormat(fmt)}
+                      data-testid={`visual-thumb-${fmt}`}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element -- Dynamic server PNG card thumbnail */}
+                      <img
+                        src={thumbUrl}
+                        alt={t(labelKey)}
+                        className="visual-format-thumb-img"
+                        loading="lazy"
+                      />
+                      <small>{t(labelKey)}</small>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             <div className="promote-card-preview-wrap">
               {/* eslint-disable-next-line @next/next/no-img-element -- Live dynamic server-rendered PNG card */}
               <img
@@ -657,6 +699,9 @@ export default function PromoteStudioTab({
           campaign={activeCampaign}
           shareUrl={absoluteShareUrl || null}
         />
+
+        {/* Interactive Profile Embed Widget Configurator (/embed/[handle]) */}
+        <InteractiveProfileEmbedConfigurator handle={hub.user.handle} />
       </div>
 
       {/* Sponsored Event Social Promotion Kit */}

@@ -1,0 +1,438 @@
+/* ============================================================================
+ * Pass 18 — UI Clarity & Decluttering, Partnership Availability, Profile Embed
+ * Configurator, WebCrypto SHA-256 Verifier, 4-System Explorer, Economic Rules
+ * Diff Inspector & Extended @media print Styles
+ * ============================================================================ */
+
+/* 1. Creator Partnership Availability Pill */
+.avail-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.2;
+  border: 1px solid rgba(237, 189, 137, 0.24);
+  background: rgba(20, 17, 15, 0.78);
+  color: var(--cream, #f4f0e8);
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+
+.avail-pill.is-compact {
+  padding: 3px 9px;
+  font-size: 0.73rem;
+}
+
+.avail-pill .avail-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+}
+
+.avail-pill.avail-open {
+  border-color: rgba(110, 220, 165, 0.36);
+  background: rgba(24, 58, 42, 0.42);
+}
+
+.avail-pill.avail-open .avail-dot {
+  background: #6edca5;
+  box-shadow: 0 0 8px rgba(110, 220, 165, 0.65);
+}
+
+.avail-pill.avail-limited {
+  border-color: rgba(237, 189, 137, 0.45);
+  background: rgba(68, 48, 24, 0.44);
+}
+
+.avail-pill.avail-limited .avail-dot {
+  background: #edbd89;
+  box-shadow: 0 0 8px rgba(237, 189, 137, 0.65);
+}
+
+.avail-pill.avail-booked {
+  border-color: rgba(214, 130, 130, 0.36);
+  background: rgba(62, 26, 26, 0.42);
+}
+
+.avail-pill.avail-booked .avail-dot {
+  background: #e28f8f;
+}
+
+.avail-pill .avail-month,
+.avail-pill .avail-note {
+  font-weight: 400;
+  opacity: 0.88;
+}
+
+/* 2. Multi-Panel Tab Focus Sub-Bars & Zero-Overflow Grid Discipline */
+.tab-focus-subbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: rgba(20, 17, 15, 0.72);
+  border: 1px solid rgba(237, 189, 137, 0.16);
+}
+
+.tab-focus-group,
+.promote-stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  min-width: 0;
+}
+
+.campaigns-filter-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: rgba(20, 17, 15, 0.72);
+  border: 1px solid rgba(237, 189, 137, 0.16);
+}
+
+.campaigns-filter-search {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.campaigns-filter-search input {
+  width: 100%;
+}
+
+/* 3. Visual /embed/[handle] Configurator & Light Theme Variant + 3-Format Mini Strip */
+.embed-config-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+  margin-bottom: 14px;
+  min-width: 0;
+}
+
+.embed-config-checks {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  justify-content: center;
+}
+
+.embed-shell[data-theme="light"] {
+  background: #f6f2ea;
+  color: #161311;
+}
+
+.embed-shell[data-theme="light"] .embed-card {
+  background: #ffffff;
+  color: #161311;
+  border-color: rgba(180, 136, 86, 0.35);
+  box-shadow: 0 10px 28px rgba(20, 17, 15, 0.08);
+}
+
+.embed-shell[data-theme="light"] .embed-meta,
+.embed-shell[data-theme="light"] .embed-bio {
+  color: #4f463e;
+}
+
+.embed-shell[data-theme="light"] .promo-inline-pill {
+  background: #faf5eb;
+  border: 1px solid rgba(164, 110, 52, 0.34);
+  color: #1b1713;
+}
+
+.embed-shell[data-theme="light"] .promo-inline-pill small,
+.embed-shell[data-theme="light"] .promo-inline-pill code {
+  color: #8a5a24;
+}
+
+.embed-shell[data-theme="light"] .button-secondary {
+  background: #f4ede0;
+  color: #1b1713;
+  border: 1px solid rgba(130, 92, 48, 0.3);
+}
+
+.availability-fieldset legend {
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--gold, #edbd89);
+  font-weight: 700;
+}
+
+.embed-offers-list {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 12px;
+}
+
+.visual-format-mini-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+  min-width: 0;
+}
+
+.visual-format-thumb-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 14px;
+  border: 1px solid rgba(237, 189, 137, 0.18);
+  background: rgba(15, 13, 11, 0.72);
+  color: inherit;
+  cursor: pointer;
+  transition:
+    border-color 160ms ease,
+    transform 160ms ease;
+}
+
+.visual-format-thumb-btn.is-active,
+.visual-format-thumb-btn:hover {
+  border-color: rgba(237, 189, 137, 0.62);
+}
+
+.visual-format-thumb-img {
+  max-height: 112px;
+  width: auto;
+  max-width: 100%;
+  border-radius: 8px;
+  object-fit: contain;
+}
+
+/* 4. XP Level Progress Banner & Badges Strip (/app?tab=growth) */
+.xp-growth-banner {
+  padding: 18px 20px;
+  border-radius: 18px;
+  border: 1px solid rgba(237, 189, 137, 0.24);
+  background: linear-gradient(135deg, rgba(28, 23, 19, 0.94), rgba(14, 12, 11, 0.96));
+  margin-bottom: 16px;
+}
+
+.xp-growth-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.xp-badges-gallery {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(237, 189, 137, 0.14);
+}
+
+/* 5. Offline WebCrypto SHA-256 Verifier & 4-System Explorer (/economy) */
+.verifier-controls-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 14px;
+  margin-top: 14px;
+  min-width: 0;
+}
+
+.mono-input {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.82rem;
+}
+
+.verifier-result-box {
+  margin-top: 16px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: rgba(14, 12, 11, 0.85);
+  border: 1px solid rgba(237, 189, 137, 0.24);
+  min-width: 0;
+}
+
+.verifier-digest-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.verifier-hash-code {
+  display: block;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+  font-size: 0.82rem;
+  color: var(--gold, #edbd89);
+}
+
+.four-sys-sim-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 14px;
+  min-width: 0;
+}
+
+/* 6. Admin Economic Rules Visual Diff Inspector */
+.rules-diff-inspector {
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: rgba(14, 12, 11, 0.82);
+  border: 1px solid rgba(237, 189, 137, 0.22);
+  min-width: 0;
+}
+
+.rules-diff-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.rules-diff-inspector .button-row {
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.rules-diff-inspector .pill-tag,
+.verifier-result-box .pill-tag {
+  white-space: normal;
+  max-width: 100%;
+  line-height: 1.35;
+}
+
+.rules-diff-table td code {
+  font-size: 0.78rem;
+  word-break: break-word;
+}
+
+.diff-row-changed .diff-cell-after code,
+.diff-row-added .diff-cell-after code {
+  color: #6edca5;
+}
+
+.diff-row-changed .diff-cell-before code,
+.diff-row-removed .diff-cell-before code {
+  color: #e28f8f;
+}
+
+/* 7. Pack Reorder Row & UGC V2 Filter Toolbar */
+.pack-picked-offer-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  min-width: 0;
+}
+
+.pack-picked-offer-row > .field {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.pack-order-btns {
+  display: inline-flex;
+  gap: 4px;
+  padding-bottom: 2px;
+}
+
+.ugc-inbox-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.ugc-inbox-toolbar input[type="search"] {
+  flex: 1 1 210px;
+  min-width: 0;
+}
+
+/* 8. Extended Clean Print Stylesheet (@media print) for /offers/[id] & /reports/[token] */
+@media print {
+  .no-print,
+  .public-nav,
+  .site-footer,
+  .tab-focus-subbar,
+  .campaigns-filter-toolbar,
+  .ugc-inbox-toolbar,
+  .sha256-verifier-card {
+    display: none !important;
+  }
+
+  .offer-sheet-page,
+  .public-report-page {
+    background: #ffffff !important;
+    color: #111111 !important;
+    padding: 0 !important;
+  }
+
+  .offer-sheet-page .panel,
+  .public-report-page .panel,
+  .offer-sheet-page .estimator-kpi,
+  .public-report-page .estimator-kpi {
+    background: #ffffff !important;
+    color: #111111 !important;
+    border: 1px solid #cccccc !important;
+    box-shadow: none !important;
+    break-inside: avoid;
+  }
+}
+
+@media (max-width: 1100px) {
+  .admin-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 680px) {
+  .admin-section .form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.admin-tab-panel,
+.admin-grid > *,
+.admin-section,
+.admin-section details,
+.admin-section .form-stack,
+.admin-section .form-stack > *,
+.admin-section .form-grid > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.admin-section .form-stack {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.admin-section input[type="datetime-local"],
+.admin-section textarea.data-json {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+@media (max-width: 560px) {
+  .tab-focus-subbar {
+    padding: 8px 10px;
+    gap: 6px;
+  }
+
+  .four-sys-sim-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

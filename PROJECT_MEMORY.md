@@ -410,6 +410,43 @@ Delivered all 13 Pass 13 upgrades across Packs A–D without mutating finalized 
 - Playwright E2E (`tests/e2e/*.spec.ts`, including `pass17-visual-ux-archive-crm-security.spec.ts`) — **16/16 specs, 32/32 tests PASS** (0 failures, 0 console errors, strict `0px` horizontal overflow on desktop & `390×844` mobile)
 - Live French visual QA: 18 screenshots captured and visually inspected via `view_file`; 3 CSS polishes caught, fixed, and re-verified (`grid-template-columns: minmax(0, 1fr)` on `.advertiser-tab-panel`/`.adv-ops-focus-group` for `0px` `390px` overflow, `flex: 0 0 auto` on `.xp-avatar-ring-wrap` inside `.web-mediakit-identity`, and inline icon alignment + compact mobile 4-system KPI pills).
 
+### 6p. Pass 18 — Multi-Panel Tab Focus Decluttering, Partnership Availability (`User.partnershipAvailability`), Interactive `/embed/[handle]` Configurator & 3-Format Strip, XP Level Progress Banner & Badges, Verifiable Zero-Sum Ledger Receipts (`ruvora.ledger_receipt.v1`) & Browser WebCrypto SHA-256 Verifier, 1-Click Campaign Kit `.ZIP`, Admin Economic Rules Diff & Safety Guard, Pack Duplication/Reorder, 4-System Explorer, UGC/Directory/Distribution V2 & `⌘K` V4 (2026-12-12)
+
+- **Forward-Only Migration #20 & Strict Economic Isolation:** Added `202612110020_pass18_partnership_availability` (`ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "partnershipAvailability" JSONB;`). All 15 Pass 18 improvements preserve the 4 permanently separate value systems (`Money EUR`, `RU`, `XP`, `Event Points`) and operate at strictly `0 EUR / 0 RU` with zero private email PII exposure.
+- **4 UI Clarity, Decluttering & Print Polish Upgrades:**
+  - **Focus Sub-Pills Across the Last 3 Dense Multi-Panel Tabs:** Non-destructive focus isolation (`"all"` default preserving 100% E2E & user familiarity) across `AdvertiserCreatorsTab` (`All panels / Shortlists / Directory & Invites / UGC Inbox`), `AdvertiserCampaignsTab` (`All / Campaigns only / Templates & Simulators` + instant campaign search & status filter pills), and `PromotePacksTab` (`All / Multi-offer Packs / Public Picks / Vanity Link`).
+  - **Interactive Visual `/embed/[handle]` Configurator & 3-Format Mini-Strip:** `/embed/[handle]` accepts `?theme=obsidian|champagne|light&limit=0..3&packs=0|1` with WCAG-high-contrast warm editorial light theme; `InteractiveProfileEmbedConfigurator` provides live iframe preview + adaptive height snippet in `/app/creator` and `/app/promote?tab=studio`, paired with a simultaneous 3-format thumbnail strip (`9:16 Story`, `1:1 Square`, `16:9 Banner`).
+  - **Visual XP Level Progress Banner, Quest Filters & Badges Gallery (`/app?tab=growth`):** Horizontal XP progress bar to next level, `All / To unlock / Completed` quest filter pills, and unlocked milestone badges gallery (`src/components/pass04-creator.tsx`).
+  - **Clean `@media print` & 1-Click Print / PDF Buttons:** Print-clean layout and `Print / Save PDF` buttons on Public Offer Sheets (`/offers/[id]`) and Revocable Client Share Reports (`/reports/[token]`).
+- **5 Non-Redundant New Features (`0 EUR / 0 RU`):**
+  - **Creator Partnership Availability (`OPEN | LIMITED | BOOKED`):** `partnershipAvailabilitySchema` (rejecting accidental email PII in editorial notes), `/app/settings` editor integrated with sticky unsaved diffing, `PartnershipAvailabilityPill` on `/@handle` and `/media-kit/[handle]`, SSR & API `?availability=` filter on `/creators` and Advertiser Directory V2, and full GDPR Art. 20 export & Art. 17 anonymization parity (`src/server/gdpr.ts`).
+  - **Cryptographically Verifiable Zero-Sum Ledger Receipts (`.JSON`) & Browser WebCrypto SHA-256 Verifier:** `GET /api/wallet/ledger/[entryId]/receipt` (`exportVerifiableLedgerReceipt` in `src/server/pass18.ts`) enforces fail-closed `404` anti-IDOR (account owner, workspace `BILLING` member via `resolveAdvertiserWorkspace`, or `ADMIN`), verifies exact `BigInt` zero-sum (`SUM(legs) === 0n`), redacts counterparty IDs, labels `DEVELOPMENT_SIMULATED` in dev/demo, and emits deterministic `canonicalizeJson` SHA-256 (`X-Canonical-Payload-SHA256`). Paired with `OfflineSha256VerifierCard` (`window.crypto.subtle.digest("SHA-256", ...)`, zero server upload) on `/economy`.
+  - **1-Click Ready-to-Post Campaign Kit (`.ZIP`) (`GET /api/campaigns/[id]/campaign-kit-zip`):** Bundles `01-brief.pdf` (`%PDF-1.4`), `02-scripts-angles.txt` (3 short-form angles), `03-disclosure.txt` (FR ARPP Loi 2023-451 / EU / FTC), `04-qr-offer.svg` (`buildBrandedQrCardSvg`), and `05-manifest.json` (`ruvora.campaign_kit_manifest.v1` + `X-Manifest-SHA256`) on `/app/opportunities` and `/offers/[id]`.
+  - **Admin Economic Rules Visual Diff & Pre-Publish Safety Check (`/admin?tab=economy`):** `computeEconomicRulesDiff` + `EconomicRulesDiffInspector` comparing active vs draft JSON key-by-key, blocking invalid JSON or `categoryWeightsBps !== 10000`, warning on Margin Governor clamping, and offering 1-click draft reset.
+  - **Public 4-System Separation Pedagogical Explorer (`/economy`):** Interactive non-contractual slider (`simulateFourSystemsSeparation` + `FourSystemsSeparationExplorerCard`) demonstrating parallel EUR escrow, cycle RU weights, permanent account XP, and Event Points with `crossConversionAllowed: false`.
+- **6 Targeted Upgrades to Existing Features:**
+  - **Multi-Offer Pack 1-Click Duplication & `↑ / ↓` Offer Reordering:** Collision-free draft cloning (`buildDuplicatedPackDraft` `-copie`/`-copy`) and `movePickedCampaignOrder` in `/app/promote?tab=packs`.
+  - **Advertiser UGC Deliverables Inbox V2:** State/campaign filters, instant search, live HTTPS & commercial disclosure badges (`evaluateUgcDeliverableCompliance`), and OWASP formula-safe CSV export (`buildAdvertiserUgcCsv`).
+  - **Advertiser Creator Directory V2:** Country, Partnership Availability, and Sort (`followers | verified | handle`) filters + `Already invited` badge per selected campaign (`searchCreatorDirectory`).
+  - **Admin Revenue Distribution Preview V2:** 1-click UTC closed period presets (`PREVIOUS_MONTH_UTC`, `LAST_7_DAYS_UTC`, `MONTH_TO_DATE_CLOSED_UTC`), `@handle` participant column (`participantHandles` returned outside immutable `preview` so `distribution.fingerprint` remains intact), and OWASP formula-safe allocations CSV export (`buildDistributionPreviewCsv`).
+  - **Command Palette `⌘K` V4 Direct Keyboard Actions:** Instant non-navigating workspace actions (`TOGGLE_PRIVACY_EYE`, `TOGGLE_DENSITY`, `TOGGLE_SIDEBAR`, `DOWNLOAD_MONTHLY_ZIP`).
+  - **Wallet Ledger V3 Direction Filter & Entry ID Search:** `All flows / Credits (+) / Debits (−)` filter (`LedgerDirectionFilter`), exact entry ID search, and `SUM = 0` + `Receipt .JSON` actions on every ledger row.
+
+### Verified checks on `feature/pass-18-clarity-crypto-receipts-kits-governance` (2026-12-12)
+
+- `node scripts/verify-migrations.mjs` — **PASS** (`cleanMigrations: 20`, `upgradeMigrations: 20`, `exactEconomicHistoryPreserved: true`)
+- `pnpm format:check` — **PASS**
+- `pnpm lint` (`eslint . --max-warnings 0`) — **PASS (0 warnings, 0 errors)**
+- `pnpm typecheck` (`prisma generate && next typegen && tsc --noEmit`) — **PASS**
+- `pnpm audit --prod --audit-level=high` — **PASS (0 production vulnerabilities)**
+- `APP_URL=http://localhost:3000 pnpm test` (Vitest unit + provider contracts) — **29/29 files, 400/400 tests PASS** (including `tests/unit/pass18.test.ts` 7/7)
+- `DATABASE_URL="$TEST_DATABASE_URL" pnpm test:integration` (isolated PostgreSQL 18.4 `ruvora_test`) — **21/21 files, 141/141 tests PASS** (including `tests/integration/pass18-receipts-kits-availability.test.ts` 3/3)
+- `pnpm worker:once` — **PASS**
+- `pnpm ops:preflight` — **PASS** (`20 migrations applied`, `Ledger balanced (netSum=0, unbalanced=0)`)
+- `DATABASE_URL=postgresql://build:build@127.0.0.1:5432/build pnpm build` — **PASS**
+- Playwright E2E (`tests/e2e/*.spec.ts`, including `pass18-clarity-crypto-receipts-kits-governance.spec.ts`) — **17/17 specs, 33/33 tests PASS** (0 failures, 0 console errors, strict `0px` horizontal overflow on desktop & `390×844` mobile)
+- Live French visual QA: 19 screenshots captured and visually inspected via `view_file`; 3 visual/mobile polishes caught, fixed, and re-verified (`white-space: normal` + `minmax(0, 1fr)` on `.rules-diff-inspector` eliminating a `17px` mobile overflow on `/admin?tab=economy` at `390px`, WCAG high-contrast editorial light styling on `/embed/[handle]?theme=light`, and distinct uppercase gold `DISPONIBILITÉ PARTENARIATS` fieldset legend in `/app/settings`).
+
 ---
 
 ## 7. Remaining Launch Gates (Do Not Claim Production Readiness Before Completion)

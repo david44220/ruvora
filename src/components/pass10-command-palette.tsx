@@ -5,7 +5,9 @@ import { usePathname, useRouter } from "next/navigation";
 import { ArrowUpRight, Copy, Search, X } from "lucide-react";
 import { useLocale } from "@/i18n/provider";
 import { filterPaletteCommands, type PaletteCommand } from "@/lib/command-palette";
+import { normalizeDensity } from "@/lib/pass14";
 import { pushRecentPaletteId, readRecentPaletteIds } from "@/lib/pass16";
+import { togglePrivacyEyeStore, toggleSidebarCollapsedStore } from "@/lib/pass17";
 import type { Campaign, DashboardPaletteMeta, User } from "@/lib/types";
 import { useToast } from "./toast";
 
@@ -258,16 +260,59 @@ export function CommandPalette({
       );
     }
 
-    // Quick Actions (Pass 12 v2)
+    // Quick Actions (Pass 12 v2 + Pass 18 V4 Direct Keyboard Actions)
+    const nowUtc = new Date();
+    const currentYm = `${nowUtc.getUTCFullYear()}-${String(nowUtc.getUTCMonth() + 1).padStart(2, "0")}`;
+    const monthlyZipScope =
+      user.roles.includes("ADVERTISER") && !user.roles.includes("CREATOR")
+        ? "advertiser"
+        : "creator";
+
     list.push(
+      {
+        id: "action-toggle-privacy",
+        section: "action",
+        label: t("p18CmdTogglePrivacy"),
+        subtitle: "Alt+P",
+        href: "#",
+        actionId: "TOGGLE_PRIVACY_EYE",
+        keywords: ["privacy", "discret", "mask", "masquer", "eye", "balance", "solde", "alt+p"],
+      },
+      {
+        id: "action-toggle-density",
+        section: "action",
+        label: t("p18CmdToggleDensity"),
+        subtitle: `${t("p14DensityComfort")} / ${t("p14DensityCompact")}`,
+        href: "#",
+        actionId: "TOGGLE_DENSITY",
+        keywords: ["density", "densite", "compact", "comfort", "confort", "table"],
+      },
+      {
+        id: "action-toggle-sidebar",
+        section: "action",
+        label: t("p18CmdToggleSidebar"),
+        subtitle: "[",
+        href: "#",
+        actionId: "TOGGLE_SIDEBAR",
+        keywords: ["sidebar", "rail", "collapse", "replier", "menu"],
+      },
       {
         id: "action-toggle-lang",
         section: "action",
-        label: t("p12CmdActionToggleLang"),
+        label: t("p18CmdSwitchLocale"),
         subtitle: locale === "fr" ? "FR → EN" : "EN → FR",
         href: "#",
         actionId: "TOGGLE_LOCALE",
         keywords: ["lang", "langue", "fr", "en", "english", "francais", "switch"],
+      },
+      {
+        id: "action-monthly-zip",
+        section: "action",
+        label: t("p18CmdDownloadMonthlyZip"),
+        subtitle: `/api/accounting/monthly-zip?period=${currentYm}&scope=${monthlyZipScope}`,
+        href: `/api/accounting/monthly-zip?period=${currentYm}&scope=${monthlyZipScope}`,
+        actionId: "DOWNLOAD_MONTHLY_ZIP",
+        keywords: ["zip", "archive", "accounting", "comptable", "statement", "invoice", "sha256"],
       },
       {
         id: "action-new-subid",
@@ -279,15 +324,26 @@ export function CommandPalette({
       },
     );
     if (user.handle) {
-      list.push({
-        id: "action-media-kit-pdf",
-        section: "action",
-        label: t("p12CmdActionMediaKitPdf"),
-        subtitle: `/api/media-kit/${user.handle}`,
-        href: `/api/media-kit/${encodeURIComponent(user.handle)}`,
-        external: true,
-        keywords: ["pdf", "mediakit", "kit", "download", "telecharger"],
-      });
+      list.push(
+        {
+          id: "action-copy-public-profile",
+          section: "action",
+          label: t("p18CmdCopyPublicProfile"),
+          subtitle: `/@${user.handle}`,
+          href: `/@${user.handle}`,
+          copyValue: `/@${user.handle}`,
+          keywords: ["copy", "copier", "ruvora link", "handle", user.handle],
+        },
+        {
+          id: "action-media-kit-pdf",
+          section: "action",
+          label: t("p12CmdActionMediaKitPdf"),
+          subtitle: `/api/media-kit/${user.handle}`,
+          href: `/api/media-kit/${encodeURIComponent(user.handle)}`,
+          external: true,
+          keywords: ["pdf", "mediakit", "kit", "download", "telecharger"],
+        },
+      );
     }
 
     // 4 Promotion Studio deep-links
@@ -430,6 +486,38 @@ export function CommandPalette({
     if (cmd.actionId === "TOGGLE_LOCALE") {
       setLocale(locale === "en" ? "fr" : "en");
       showToast(locale === "en" ? "Langue : Français" : "Language: English", "info");
+      return;
+    }
+    if (cmd.actionId === "TOGGLE_PRIVACY_EYE") {
+      togglePrivacyEyeStore();
+      showToast(t("p18CmdExecutedToast"), "info");
+      return;
+    }
+    if (cmd.actionId === "TOGGLE_DENSITY") {
+      try {
+        const cur = normalizeDensity(window.localStorage.getItem("ruvora_density"));
+        const next = cur === "comfort" ? "compact" : "comfort";
+        window.localStorage.setItem("ruvora_density", next);
+        window.dispatchEvent(new Event("ruvora-density-change"));
+      } catch {
+        // Ignore restricted storage
+      }
+      showToast(t("p18CmdExecutedToast"), "info");
+      return;
+    }
+    if (cmd.actionId === "TOGGLE_SIDEBAR") {
+      toggleSidebarCollapsedStore();
+      showToast(t("p18CmdExecutedToast"), "info");
+      return;
+    }
+    if (cmd.actionId === "DOWNLOAD_MONTHLY_ZIP") {
+      if (typeof window !== "undefined") {
+        const a = document.createElement("a");
+        a.href = cmd.href;
+        a.download = "";
+        a.click();
+      }
+      showToast(t("p18CmdExecutedToast"), "success");
       return;
     }
     if (cmd.copyValue) {

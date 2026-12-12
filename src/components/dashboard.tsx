@@ -34,6 +34,8 @@ import {
   Printer,
   Eye,
   EyeOff,
+  Download,
+  ShieldCheck,
 } from "lucide-react";
 import { useLocale } from "@/i18n/provider";
 import { type MessageKey } from "@/i18n/messages";
@@ -48,7 +50,12 @@ import {
   type WorkspaceDensity,
 } from "@/lib/pass14";
 import { filterByTimeRange, type TimeRangeFilter } from "@/lib/pass15";
-import { filterSortPaginateLedger, type LedgerKindFilter, type LedgerSortMode } from "@/lib/pass16";
+import {
+  filterSortPaginateLedger,
+  type LedgerDirectionFilter,
+  type LedgerKindFilter,
+  type LedgerSortMode,
+} from "@/lib/pass16";
 import {
   getSidebarCollapsedServerSnapshot,
   getSidebarCollapsedSnapshot,
@@ -755,6 +762,7 @@ function WalletScreen({ data, reload }: { data: Dashboard; reload: () => Promise
   });
   const [ledgerQuery, setLedgerQuery] = useState("");
   const [ledgerKind, setLedgerKind] = useState<LedgerKindFilter>("ALL");
+  const [ledgerDirection, setLedgerDirection] = useState<LedgerDirectionFilter>("ALL");
   const [ledgerSort, setLedgerSort] = useState<LedgerSortMode>("date_desc");
   const [ledgerPage, setLedgerPage] = useState(1);
   const [ruStateFilter, setRuStateFilter] = useState("ALL");
@@ -772,6 +780,7 @@ function WalletScreen({ data, reload }: { data: Dashboard; reload: () => Promise
   const ledgerPaged = filterSortPaginateLedger(data.transactions, {
     query: ledgerQuery,
     kind: ledgerKind,
+    direction: ledgerDirection,
     sort: ledgerSort,
     page: ledgerPage,
     pageSize,
@@ -819,6 +828,20 @@ function WalletScreen({ data, reload }: { data: Dashboard; reload: () => Promise
             </select>
             <select
               className="wallet-filter-select"
+              value={ledgerDirection}
+              onChange={(e) => {
+                setLedgerDirection(e.target.value as LedgerDirectionFilter);
+                setLedgerPage(1);
+              }}
+              aria-label={t("p18LedgerDirectionAll")}
+              data-testid="wallet-ledger-direction-filter"
+            >
+              <option value="ALL">{t("p18LedgerDirectionAll")}</option>
+              <option value="CREDIT">{t("p18LedgerDirectionCredit")}</option>
+              <option value="DEBIT">{t("p18LedgerDirectionDebit")}</option>
+            </select>
+            <select
+              className="wallet-filter-select"
               value={ledgerSort}
               onChange={(e) => {
                 setLedgerSort(e.target.value as LedgerSortMode);
@@ -845,28 +868,39 @@ function WalletScreen({ data, reload }: { data: Dashboard; reload: () => Promise
                     <th>{t("type")}</th>
                     <th>{t("date")}</th>
                     <th>{t("amount")}</th>
+                    <th className="no-print">{t("p18LedgerReceiptBtn")}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {ledgerPaged.items.map((entry) => (
                     <tr key={entry.id}>
                       <td>
-                        <strong>
-                          {entry.transaction.kind === "EVENT_PRIZE_SETTLEMENT"
-                            ? t("p2PrizeLedger")
-                            : entry.transaction.kind === "REVENUE_DISTRIBUTION"
-                              ? t("p2DistributionLedger")
-                              : entry.transaction.kind === "DEVELOPMENT_DEPOSIT"
-                                ? t("p2DepositLedger")
-                                : entry.transaction.kind === "DEVELOPMENT_REFUND"
-                                  ? t("p2RefundLedger")
-                                  : entry.transaction.kind === "DEVELOPMENT_CHARGEBACK"
-                                    ? t("p2ChargebackLedger")
-                                    : entry.transaction.description ||
-                                      entry.transaction.kind ||
-                                      entry.transaction.reference ||
-                                      entry.transaction.id.slice(0, 12)}
-                        </strong>
+                        <div>
+                          <strong>
+                            {entry.transaction.kind === "EVENT_PRIZE_SETTLEMENT"
+                              ? t("p2PrizeLedger")
+                              : entry.transaction.kind === "REVENUE_DISTRIBUTION"
+                                ? t("p2DistributionLedger")
+                                : entry.transaction.kind === "DEVELOPMENT_DEPOSIT"
+                                  ? t("p2DepositLedger")
+                                  : entry.transaction.kind === "DEVELOPMENT_REFUND"
+                                    ? t("p2RefundLedger")
+                                    : entry.transaction.kind === "DEVELOPMENT_CHARGEBACK"
+                                      ? t("p2ChargebackLedger")
+                                      : entry.transaction.description ||
+                                        entry.transaction.kind ||
+                                        entry.transaction.reference ||
+                                        entry.transaction.id.slice(0, 12)}
+                          </strong>
+                          <div style={{ marginTop: 4, display: "flex", gap: 6, flexWrap: "wrap" }}>
+                            <span className="pill-tag" data-testid="ledger-zerosum-badge">
+                              <ShieldCheck size={11} /> {t("p18LedgerZeroSumBadge")}
+                            </span>
+                            <code style={{ fontSize: "0.72rem", opacity: 0.72 }}>
+                              {entry.transaction.id.slice(0, 12)}
+                            </code>
+                          </div>
+                        </div>
                       </td>
                       <td>{new Date(entry.createdAt).toLocaleDateString(locale)}</td>
                       <td className="number">
@@ -875,6 +909,16 @@ function WalletScreen({ data, reload }: { data: Dashboard; reload: () => Promise
                           privacyHidden,
                           "money",
                         )}
+                      </td>
+                      <td className="no-print">
+                        <a
+                          href={`/api/wallet/ledger/${encodeURIComponent(entry.id)}/receipt`}
+                          className="button button-small button-secondary"
+                          download
+                          data-testid={`ledger-receipt-btn-${entry.id}`}
+                        >
+                          <Download size={13} /> {t("p18LedgerReceiptBtn")}
+                        </a>
                       </td>
                     </tr>
                   ))}

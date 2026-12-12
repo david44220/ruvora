@@ -12,6 +12,8 @@ import {
   Download,
   ExternalLink,
   Megaphone,
+  Package,
+  Printer,
   Share2,
   ShieldCheck,
   Sparkles,
@@ -162,7 +164,7 @@ export function PublicOfferSheet({
               </p>
               {offer.description ? <p className="offer-desc">{offer.description}</p> : null}
 
-              <div className="form-actions" style={{ marginTop: 18 }}>
+              <div className="form-actions no-print" style={{ marginTop: 18 }}>
                 <Link
                   href={`/app/promote?campaign=${encodeURIComponent(offer.id)}`}
                   className="button"
@@ -171,9 +173,16 @@ export function PublicOfferSheet({
                   {t("p8OfferPromoteNow")}
                   <ArrowUpRight size={16} aria-hidden="true" />
                 </Link>
-                <Link href="/register" className="button button-secondary">
-                  {t("p8OfferJoinAndPromote")}
-                </Link>
+                <a
+                  href={`/api/campaigns/${encodeURIComponent(offer.id)}/campaign-kit-zip?lang=${locale}`}
+                  className="button button-secondary"
+                  title={t("p18CampaignKitZipHint")}
+                  download
+                  data-testid="public-offer-campaign-kit-zip"
+                >
+                  <Package size={15} aria-hidden="true" />
+                  {t("p18CampaignKitZipBtn")}
+                </a>
                 <a
                   href={`/api/campaigns/${encodeURIComponent(offer.id)}/brief-pdf?lang=${locale}`}
                   className="button button-secondary"
@@ -182,6 +191,18 @@ export function PublicOfferSheet({
                   <Download size={15} aria-hidden="true" />
                   {t("p8OfferDownloadBriefPdf")}
                 </a>
+                <button
+                  type="button"
+                  className="button button-secondary"
+                  onClick={() => window.print()}
+                  data-testid="public-offer-print-btn"
+                >
+                  <Printer size={15} aria-hidden="true" />
+                  {t("p18OfferPrintBtn")}
+                </button>
+                <Link href="/register" className="button button-secondary">
+                  {t("p8OfferJoinAndPromote")}
+                </Link>
                 {saved !== null && (
                   <button
                     type="button"

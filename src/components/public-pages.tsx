@@ -34,12 +34,14 @@ import { EventCountdownBar, EventTop3Podium } from "./pass13-wallet-events";
 import { EventMilestoneProgressCard, EventsFilterStrip } from "./pass14-public";
 import { PublicNativeShareButton } from "./pass15-public";
 import { XpLevelAvatarRing } from "./pass17-visual-ux";
+import { PartnershipAvailabilityPill } from "./pass18-clarity-crypto";
 import {
   classifyEventLifecycle,
   filterEventsByLifecycle,
   type EventLifecycleFilter,
 } from "@/lib/pass14";
 import type { CreatorServiceOffer, SpotlightBanner } from "@/lib/pass13";
+import type { PartnershipAvailability } from "@/lib/pass18";
 import { useToast } from "./toast";
 export interface PublicProfileData {
   entry?: { slug: string; url: string } | null;
@@ -90,6 +92,7 @@ export interface PublicProfileData {
     brandInquiriesEnabled?: boolean;
     spotlightBanner?: SpotlightBanner | null;
     serviceOffers?: CreatorServiceOffer[];
+    partnershipAvailability?: PartnershipAvailability | null;
     audienceStatus?: string;
     audienceVerifiedPlatform?: string | null;
     audienceCaptureEnabled?: boolean;
@@ -214,6 +217,9 @@ export function PublicProfile({
                     <Flame size={13} />
                     {p.streakWeeks} {t("p8StreakWeekUnit")}
                   </span>
+                )}
+                {p.brandInquiriesEnabled && (
+                  <PartnershipAvailabilityPill availability={p.partnershipAvailability} showNote />
                 )}
               </div>
               {p.badges && p.badges.length > 0 && (

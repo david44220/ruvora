@@ -1396,6 +1396,15 @@ function Opportunity({ campaign }: { campaign: Campaign }) {
         >
           {t("p8OfferDownloadBriefPdf")}
         </a>
+        <a
+          href={`/api/campaigns/${encodeURIComponent(campaign.id)}/campaign-kit-zip?lang=${locale}`}
+          className="button button-small button-secondary"
+          title={t("p18CampaignKitZipHint")}
+          download
+          data-testid={`opp-campaign-kit-zip-${campaign.id}`}
+        >
+          {t("p18CampaignKitZipBtn")}
+        </a>
       </div>
       {hasBrief && brief && (
         <details className="creative-brief-box">

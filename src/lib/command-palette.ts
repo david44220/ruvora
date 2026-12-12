@@ -5,7 +5,13 @@ export interface PaletteCommand {
   subtitle?: string;
   href: string;
   keywords?: string[];
-  actionId?: "TOGGLE_LOCALE" | "COPY_PROMO";
+  actionId?:
+    | "TOGGLE_LOCALE"
+    | "COPY_PROMO"
+    | "TOGGLE_PRIVACY_EYE"
+    | "TOGGLE_DENSITY"
+    | "TOGGLE_SIDEBAR"
+    | "DOWNLOAD_MONTHLY_ZIP";
   copyValue?: string;
   external?: boolean;
 }

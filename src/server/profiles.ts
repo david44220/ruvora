@@ -24,6 +24,7 @@ import {
   normalizeSpotlightBanner,
   spotlightBannerSchema,
 } from "../lib/pass13";
+import { normalizePartnershipAvailability, partnershipAvailabilitySchema } from "../lib/pass18";
 export { safeUrl } from "./validation";
 
 const optionalIsoDate = z
@@ -110,6 +111,7 @@ const profileSchema = z
     brandInquiriesEnabled: z.boolean().optional(),
     spotlightBanner: spotlightBannerSchema.nullable().optional(),
     serviceOffers: z.array(creatorServiceOfferSchema).max(6).optional(),
+    partnershipAvailability: partnershipAvailabilitySchema.nullable().optional(),
     billingEntityName: z.string().trim().max(120).optional(),
     vatNumber: z.string().trim().max(40).optional(),
     profileTheme: z.enum(["obsidian", "champagne", "emerald-dusk", "amber-glow"]).optional(),
@@ -206,6 +208,9 @@ export async function saveProfile(user: User, input: unknown) {
         ...(normalizedServiceOffers !== undefined
           ? { serviceOffers: jsonValue(normalizedServiceOffers) }
           : {}),
+        ...(value.partnershipAvailability !== undefined
+          ? { partnershipAvailability: jsonValue(value.partnershipAvailability) }
+          : {}),
         ...(value.billingEntityName !== undefined
           ? { billingEntityName: value.billingEntityName || null }
           : {}),
@@ -265,6 +270,7 @@ export async function getPublicProfile(handle: string) {
       brandInquiriesEnabled: true,
       spotlightBanner: true,
       serviceOffers: true,
+      partnershipAvailability: true,
       socialLinks: true,
       customLinks: true,
       followers: true,
@@ -479,6 +485,7 @@ export async function getPublicProfile(handle: string) {
         return isSpotlightActive(parsed) ? parsed : null;
       })(),
       serviceOffers: normalizeServiceOffers(user.serviceOffers),
+      partnershipAvailability: normalizePartnershipAvailability(user.partnershipAvailability),
       customLinks: activeCustomLinks,
       xp: retention.totalXp,
       level: retention.level,

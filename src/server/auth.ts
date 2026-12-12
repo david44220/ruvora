@@ -7,6 +7,7 @@ import { AppError, assert } from "./errors";
 import { hashPassword, passwordNeedsRehash, verifyPassword } from "./security/password";
 import { isDevelopment } from "./environment";
 import { userAvatarUrl } from "./avatars";
+import { normalizePartnershipAvailability } from "../lib/pass18";
 export const sessionCookieName = () =>
   !isDevelopment() ? "__Host-ruvora_session" : "ruvora_session";
 export const SESSION_COOKIE = sessionCookieName();
@@ -53,6 +54,7 @@ export function publicUser(user: User) {
     brandInquiriesEnabled: user.brandInquiriesEnabled,
     spotlightBanner: user.spotlightBanner,
     serviceOffers: user.serviceOffers,
+    partnershipAvailability: normalizePartnershipAvailability(user.partnershipAvailability),
     notificationPrefs: user.notificationPrefs,
     kycStatus: user.kycStatus,
     billingEntityName: user.billingEntityName,

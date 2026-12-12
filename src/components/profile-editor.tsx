@@ -103,6 +103,13 @@ export function ProfileForm({ user, onSaved }: { user: User; onSaved?: (user: Us
   const [spotlightExpiresAt, setSpotlightExpiresAt] = useState(
     toLocalDatetimeInput(user.spotlightBanner?.expiresAt),
   );
+  const [availStatus, setAvailStatus] = useState<"OPEN" | "LIMITED" | "BOOKED">(
+    user.partnershipAvailability?.status ?? "OPEN",
+  );
+  const [availNextMonth, setAvailNextMonth] = useState(
+    user.partnershipAvailability?.nextAvailableMonth ?? "",
+  );
+  const [availNote, setAvailNote] = useState(user.partnershipAvailability?.note ?? "");
   const [serviceOffers, setServiceOffers] = useState<ServiceRow[]>(() =>
     user.serviceOffers?.length
       ? user.serviceOffers.map((offer, key) => ({
@@ -244,6 +251,11 @@ export function ProfileForm({ user, onSaved }: { user: User; onSaved?: (user: Us
           brandInquiriesEnabled: fields.get("brandInquiriesEnabled") === "on",
           spotlightBanner: spotlightPayload,
           serviceOffers: serviceOffersPayload,
+          partnershipAvailability: {
+            status: availStatus,
+            nextAvailableMonth: availNextMonth.trim() || null,
+            note: availNote.trim(),
+          },
           billingEntityName: String(fields.get("billingEntityName") || "").trim(),
           vatNumber: String(fields.get("vatNumber") || "").trim(),
           locale,
@@ -405,6 +417,9 @@ export function ProfileForm({ user, onSaved }: { user: User; onSaved?: (user: Us
       spotlightTitle !== (savedBaselineUser.spotlightBanner?.title ?? "") ||
       spotlightCtaLabel !== (savedBaselineUser.spotlightBanner?.ctaLabel ?? "") ||
       spotlightCtaUrl !== (savedBaselineUser.spotlightBanner?.ctaUrl ?? "") ||
+      availStatus !== (savedBaselineUser.partnershipAvailability?.status ?? "OPEN") ||
+      availNextMonth !== (savedBaselineUser.partnershipAvailability?.nextAvailableMonth ?? "") ||
+      availNote !== (savedBaselineUser.partnershipAvailability?.note ?? "") ||
       baselineLinksSig !== currentLinksSig ||
       baselineServicesSig !== currentServicesSig);
 
@@ -418,6 +433,9 @@ export function ProfileForm({ user, onSaved }: { user: User; onSaved?: (user: Us
     setSpotlightCtaLabel(savedBaselineUser.spotlightBanner?.ctaLabel ?? "");
     setSpotlightCtaUrl(savedBaselineUser.spotlightBanner?.ctaUrl ?? "");
     setSpotlightExpiresAt(toLocalDatetimeInput(savedBaselineUser.spotlightBanner?.expiresAt));
+    setAvailStatus(savedBaselineUser.partnershipAvailability?.status ?? "OPEN");
+    setAvailNextMonth(savedBaselineUser.partnershipAvailability?.nextAvailableMonth ?? "");
+    setAvailNote(savedBaselineUser.partnershipAvailability?.note ?? "");
     setLinks(
       savedBaselineUser.customLinks?.length
         ? savedBaselineUser.customLinks.map((link, key) => ({
@@ -1018,6 +1036,51 @@ export function ProfileForm({ user, onSaved }: { user: User; onSaved?: (user: Us
         <div
           className={showSec("offers") ? "settings-sec-block form-stack" : "settings-sec-hidden"}
         >
+          <fieldset
+            className="link-fieldset availability-fieldset"
+            data-testid="profile-availability-editor"
+          >
+            <legend>{t("p18AvailSectionEyebrow")}</legend>
+            <div>
+              <strong>{t("p18AvailSectionTitle")}</strong>
+              <p className="field-hint">{t("p18AvailSectionSubtitle")}</p>
+            </div>
+            <div className="form-grid" style={{ marginTop: 10 }}>
+              <label className="field">
+                {t("p18AvailStatusLabel")}
+                <select
+                  value={availStatus}
+                  onChange={(e) => setAvailStatus(e.target.value as "OPEN" | "LIMITED" | "BOOKED")}
+                  data-testid="availability-status-select"
+                >
+                  <option value="OPEN">{t("p18AvailStatusOPEN")}</option>
+                  <option value="LIMITED">{t("p18AvailStatusLIMITED")}</option>
+                  <option value="BOOKED">{t("p18AvailStatusBOOKED")}</option>
+                </select>
+              </label>
+              <label className="field">
+                {t("p18AvailNextMonthLabel")}
+                <input
+                  type="month"
+                  value={availNextMonth}
+                  onChange={(e) => setAvailNextMonth(e.target.value)}
+                  data-testid="availability-next-month-input"
+                />
+              </label>
+              <label className="field full-width">
+                {t("p18AvailNoteLabel")}
+                <input
+                  type="text"
+                  maxLength={80}
+                  value={availNote}
+                  onChange={(e) => setAvailNote(e.target.value)}
+                  placeholder={t("p18AvailNotePlaceholder")}
+                  data-testid="availability-note-input"
+                />
+              </label>
+            </div>
+          </fieldset>
+
           <fieldset
             className="link-fieldset spotlight-fieldset"
             data-testid="profile-spotlight-editor"

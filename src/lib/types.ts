@@ -72,6 +72,11 @@ export interface User {
     indicativePriceLabel: string;
     description?: string;
   }[];
+  partnershipAvailability?: {
+    status: "OPEN" | "LIMITED" | "BOOKED";
+    nextAvailableMonth: string | null;
+    note: string;
+  } | null;
   notificationPrefs?: NotificationPrefs | null;
   kycStatus?: string;
   billingEntityName?: string | null;

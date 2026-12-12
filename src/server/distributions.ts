@@ -136,7 +136,18 @@ export async function createDistributionPreview(admin: User, input: unknown) {
         }),
       },
     });
-    return { distribution, preview };
+    const allocUserIds = Array.from(new Set(preview.allocations.map((a) => a.userId)));
+    const handleRows = allocUserIds.length
+      ? await tx.user.findMany({
+          where: { id: { in: allocUserIds } },
+          select: { id: true, handle: true },
+        })
+      : [];
+    const participantHandles: Record<string, string> = {};
+    for (const row of handleRows) {
+      if (row.handle) participantHandles[row.id] = row.handle;
+    }
+    return { distribution, preview, participantHandles };
   });
 }
 export async function commitDistribution(admin: User, input: unknown) {
