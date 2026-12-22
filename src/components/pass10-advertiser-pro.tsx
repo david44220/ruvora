@@ -1,10 +1,18 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { MessageSquare, PlusCircle, Send, ShieldCheck, SlidersHorizontal } from "lucide-react";
+import {
+  Download,
+  MessageSquare,
+  PlusCircle,
+  Send,
+  ShieldCheck,
+  SlidersHorizontal,
+} from "lucide-react";
 import { useLocale } from "@/i18n/provider";
 import { api, minorMoney } from "@/lib/api";
 import { useAction, useResource } from "@/lib/hooks";
+import { filterWorkspaceAuditItems } from "@/lib/pass19";
 import { Empty, Loading, Notice } from "./ui";
 
 export function CampaignTopUpBox({
@@ -369,6 +377,8 @@ const AUDIT_FILTERS = [
 export function WorkspaceAuditLogPanel({ workspaceId }: { workspaceId?: string }) {
   const { t, locale } = useLocale();
   const [category, setCategory] = useState<string>("all");
+  const [memberQuery, setMemberQuery] = useState("");
+  const [actionQuery, setActionQuery] = useState("");
   const qs = new URLSearchParams();
   if (workspaceId) qs.set("workspaceId", workspaceId);
   if (category !== "all") qs.set("category", category);
@@ -378,14 +388,44 @@ export function WorkspaceAuditLogPanel({ workspaceId }: { workspaceId?: string }
     items: WorkspaceAuditItem[];
   }>(path);
 
+  const visibleItems = filterWorkspaceAuditItems(data?.items ?? [], {
+    memberQuery,
+    actionQuery,
+  });
+
+  const exportQs = new URLSearchParams();
+  if (category !== "all") exportQs.set("category", category);
+  if (memberQuery.trim()) exportQs.set("member", memberQuery.trim());
+  if (actionQuery.trim()) exportQs.set("action", actionQuery.trim());
+  const exportHref = workspaceId
+    ? `/api/workspaces/${encodeURIComponent(workspaceId)}/audit/export${exportQs.toString() ? `?${exportQs.toString()}` : ""}`
+    : `/api/advertiser/team/audit/export${exportQs.toString() ? `?${exportQs.toString()}` : ""}`;
+  const canExportAudit = data?.workspaceRole === "OWNER" || data?.workspaceRole === "ADMIN";
+
   return (
-    <section className="panel admin-section workspace-audit-panel">
+    <section
+      className="panel admin-section workspace-audit-panel"
+      data-testid="workspace-audit-v2-panel"
+    >
       <div className="panel-header">
         <div>
           <h2>{t("p10AuditTitle")}</h2>
           <p className="panel-description">{t("p10AuditSubtitle")}</p>
         </div>
-        <ShieldCheck size={18} aria-hidden="true" />
+        <div className="button-row">
+          {canExportAudit && (
+            <a
+              href={exportHref}
+              className="button button-small button-secondary"
+              download
+              data-testid="workspace-audit-export-csv"
+            >
+              <Download size={14} aria-hidden="true" />
+              {t("p19WsAuditExportCsvBtn")}
+            </a>
+          )}
+          <ShieldCheck size={18} aria-hidden="true" />
+        </div>
       </div>
 
       <div className="audit-filter-strip" role="group" aria-label={t("p10AuditTitle")}>
@@ -402,9 +442,26 @@ export function WorkspaceAuditLogPanel({ workspaceId }: { workspaceId?: string }
         ))}
       </div>
 
+      <div className="p19-filter-toolbar">
+        <input
+          type="search"
+          value={memberQuery}
+          onChange={(e) => setMemberQuery(e.target.value)}
+          placeholder={t("p19WsAuditMemberFilterPlaceholder")}
+          data-testid="workspace-audit-member-filter"
+        />
+        <input
+          type="search"
+          value={actionQuery}
+          onChange={(e) => setActionQuery(e.target.value)}
+          placeholder={t("p19WsAuditActionFilterPlaceholder")}
+          data-testid="workspace-audit-action-filter"
+        />
+      </div>
+
       {loading ? (
         <Loading />
-      ) : !data?.items?.length ? (
+      ) : !visibleItems.length ? (
         <Empty>{t("p10AuditEmpty")}</Empty>
       ) : (
         <div className="table-scroll">
@@ -418,7 +475,7 @@ export function WorkspaceAuditLogPanel({ workspaceId }: { workspaceId?: string }
               </tr>
             </thead>
             <tbody>
-              {data.items.map((row) => {
+              {visibleItems.map((row) => {
                 const summaryParts: string[] = [];
                 if (typeof row.meta.campaignName === "string") {
                   summaryParts.push(row.meta.campaignName);

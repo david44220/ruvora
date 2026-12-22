@@ -10,6 +10,8 @@ import { UgcThreadDrawer } from "./pass10-advertiser-pro";
 import { PayoutProgressStepper } from "./pass13-wallet-events";
 import { UgcPreflightChecklistCard } from "./pass17-visual-ux";
 import { InteractiveProfileEmbedConfigurator } from "./pass18-clarity-crypto";
+import { DisputeFourEyesTimeline } from "./pass19-ops-proofs-analytics";
+import { filterDisputes, type DisputeStateFilter } from "@/lib/pass19";
 
 interface PayoutItem {
   id: string;
@@ -401,9 +403,13 @@ export function ActivityDisputePanel({ activities }: { activities: Activity[] })
   const [reason, setReason] = useState("");
   const [note, setNote] = useState("");
   const [attachmentId, setAttachmentId] = useState<string | null>(null);
+  const [stateFilter, setStateFilter] = useState<DisputeStateFilter>("ALL");
+  const [searchQuery, setSearchQuery] = useState("");
 
   const rejected = activities.filter((a) => a.state === "REJECTED");
-  const disputedIds = new Set((disputesRes.data?.items ?? []).map((d) => d.activityId));
+  const allDisputes = disputesRes.data?.items ?? [];
+  const disputedIds = new Set(allDisputes.map((d) => d.activityId));
+  const filteredDisputes = filterDisputes(allDisputes, { state: stateFilter, query: searchQuery });
 
   async function handleFileChange(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -447,10 +453,10 @@ export function ActivityDisputePanel({ activities }: { activities: Activity[] })
     }
   }
 
-  if (rejected.length === 0 && !disputesRes.data?.items?.length) return null;
+  if (rejected.length === 0 && !allDisputes.length) return null;
 
   return (
-    <section className="panel admin-section">
+    <section className="panel admin-section" data-testid="creator-disputes-v2-panel">
       <div className="panel-header">
         <div>
           <h3>{t("p5DisputesListTitle")}</h3>
@@ -460,6 +466,36 @@ export function ActivityDisputePanel({ activities }: { activities: Activity[] })
       </div>
 
       {action.notice && <Notice message={action.notice} error={action.failed} />}
+
+      {allDisputes.length > 0 && (
+        <div className="p19-filter-toolbar">
+          {(
+            [
+              { id: "ALL" as const, label: t("p19DisputeFilterAll") },
+              { id: "OPEN" as const, label: t("p19DisputeFilterOpen") },
+              { id: "OVERTURNED" as const, label: t("p19DisputeFilterOverturned") },
+              { id: "UPHELD" as const, label: t("p19DisputeFilterUpheld") },
+            ] as const
+          ).map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              className={`p19-focus-pill ${stateFilter === f.id ? "is-active" : ""}`}
+              onClick={() => setStateFilter(f.id)}
+              data-testid={`creator-dispute-filter-${f.id.toLowerCase()}`}
+            >
+              {f.label}
+            </button>
+          ))}
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder={t("p19DisputeSearchPlaceholder")}
+            data-testid="creator-dispute-search"
+          />
+        </div>
+      )}
 
       <div className="list-stack">
         {rejected
@@ -515,12 +551,13 @@ export function ActivityDisputePanel({ activities }: { activities: Activity[] })
             </div>
           ))}
 
-        {(disputesRes.data?.items ?? []).map((dispute) => (
+        {filteredDisputes.map((dispute) => (
           <div className="dispute-row" key={dispute.id}>
             <div className="panel-header">
               <strong>{dispute.campaignName}</strong>
               <span className="tag">{dispute.state}</span>
             </div>
+            <DisputeFourEyesTimeline state={dispute.state} />
             <p className="panel-description">{dispute.reason}</p>
             {dispute.resolutionNote && <p className="field-hint">{dispute.resolutionNote}</p>}
           </div>

@@ -220,24 +220,60 @@ export function CommandPalette({
       );
     }
     if (user.roles.includes("CREATOR") || user.roles.includes("ADVERTISER")) {
-      list.push({
-        id: "nav-event-studio",
-        section: "nav",
-        label: t("p2EventStudio"),
-        subtitle: "/app/event-studio",
-        href: "/app/event-studio",
-        keywords: ["sponsor", "prize", "event studio", "simulateur", "cagnotte"],
-      });
+      list.push(
+        {
+          id: "nav-event-studio",
+          section: "nav",
+          label: t("p2EventStudio"),
+          subtitle: "/app/event-studio",
+          href: "/app/event-studio",
+          keywords: ["sponsor", "prize", "event studio", "simulateur", "cagnotte"],
+        },
+        {
+          id: "nav-event-studio-create",
+          section: "nav",
+          label: t("p19CmdEventStudioCreate"),
+          subtitle: "/app/event-studio?tab=create",
+          href: "/app/event-studio?tab=create",
+          keywords: ["create event", "creer evenement", "stepper", "10000", "bps", "tiers"],
+        },
+        {
+          id: "nav-event-studio-sim",
+          section: "nav",
+          label: t("p19CmdEventStudioSim"),
+          subtitle: "/app/event-studio?tab=simulator",
+          href: "/app/event-studio?tab=simulator",
+          keywords: ["prize", "cagnotte", "simulateur", "event simulator", "paliers"],
+        },
+      );
     }
     if (user.roles.includes("ADMIN")) {
-      list.push({
-        id: "nav-admin",
-        section: "nav",
-        label: t("admin"),
-        subtitle: "/admin",
-        href: "/admin",
-        keywords: ["moderation", "review", "distribution", "ops"],
-      });
+      list.push(
+        {
+          id: "nav-admin",
+          section: "nav",
+          label: t("admin"),
+          subtitle: "/admin",
+          href: "/admin",
+          keywords: ["moderation", "review", "distribution", "ops"],
+        },
+        {
+          id: "nav-admin-moderation",
+          section: "nav",
+          label: t("p19CmdAdminModeration"),
+          subtitle: "/admin?tab=moderation",
+          href: "/admin?tab=moderation",
+          keywords: ["moderation", "4-eyes", "disputes", "payouts", "bio", "litiges"],
+        },
+        {
+          id: "nav-admin-economy",
+          section: "nav",
+          label: t("p19CmdAdminEconomy"),
+          subtitle: "/admin?tab=economy",
+          href: "/admin?tab=economy",
+          keywords: ["economy", "economie", "rules", "regles", "distribution", "diff"],
+        },
+      );
     }
     if (user.handle) {
       list.push(
@@ -260,7 +296,7 @@ export function CommandPalette({
       );
     }
 
-    // Quick Actions (Pass 12 v2 + Pass 18 V4 Direct Keyboard Actions)
+    // Quick Actions (Pass 12 v2 + Pass 18 V4 + Pass 19 V5 Direct Actions)
     const nowUtc = new Date();
     const currentYm = `${nowUtc.getUTCFullYear()}-${String(nowUtc.getUTCMonth() + 1).padStart(2, "0")}`;
     const monthlyZipScope =
@@ -269,6 +305,26 @@ export function CommandPalette({
         : "creator";
 
     list.push(
+      {
+        id: "action-open-sha256-verifier",
+        section: "action",
+        label: t("p19CmdActionVerifier"),
+        subtitle: "/economy#sha256-verifier · G+V",
+        href: "/economy#sha256-verifier",
+        keywords: [
+          "sha256",
+          "verifier",
+          "verificateur",
+          "receipt",
+          "recu",
+          "proof",
+          "preuve",
+          "gdpr",
+          "rgpd",
+          "settlement",
+          "hash",
+        ],
+      },
       {
         id: "action-toggle-privacy",
         section: "action",
@@ -433,6 +489,18 @@ export function CommandPalette({
       });
     }
 
+    // Active Sponsored Events quick-jump (Pass 19 V5)
+    for (const ev of paletteMeta?.events ?? []) {
+      list.push({
+        id: `event-${ev.id}`,
+        section: "event",
+        label: ev.title,
+        subtitle: `/events/${ev.slug}`,
+        href: `/events/${encodeURIComponent(ev.slug)}`,
+        keywords: ["event", "evenement", "rush", "podium", "kit", ev.slug, ev.title],
+      });
+    }
+
     // Contextual commands for the current page (Pass 16 V3)
     if (user.handle) {
       list.unshift({
@@ -588,6 +656,7 @@ export function CommandPalette({
       ["pack", t("p12CmdSectionPacks")],
       ["promo", t("p12CmdSectionPromos")],
       ["subid", t("p12CmdSectionSubIds")],
+      ["event", t("p19CmdSectionEvents")],
       ["campaign", t("p10CmdSectionCampaigns")],
     ];
     for (const [sec, title] of order) {

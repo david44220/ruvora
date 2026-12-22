@@ -1,11 +1,22 @@
 "use client";
 import Link from "next/link";
 import { useRef, useState, type FormEvent } from "react";
-import { Plus, ArrowUpRight, Trophy, Wallet, CalendarDays, Download } from "lucide-react";
+import {
+  Plus,
+  ArrowUpRight,
+  Trophy,
+  Wallet,
+  CalendarDays,
+  Download,
+  Package,
+  ShieldCheck,
+  AlertTriangle,
+} from "lucide-react";
 import { useLocale } from "@/i18n/provider";
 import { messages } from "@/i18n/messages";
 import { api, minorMoney } from "@/lib/api";
 import { useAction, useResource } from "@/lib/hooks";
+import { evaluateEventTierSum, type EventStudioStep } from "@/lib/pass19";
 import type { RuvoraEvent } from "@/lib/types";
 import { useDashboard } from "./app-context";
 import { PageTitle, Stat } from "./workspace-ui";
@@ -81,14 +92,13 @@ function EventCreation({ onCreated }: { onCreated: () => void }) {
   const { data } = useDashboard();
   const action = useAction();
   const key = useRef(crypto.randomUUID());
+  const [step, setStep] = useState<EventStudioStep>("all");
   const [prizeRaw, setPrizeRaw] = useState("0");
   const [capRaw, setCapRaw] = useState("500");
   const [tiersRaw, setTiersRaw] = useState("5000,3000,2000");
-  const tierNumbers = tiersRaw
-    .split(",")
-    .map((s) => Number(s.trim()))
-    .filter((n) => Number.isFinite(n) && n >= 0);
-  const tierSum = tierNumbers.reduce((acc, n) => acc + n, 0);
+  const tierEval = evaluateEventTierSum(tiersRaw);
+  const tierNumbers = tierEval.numbers;
+  const tierSum = tierEval.sumBps;
   const parsedPrizeMinor = /^\d+$/.test(prizeRaw.trim()) ? BigInt(prizeRaw.trim()) : 0n;
   const parsedCap = Math.max(1, Number(capRaw) || 500);
   async function submit(e: FormEvent<HTMLFormElement>) {
@@ -155,135 +165,197 @@ function EventCreation({ onCreated }: { onCreated: () => void }) {
   return (
     <section className="panel admin-section">
       <h3>{t("p2CreateEvent")}</h3>
+      <div
+        className="p19-stepper-bar"
+        role="tablist"
+        aria-label={t("p2CreateEvent")}
+        data-testid="event-creation-stepper"
+      >
+        {(
+          [
+            { id: "all" as const, label: t("p19EventStepAll") },
+            { id: 1 as const, label: t("p19EventStep1") },
+            { id: 2 as const, label: t("p19EventStep2") },
+            { id: 3 as const, label: t("p19EventStep3") },
+          ] as const
+        ).map((item) => (
+          <button
+            key={String(item.id)}
+            type="button"
+            role="tab"
+            aria-selected={step === item.id}
+            className={`p19-step-btn ${step === item.id ? "is-active" : ""}`}
+            onClick={() => setStep(item.id)}
+            data-testid={`event-step-btn-${item.id}`}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
       <form onSubmit={submit} className="form-stack">
-        <div className="form-grid">
-          <label className="field">
-            {t("p2EventTitle")}
-            <input name="title" minLength={3} maxLength={120} required />
-          </label>
-          <label className="field">
-            {t("publicLink")}
-            <input
-              name="slug"
-              pattern="[a-z0-9]+(-[a-z0-9]+)*"
-              minLength={3}
-              maxLength={100}
-              required
-            />
-          </label>
-          <label className="field">
-            {t("p2EnglishDescription")}
-            <textarea name="description-en" minLength={10} maxLength={3000} required />
-          </label>
-          <label className="field">
-            {t("p2FrenchDescription")}
-            <textarea name="description-fr" minLength={10} maxLength={3000} required />
-          </label>
-          <label className="field">
-            {t("p2EnglishRules")}
-            <textarea
-              name="rules-en"
-              defaultValue={messages.en.eventRuleText}
-              minLength={10}
-              maxLength={5000}
-              required
-            />
-          </label>
-          <label className="field">
-            {t("p2FrenchRules")}
-            <textarea
-              name="rules-fr"
-              defaultValue={messages.fr.eventRuleText}
-              minLength={10}
-              maxLength={5000}
-              required
-            />
-          </label>
-          <label className="field">
-            {t("startDate")}
-            <input name="startAt" type="datetime-local" required />
-          </label>
-          <label className="field">
-            {t("endDate")}
-            <input name="endAt" type="datetime-local" required />
-          </label>
-          <label className="field">
-            {t("p2PrizeBudget")}
-            <input
-              name="prizeBudgetMinor"
-              type="number"
-              min="0"
-              step="1"
-              defaultValue="0"
-              readOnly={!data?.user.roles.includes("ADVERTISER")}
-              onChange={(e) => setPrizeRaw(e.target.value)}
-              required
-            />
-            {/^\d+$/.test(prizeRaw.trim()) && (
-              <span className="money-preview">
-                {t("p2FormattedAmount")}: {minorMoney(prizeRaw.trim(), locale)}
-              </span>
-            )}
-          </label>
-          <label className="field">
-            {t("p2ParticipantCap")}
-            <input
-              name="participantCap"
-              type="number"
-              min="1"
-              max="10000"
-              defaultValue="500"
-              onChange={(e) => setCapRaw(e.target.value)}
-              required
-            />
-          </label>
-          <label className="field">
-            {t("p2AllowedCountries")}
-            <input name="countries" defaultValue={data?.user.country || "FR"} required />
-          </label>
-          <label className="field">
-            {t("p2Visibility")}
-            <select name="visibility">
-              <option value="PUBLIC">{t("p2Public")}</option>
-              <option value="UNLISTED">{t("p2Unlisted")}</option>
-            </select>
-          </label>
-          <label className="field">
-            {t("p2RewardTiers")}
-            <input
-              name="tiers"
-              defaultValue="5000,3000,2000"
-              onChange={(e) => setTiersRaw(e.target.value)}
-              required
-            />
-            <span className="money-preview">
-              {t("p2TierTotal")}:{" "}
-              {tierNumbers.map((n) => `${(n / 100).toLocaleString(locale)}%`).join(" + ")} ={" "}
-              {(tierSum / 100).toLocaleString(locale)}%
-            </span>
-            <span className="field-hint">{t("p2TierNote")}</span>
-          </label>
-          <label className="field">
-            {t("p2DailyPointCap")}
-            <input
-              name="dailyCap"
-              type="number"
-              min="1"
-              max="10000000"
-              defaultValue="100"
-              required
-            />
-          </label>
-          <label className="field full-width">
-            {t("p2MilestonePoints")}
-            <input name="milestones" defaultValue="100,500,1000" />
-          </label>
+        {/* Step 1: Identity & Bilingual Rules */}
+        <div
+          className={`p19-step-section ${step === "all" || step === 1 ? "" : "is-hidden"}`}
+          data-testid="event-step-pane-1"
+        >
+          <div className="form-grid">
+            <label className="field">
+              {t("p2EventTitle")}
+              <input name="title" minLength={3} maxLength={120} required />
+            </label>
+            <label className="field">
+              {t("publicLink")}
+              <input
+                name="slug"
+                pattern="[a-z0-9]+(-[a-z0-9]+)*"
+                minLength={3}
+                maxLength={100}
+                required
+              />
+            </label>
+            <label className="field">
+              {t("p2EnglishDescription")}
+              <textarea name="description-en" minLength={10} maxLength={3000} required />
+            </label>
+            <label className="field">
+              {t("p2FrenchDescription")}
+              <textarea name="description-fr" minLength={10} maxLength={3000} required />
+            </label>
+            <label className="field">
+              {t("p2EnglishRules")}
+              <textarea
+                name="rules-en"
+                defaultValue={messages.en.eventRuleText}
+                minLength={10}
+                maxLength={5000}
+                required
+              />
+            </label>
+            <label className="field">
+              {t("p2FrenchRules")}
+              <textarea
+                name="rules-fr"
+                defaultValue={messages.fr.eventRuleText}
+                minLength={10}
+                maxLength={5000}
+                required
+              />
+            </label>
+          </div>
         </div>
-        <EventPrizeSimulatorCard
-          prizeBudgetMinor={parsedPrizeMinor}
-          participantCap={parsedCap}
-          tierSharesBps={tierNumbers}
-        />
+
+        {/* Step 2: Dates, Countries, Visibility & Caps */}
+        <div
+          className={`p19-step-section ${step === "all" || step === 2 ? "" : "is-hidden"}`}
+          data-testid="event-step-pane-2"
+        >
+          <div className="form-grid">
+            <label className="field">
+              {t("startDate")}
+              <input name="startAt" type="datetime-local" required />
+            </label>
+            <label className="field">
+              {t("endDate")}
+              <input name="endAt" type="datetime-local" required />
+            </label>
+            <label className="field">
+              {t("p2ParticipantCap")}
+              <input
+                name="participantCap"
+                type="number"
+                min="1"
+                max="10000"
+                defaultValue="500"
+                onChange={(e) => setCapRaw(e.target.value)}
+                required
+              />
+            </label>
+            <label className="field">
+              {t("p2AllowedCountries")}
+              <input name="countries" defaultValue={data?.user.country || "FR"} required />
+            </label>
+            <label className="field">
+              {t("p2Visibility")}
+              <select name="visibility">
+                <option value="PUBLIC">{t("p2Public")}</option>
+                <option value="UNLISTED">{t("p2Unlisted")}</option>
+              </select>
+            </label>
+            <label className="field">
+              {t("p2DailyPointCap")}
+              <input
+                name="dailyCap"
+                type="number"
+                min="1"
+                max="10000000"
+                defaultValue="100"
+                required
+              />
+            </label>
+            <label className="field full-width">
+              {t("p2MilestonePoints")}
+              <input name="milestones" defaultValue="100,500,1000" />
+            </label>
+          </div>
+        </div>
+
+        {/* Step 3: Prize Pool & 10,000 bps Tiers */}
+        <div
+          className={`p19-step-section ${step === "all" || step === 3 ? "" : "is-hidden"}`}
+          data-testid="event-step-pane-3"
+        >
+          <div className="form-grid">
+            <label className="field">
+              {t("p2PrizeBudget")}
+              <input
+                name="prizeBudgetMinor"
+                type="number"
+                min="0"
+                step="1"
+                defaultValue="0"
+                readOnly={!data?.user.roles.includes("ADVERTISER")}
+                onChange={(e) => setPrizeRaw(e.target.value)}
+                required
+              />
+              {/^\d+$/.test(prizeRaw.trim()) && (
+                <span className="money-preview">
+                  {t("p2FormattedAmount")}: {minorMoney(prizeRaw.trim(), locale)}
+                </span>
+              )}
+            </label>
+            <label className="field">
+              {t("p2RewardTiers")}
+              <input
+                name="tiers"
+                defaultValue="5000,3000,2000"
+                onChange={(e) => setTiersRaw(e.target.value)}
+                required
+              />
+              <span className="money-preview">
+                {t("p2TierTotal")}:{" "}
+                {tierNumbers.map((n) => `${(n / 100).toLocaleString(locale)}%`).join(" + ")} ={" "}
+                {(tierSum / 100).toLocaleString(locale)}%
+              </span>
+              <span
+                className={`tag p19-tier-status ${tierEval.isExact10000 ? "tag-verified" : "p19-tag-warn"}`}
+                data-testid="event-tier-sum-badge"
+              >
+                {tierEval.isExact10000 ? (
+                  <ShieldCheck size={13} aria-hidden="true" />
+                ) : (
+                  <AlertTriangle size={13} aria-hidden="true" />
+                )}
+                {t(tierEval.isExact10000 ? "p19EventTierExactOk" : "p19EventTierExactWarn")}
+              </span>
+              <span className="field-hint">{t("p2TierNote")}</span>
+            </label>
+          </div>
+          <EventPrizeSimulatorCard
+            prizeBudgetMinor={parsedPrizeMinor}
+            participantCap={parsedCap}
+            tierSharesBps={tierNumbers}
+          />
+        </div>
         {action.notice && <Notice message={action.notice} error={action.failed} />}
         <div>
           <button className="button" disabled={action.busy}>
@@ -302,6 +374,8 @@ function ManagedEventCard({ event, reload }: { event: ManagedEvent; reload: () =
   const [reason, setReason] = useState("");
   const fundKey = useRef<string | null>(null);
   const remaining = BigInt(event.prizeBudgetMinor) - BigInt(event.fundedMinor);
+  const hasFinalizedSettlement =
+    event.state === "SETTLED" || Boolean(event.settlements?.some((s) => s.state === "FINALIZED"));
   async function transition(kind: string) {
     await action.run(async () => {
       await api(`/events/${event.id}/transition`, {
@@ -354,10 +428,34 @@ function ManagedEventCard({ event, reload }: { event: ManagedEvent; reload: () =
         </div>
       </dl>
       {event.reviewReason && <p className="field-hint">{event.reviewReason}</p>}
-      <Link className="text-link" href={`/events/${event.slug}`}>
-        {t("eventLink")}
-        <ArrowUpRight size={15} />
-      </Link>
+      <div className="form-actions" style={{ marginBottom: 10 }}>
+        <Link className="text-link" href={`/events/${event.slug}`}>
+          {t("eventLink")}
+          <ArrowUpRight size={15} />
+        </Link>
+        <a
+          href={`/api/events/${encodeURIComponent(event.slug)}/event-kit-zip?lang=${locale}`}
+          className="button button-small button-secondary"
+          title={t("p19EventKitZipHint")}
+          download
+          data-testid={`managed-event-kit-zip-${event.slug}`}
+        >
+          <Package size={14} aria-hidden="true" />
+          {t("p19EventKitZipBtn")}
+        </a>
+        {hasFinalizedSettlement && (
+          <a
+            href={`/api/events/${encodeURIComponent(event.slug)}/settlement-proof`}
+            className="button button-small button-secondary"
+            title={t("p19EventSettlementProofHint")}
+            download
+            data-testid={`managed-event-settlement-proof-${event.slug}`}
+          >
+            <ShieldCheck size={14} aria-hidden="true" />
+            {t("p19EventSettlementProofBtn")}
+          </a>
+        )}
+      </div>
       {!["SETTLED", "CANCELLED", "REJECTED"].includes(event.state) && (
         <>
           <label className="field">

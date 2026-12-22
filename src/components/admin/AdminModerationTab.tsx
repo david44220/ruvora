@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useLocale } from "@/i18n/provider";
 import { api } from "@/lib/api";
 import { useAction } from "@/lib/hooks";
+import { ADMIN_MODERATION_REASON_PRESETS, type AdminModerationFocus } from "@/lib/pass19";
 import type { Activity, Campaign } from "@/lib/types";
 import { Empty, Notice, Status } from "../ui";
 import { AdminPass05Queues } from "../pass05-security-admin";
@@ -19,11 +20,12 @@ function ReviewCard({
   kind: "campaigns" | "activities";
   reload: () => Promise<void>;
 }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const action = useAction();
   const [reason, setReason] = useState("");
   const [verified, setVerified] = useState(false);
   const activity = item as Activity & { evidence?: string };
+  const presets = ADMIN_MODERATION_REASON_PRESETS[kind];
 
   async function review(decision: string) {
     const result = await action.run(
@@ -80,6 +82,23 @@ function ReviewCard({
           {activity.evidence && <p className="review-evidence">{activity.evidence}</p>}
         </>
       )}
+      <div className="p19-reason-presets" aria-label={t("p19AdminReasonPresetsLabel")}>
+        <span className="field-hint">{t("p19AdminReasonPresetsLabel")}:</span>
+        {presets.map((preset) => {
+          const text = locale === "fr" ? preset.fr : preset.en;
+          return (
+            <button
+              key={preset.id}
+              type="button"
+              className="p19-reason-chip"
+              onClick={() => setReason(text)}
+              data-testid={`admin-reason-preset-${preset.id}`}
+            >
+              {text.length > 56 ? `${text.slice(0, 56)}…` : text}
+            </button>
+          );
+        })}
+      </div>
       <label className="field">
         {t("reason")}
         <textarea
@@ -130,6 +149,7 @@ function ReversalCard({
   const { t, locale } = useLocale();
   const action = useAction();
   const [reason, setReason] = useState("");
+  const presets = ADMIN_MODERATION_REASON_PRESETS.reversals;
 
   async function reverse() {
     const result = await action.run(
@@ -153,6 +173,22 @@ function ReversalCard({
         {activity.user?.handle ? ` (@${activity.user.handle})` : ""} ·{" "}
         {new Date(activity.validatedAt || activity.createdAt).toLocaleString(locale)}
       </p>
+      <div className="p19-reason-presets" aria-label={t("p19AdminReasonPresetsLabel")}>
+        {presets.map((preset) => {
+          const text = locale === "fr" ? preset.fr : preset.en;
+          return (
+            <button
+              key={preset.id}
+              type="button"
+              className="p19-reason-chip"
+              onClick={() => setReason(text)}
+              data-testid={`admin-reason-preset-${preset.id}`}
+            >
+              {text.length > 56 ? `${text.slice(0, 56)}…` : text}
+            </button>
+          );
+        })}
+      </div>
       <label className="field">
         {t("reason")}
         <input
@@ -184,40 +220,86 @@ export function AdminModerationTab({
   reload: () => Promise<void>;
 }) {
   const { t } = useLocale();
+  const [focus, setFocus] = useState<AdminModerationFocus>("all");
+
+  const activityQueueCount = data.activities.length + (data.validatedActivities?.length ?? 0);
+  const showCampaigns = focus === "all" || focus === "campaigns";
+  const showActivities = focus === "all" || focus === "activities";
+  const showPayoutsDisputes = focus === "all" || focus === "payouts_disputes";
+  const showBio = focus === "all" || focus === "bio";
+
+  const focusTabs: { id: AdminModerationFocus; label: string; count?: number }[] = [
+    { id: "all", label: t("p19AdminModFocusAll") },
+    { id: "campaigns", label: t("p19AdminModFocusCampaigns"), count: data.campaigns.length },
+    { id: "activities", label: t("p19AdminModFocusActivities"), count: activityQueueCount },
+    { id: "payouts_disputes", label: t("p19AdminModFocusPayoutsDisputes") },
+    { id: "bio", label: t("p19AdminModFocusBio") },
+  ];
 
   return (
     <div className="admin-tab-panel" data-testid="admin-tab-panel-moderation">
-      <div className="admin-grid">
-        <section className="panel">
-          <div className="panel-header">
-            <h3>{t("campaignReviews")}</h3>
-          </div>
-          <div className="list-stack">
-            {data.campaigns.length ? (
-              data.campaigns.map((item) => (
-                <ReviewCard key={item.id} item={item} kind="campaigns" reload={reload} />
-              ))
-            ) : (
-              <Empty />
-            )}
-          </div>
-        </section>
-        <section className="panel">
-          <div className="panel-header">
-            <h3>{t("activityReviews")}</h3>
-          </div>
-          <div className="list-stack">
-            {data.activities.length ? (
-              data.activities.map((item) => (
-                <ReviewCard key={item.id} item={item} kind="activities" reload={reload} />
-              ))
-            ) : (
-              <Empty />
-            )}
-          </div>
-        </section>
+      <div
+        className="p19-focus-bar"
+        role="tablist"
+        aria-label={t("p19AdminModFocusAll")}
+        data-testid="admin-moderation-focus-bar"
+      >
+        {focusTabs.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            aria-selected={focus === tab.id}
+            className={`p19-focus-pill ${focus === tab.id ? "is-active" : ""}`}
+            onClick={() => setFocus(tab.id)}
+            data-testid={`admin-mod-focus-${tab.id}`}
+          >
+            <span>{tab.label}</span>
+            {typeof tab.count === "number" ? (
+              <span className="p19-focus-count">{tab.count}</span>
+            ) : null}
+          </button>
+        ))}
       </div>
-      {data.validatedActivities && data.validatedActivities.length > 0 && (
+
+      {(showCampaigns || showActivities) && (
+        <div className="admin-grid">
+          {showCampaigns && (
+            <section className="panel" data-testid="admin-mod-section-campaigns">
+              <div className="panel-header">
+                <h3>{t("campaignReviews")}</h3>
+              </div>
+              <div className="list-stack">
+                {data.campaigns.length ? (
+                  data.campaigns.map((item) => (
+                    <ReviewCard key={item.id} item={item} kind="campaigns" reload={reload} />
+                  ))
+                ) : (
+                  <Empty />
+                )}
+              </div>
+            </section>
+          )}
+          {showActivities && (
+            <section className="panel" data-testid="admin-mod-section-activities">
+              <div className="panel-header">
+                <h3>{t("activityReviews")}</h3>
+              </div>
+              <div className="list-stack">
+                {data.activities.length ? (
+                  data.activities.map((item) => (
+                    <ReviewCard key={item.id} item={item} kind="activities" reload={reload} />
+                  ))
+                ) : (
+                  <Empty />
+                )}
+              </div>
+            </section>
+          )}
+        </div>
+      )}
+
+      {showActivities && data.validatedActivities && data.validatedActivities.length > 0 && (
         <section className="panel admin-section">
           <div className="panel-header">
             <h3>{t("p2ValidatedActivities")}</h3>
@@ -232,8 +314,9 @@ export function AdminModerationTab({
           </details>
         </section>
       )}
-      <AdminPass05Queues onChanged={() => void reload()} />
-      <AdminBioVerificationAuditPanel />
+
+      {showPayoutsDisputes && <AdminPass05Queues onChanged={() => void reload()} />}
+      {showBio && <AdminBioVerificationAuditPanel />}
     </div>
   );
 }

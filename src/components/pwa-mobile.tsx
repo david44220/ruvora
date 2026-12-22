@@ -25,6 +25,11 @@ import {
 import { useLocale } from "@/i18n/provider";
 import { useResource } from "@/lib/hooks";
 import { buildRoleAdaptiveMobileNav, type MobileNavItemId } from "@/lib/pass17";
+import {
+  buildBioLinkClicksCsv,
+  rankCustomLinksByClicks,
+  type BioLinkPeriodWindow,
+} from "@/lib/pass19";
 import type { CustomLink, Role } from "@/lib/types";
 import { Eyebrow, Loading } from "./ui";
 
@@ -259,14 +264,37 @@ export function MediaKitAndLinksPanel({
   customLinks: CustomLink[];
 }) {
   const { t } = useLocale();
-  const clicks = useResource<{ totalClicks: number; byLinkId: Record<string, number> }>(
-    "/profiles/link-clicks",
-  );
+  const [period, setPeriod] = useState<BioLinkPeriodWindow>("30d");
+  const clicks = useResource<{
+    totalClicks: number;
+    byLinkId: Record<string, number>;
+    windows?: Record<
+      BioLinkPeriodWindow,
+      { totalClicks: number; byLinkId: Record<string, number> }
+    >;
+  }>("/profiles/link-clicks");
 
   if (!handle) return null;
 
+  const activeWindow = clicks.data?.windows?.[period] ?? {
+    totalClicks: clicks.data?.totalClicks ?? 0,
+    byLinkId: clicks.data?.byLinkId ?? {},
+  };
+  const rankedRows = rankCustomLinksByClicks(customLinks, activeWindow.byLinkId);
+
+  function exportCsv() {
+    const csv = buildBioLinkClicksCsv(rankedRows, period);
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `ruvora-bio-link-clicks-${period}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
   return (
-    <section className="panel admin-section">
+    <section className="panel admin-section" data-testid="bio-link-clicks-v2-panel">
       <div className="panel-header">
         <div>
           <Eyebrow>{t("p7MediaKitTitle")}</Eyebrow>
@@ -289,40 +317,81 @@ export function MediaKitAndLinksPanel({
       <p className="panel-description">{t("p7MediaKitDesc")}</p>
 
       <div className="p7-link-telemetry-block">
-        <div className="panel-header" style={{ marginBottom: 10 }}>
+        <div className="panel-header" style={{ marginBottom: 6 }}>
           <div>
             <strong>{t("p7LinkAnalyticsTitle")}</strong>
             <p className="field-hint" style={{ margin: "4px 0 0" }}>
               {t("p7LinkAnalyticsDesc")}
             </p>
           </div>
-          <span className="tag">
+          <span className="tag" data-testid="bio-clicks-total-badge">
             <Link2 size={13} />
-            {clicks.data?.totalClicks ?? 0} {t("p7LinkClicksLabel")}
+            {activeWindow.totalClicks} {t("p7LinkClicksLabel")}
           </span>
         </div>
+
+        <div className="p19-bio-clicks-toolbar">
+          <div className="button-row" role="tablist" aria-label={t("p7LinkAnalyticsTitle")}>
+            {(
+              [
+                { id: "7d" as const, label: t("p19BioClicksWindow7d") },
+                { id: "30d" as const, label: t("p19BioClicksWindow30d") },
+                { id: "all" as const, label: t("p19BioClicksWindowAll") },
+              ] as const
+            ).map((w) => (
+              <button
+                key={w.id}
+                type="button"
+                role="tab"
+                aria-selected={period === w.id}
+                className={`p19-focus-pill ${period === w.id ? "is-active" : ""}`}
+                onClick={() => setPeriod(w.id)}
+                data-testid={`bio-clicks-window-${w.id}`}
+              >
+                {w.label}
+              </button>
+            ))}
+          </div>
+          {rankedRows.length > 0 && (
+            <button
+              type="button"
+              className="button button-small button-secondary"
+              onClick={exportCsv}
+              data-testid="bio-clicks-export-csv"
+            >
+              <Download size={14} aria-hidden="true" />
+              {t("p19BioClicksExportCsv")}
+            </button>
+          )}
+        </div>
+
         {clicks.loading ? (
           <Loading />
-        ) : customLinks.length > 0 ? (
-          <div className="allocation-list">
-            {customLinks.map((link, idx) => {
-              const linkId = link.id || `legacy_${idx}`;
-              const count = clicks.data?.byLinkId[linkId] ?? 0;
-              return (
-                <div key={linkId} className="team-member-row">
+        ) : rankedRows.length > 0 ? (
+          <div className="p19-bio-ranked-list">
+            {rankedRows.map((row) => (
+              <div key={row.linkId} className="p19-bio-ranked-row">
+                <div className="p19-bio-ranked-top">
                   <span>
                     <strong>
-                      {link.title}{" "}
-                      {link.pinned && <span className="tag">{t("p7LinkPinnedBadge")}</span>}
+                      {row.title}{" "}
+                      {row.pinned && <span className="tag">{t("p7LinkPinnedBadge")}</span>}
                     </strong>
-                    <small>{link.url}</small>
+                    <small style={{ display: "block", opacity: 0.72 }}>{row.url}</small>
                   </span>
                   <span className="tag number">
-                    {count} {t("p7LinkClicksLabel")}
+                    {row.clicks} {t("p7LinkClicksLabel")} · {row.sharePct}%{" "}
+                    {t("p19BioClicksShareLabel")}
                   </span>
                 </div>
-              );
-            })}
+                <div className="p19-bio-share-track" aria-hidden="true">
+                  <div
+                    className="p19-bio-share-fill"
+                    style={{ width: `${Math.min(100, Math.max(0, row.sharePct))}%` }}
+                  />
+                </div>
+              </div>
+            ))}
           </div>
         ) : (
           <p className="field-hint">{t("noLinks")}</p>

@@ -548,18 +548,47 @@ export async function recordProfileLinkClick(handle: string, input: unknown) {
 }
 
 export async function getCreatorLinkClickStats(user: User) {
-  const grouped = await db.profileLinkClick.groupBy({
-    by: ["linkId"],
-    where: { userId: user.id },
-    _count: { _all: true },
-  });
-  const byLinkId: Record<string, number> = {};
-  let totalClicks = 0;
-  for (const row of grouped) {
-    byLinkId[row.linkId] = row._count._all;
-    totalClicks += row._count._all;
-  }
-  return { totalClicks, byLinkId };
+  const now = Date.now();
+  const since7d = new Date(now - 7 * 24 * 60 * 60_000);
+  const since30d = new Date(now - 30 * 24 * 60 * 60_000);
+  const [groupedAll, grouped30d, grouped7d] = await Promise.all([
+    db.profileLinkClick.groupBy({
+      by: ["linkId"],
+      where: { userId: user.id },
+      _count: { _all: true },
+    }),
+    db.profileLinkClick.groupBy({
+      by: ["linkId"],
+      where: { userId: user.id, createdAt: { gte: since30d } },
+      _count: { _all: true },
+    }),
+    db.profileLinkClick.groupBy({
+      by: ["linkId"],
+      where: { userId: user.id, createdAt: { gte: since7d } },
+      _count: { _all: true },
+    }),
+  ]);
+  const toMap = (rows: { linkId: string; _count: { _all: number } }[]) => {
+    const byLinkId: Record<string, number> = {};
+    let totalClicks = 0;
+    for (const row of rows) {
+      byLinkId[row.linkId] = row._count._all;
+      totalClicks += row._count._all;
+    }
+    return { totalClicks, byLinkId };
+  };
+  const all = toMap(groupedAll);
+  const last30d = toMap(grouped30d);
+  const last7d = toMap(grouped7d);
+  return {
+    totalClicks: all.totalClicks,
+    byLinkId: all.byLinkId,
+    windows: {
+      "7d": last7d,
+      "30d": last30d,
+      all,
+    },
+  };
 }
 
 export async function saveProfileModules(user: User, input: unknown) {

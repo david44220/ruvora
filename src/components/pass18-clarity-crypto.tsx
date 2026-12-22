@@ -251,6 +251,7 @@ export function OfflineSha256VerifierCard() {
   const [artifactMeta, setArtifactMeta] = useState<{
     kind: string;
     zeroSumVerified: boolean | null;
+    reserveConservedVerified?: boolean | null;
     environmentLabel: string | null;
     summaryLabel: string | null;
   } | null>(null);
@@ -276,6 +277,7 @@ export function OfflineSha256VerifierCard() {
         setArtifactMeta({
           kind: inspected.kind,
           zeroSumVerified: inspected.zeroSumVerified,
+          reserveConservedVerified: inspected.reserveConservedVerified ?? null,
           environmentLabel: inspected.environmentLabel,
           summaryLabel: inspected.summaryLabel,
         });
@@ -288,6 +290,7 @@ export function OfflineSha256VerifierCard() {
     setArtifactMeta({
       kind: "RAW_BYTES",
       zeroSumVerified: null,
+      reserveConservedVerified: null,
       environmentLabel: null,
       summaryLabel: `${file.name} (${rawBytes.byteLength.toLocaleString()} bytes)`,
     });
@@ -306,7 +309,7 @@ export function OfflineSha256VerifierCard() {
   const isMatch = Boolean(hasComparison && computedSha256 === normalizedExpected);
 
   return (
-    <section className="wrap" style={{ marginBottom: 28 }}>
+    <section className="wrap" id="sha256-verifier" style={{ marginBottom: 28 }}>
       <div className="panel sha256-verifier-card" data-testid="offline-sha256-verifier">
         <div className="panel-header">
           <div>
@@ -362,6 +365,19 @@ export function OfflineSha256VerifierCard() {
               {artifactMeta?.zeroSumVerified === true && (
                 <span className="pill-tag report-status-active" data-testid="sha256-zerosum-ok">
                   <ShieldCheck size={13} /> {t("p18VerifierZeroSumOk")}
+                </span>
+              )}
+              {artifactMeta?.reserveConservedVerified === true && (
+                <span
+                  className="pill-tag report-status-active"
+                  data-testid="sha256-reserve-conserved-ok"
+                >
+                  <ShieldCheck size={13} /> {t("p19VerifierReserveConservedOk")}
+                </span>
+              )}
+              {artifactMeta?.kind === "GDPR_EXPORT_V2" && (
+                <span className="pill-tag report-status-active" data-testid="sha256-gdpr-v2-ok">
+                  <ShieldCheck size={13} /> {t("p19VerifierGdprExportOk")}
                 </span>
               )}
               {hasComparison && (

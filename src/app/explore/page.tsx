@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { messages } from "@/i18n/messages";
+import { parseCompareIdsParam } from "@/lib/pass19";
 import { getCurrentUser } from "@/server/auth";
 import { getExploreMarketplace } from "@/server/explore";
 import { ExploreMarketplace } from "@/components/pass07-explore";
@@ -37,6 +38,7 @@ export default async function ExplorePage({
     objective?: string | string[];
     platform?: string | string[];
     country?: string | string[];
+    compare?: string | string[];
   }>;
 }) {
   const sp = searchParams ? await searchParams : {};
@@ -47,6 +49,7 @@ export default async function ExplorePage({
     platform: str(sp.platform),
     country: str(sp.country),
   };
+  const initialCompareIds = parseCompareIdsParam(str(sp.compare), 3);
   const [initialData, user] = await Promise.all([
     getExploreMarketplace(rawFilters),
     getCurrentUser(),
@@ -56,6 +59,7 @@ export default async function ExplorePage({
       initialData={initialData}
       initialSignedIn={Boolean(user)}
       initialFilters={rawFilters}
+      initialCompareIds={initialCompareIds}
     />
   );
 }

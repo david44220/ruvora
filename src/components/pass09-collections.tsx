@@ -19,6 +19,7 @@ import {
   Layers3,
   Mail,
   Plus,
+  Printer,
   Share2,
   Sparkles,
   Trash2,
@@ -223,7 +224,7 @@ export function PublicCollectionView({
   return (
     <>
       <PublicNav />
-      <main id="main" className="public-page">
+      <main id="main" className="public-page collection-public-page">
         <div className="public-profile-shell">
           <Orb
             className="public-profile-backdrop"
@@ -261,6 +262,15 @@ export function PublicCollectionView({
                   title={data.collection.title}
                   compact
                 />
+                <button
+                  type="button"
+                  className="button button-small button-secondary no-print"
+                  onClick={() => window.print()}
+                  data-testid="public-pack-print-btn"
+                >
+                  <Printer size={14} aria-hidden="true" />
+                  {t("p19PackPrintBtn")}
+                </button>
               </div>
               {sharedMsg && <Notice message={sharedMsg} />}
 

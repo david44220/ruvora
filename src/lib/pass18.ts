@@ -168,17 +168,24 @@ export function normalizeSha256Hex(raw: string): string | null {
 }
 
 export interface ParsedVerifiableArtifact {
-  kind: "LEDGER_RECEIPT_V1" | "CAMPAIGN_KIT_MANIFEST_V1" | "RAW_BYTES";
+  kind:
+    | "LEDGER_RECEIPT_V1"
+    | "CAMPAIGN_KIT_MANIFEST_V1"
+    | "EVENT_SETTLEMENT_PROOF_V1"
+    | "EVENT_KIT_MANIFEST_V1"
+    | "GDPR_EXPORT_V2"
+    | "RAW_BYTES";
   canonicalTextToHash: string | null;
   embeddedSha256: string | null;
   zeroSumVerified: boolean | null;
+  reserveConservedVerified?: boolean | null;
   environmentLabel: string | null;
   summaryLabel: string | null;
 }
 
 /**
- * Inspects an uploaded/pasted JSON receipt or manifest so the browser WebCrypto
- * verifier can validate both the cryptographic SHA-256 digest AND zero-sum ledger balance.
+ * Inspects an uploaded/pasted JSON receipt, settlement proof, GDPR export, or kit manifest so the
+ * browser WebCrypto verifier can validate both the cryptographic SHA-256 digest AND accounting invariants.
  */
 export function inspectVerifiableJsonArtifact(rawText: string): ParsedVerifiableArtifact {
   try {
@@ -220,23 +227,109 @@ export function inspectVerifiableJsonArtifact(rawText: string): ParsedVerifiable
     if (
       parsed &&
       typeof parsed === "object" &&
+      parsed.payload &&
+      typeof parsed.payload === "object" &&
+      (parsed.payload as Record<string, unknown>).schema === "ruvora.event_settlement_proof.v1"
+    ) {
+      const payload = parsed.payload as Record<string, unknown>;
+      const embedded =
+        typeof parsed.canonicalPayloadSha256 === "string"
+          ? normalizeSha256Hex(parsed.canonicalPayloadSha256)
+          : null;
+      let conserved = false;
+      try {
+        const funded = BigInt(String(payload.fundedMinor ?? ""));
+        const awarded = BigInt(String(payload.awardedMinor ?? ""));
+        const refund = BigInt(String(payload.refundMinor ?? ""));
+        const allocs = Array.isArray(payload.allocations)
+          ? (payload.allocations as { amountMinor?: string }[])
+          : [];
+        const allocSum = allocs.reduce((acc, a) => acc + BigInt(String(a.amountMinor ?? "0")), 0n);
+        conserved =
+          funded >= 0n &&
+          awarded >= 0n &&
+          refund >= 0n &&
+          allocSum === awarded &&
+          awarded + refund === funded;
+      } catch {
+        conserved = false;
+      }
+      return {
+        kind: "EVENT_SETTLEMENT_PROOF_V1",
+        canonicalTextToHash: canonicalizeJson(payload),
+        embeddedSha256: embedded,
+        zeroSumVerified: null,
+        reserveConservedVerified: conserved,
+        environmentLabel: typeof payload.environment === "string" ? payload.environment : null,
+        summaryLabel:
+          typeof payload.eventTitle === "string"
+            ? `${payload.eventTitle} (${String(payload.eventSlug ?? "")})`
+            : "Event Settlement Proof",
+      };
+    }
+
+    if (
+      parsed &&
+      typeof parsed === "object" &&
       parsed.manifest &&
       typeof parsed.manifest === "object" &&
-      (parsed.manifest as Record<string, unknown>).schema === "ruvora.campaign_kit_manifest.v1"
+      ((parsed.manifest as Record<string, unknown>).schema === "ruvora.campaign_kit_manifest.v1" ||
+        (parsed.manifest as Record<string, unknown>).schema === "ruvora.event_kit_manifest.v1")
     ) {
       const manifest = parsed.manifest as Record<string, unknown>;
+      const isEventKit = manifest.schema === "ruvora.event_kit_manifest.v1";
       const embedded =
         typeof parsed.manifestSha256 === "string"
           ? normalizeSha256Hex(parsed.manifestSha256)
           : null;
       return {
-        kind: "CAMPAIGN_KIT_MANIFEST_V1",
+        kind: isEventKit ? "EVENT_KIT_MANIFEST_V1" : "CAMPAIGN_KIT_MANIFEST_V1",
         canonicalTextToHash: canonicalizeJson(manifest),
         embeddedSha256: embedded,
         zeroSumVerified: null,
         environmentLabel: typeof manifest.environment === "string" ? manifest.environment : null,
+        summaryLabel: isEventKit
+          ? typeof manifest.eventTitle === "string"
+            ? manifest.eventTitle
+            : "Event Kit"
+          : typeof manifest.campaignName === "string"
+            ? manifest.campaignName
+            : "Campaign Kit",
+      };
+    }
+
+    if (
+      parsed &&
+      typeof parsed === "object" &&
+      parsed.integrity &&
+      typeof parsed.integrity === "object" &&
+      ((parsed.integrity as Record<string, unknown>).schema === "ruvora.gdpr_export.v2" ||
+        parsed.schemaVersion === "ruvora.gdpr_export.v2")
+    ) {
+      const integrity = parsed.integrity as Record<string, unknown>;
+      const embedded =
+        typeof integrity.canonicalPayloadSha256 === "string"
+          ? normalizeSha256Hex(integrity.canonicalPayloadSha256)
+          : null;
+      const bodyWithoutIntegrity: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(parsed)) {
+        if (k !== "integrity") bodyWithoutIntegrity[k] = v;
+      }
+      const counts =
+        integrity.recordCounts && typeof integrity.recordCounts === "object"
+          ? Object.values(integrity.recordCounts as Record<string, unknown>).reduce<number>(
+              (acc, n) => acc + (typeof n === "number" ? n : 0),
+              0,
+            )
+          : null;
+      return {
+        kind: "GDPR_EXPORT_V2",
+        canonicalTextToHash: canonicalizeJson(bodyWithoutIntegrity),
+        embeddedSha256: embedded,
+        zeroSumVerified: null,
+        environmentLabel: null,
         summaryLabel:
-          typeof manifest.campaignName === "string" ? manifest.campaignName : "Campaign Kit",
+          counts !== null ? `GDPR Art. 20 V2 · ${counts} records` : "GDPR Art. 20 Export V2",
       };
     }
   } catch {

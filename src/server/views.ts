@@ -305,6 +305,12 @@ export async function getDashboard(user: User) {
           url: `/go/${s.customSlug || s.slug}`,
           socialChannel: s.socialChannel,
         })),
+      events: events.slice(0, 12).map((item) => ({
+        id: item.event.id,
+        slug: item.event.slug,
+        title: item.event.title,
+        state: item.event.state,
+      })),
     },
     walletMeta: {
       microPayoutThresholdMinor: "500",

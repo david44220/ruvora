@@ -1,6 +1,7 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import type { User } from "@prisma/client";
 import { z } from "zod";
+import { canonicalizeJson } from "../lib/pass18";
 import { atomic, db, jsonValue } from "./db";
 import { assert } from "./errors";
 import { verifyPassword, hashPassword } from "./security/password";
@@ -332,7 +333,7 @@ export async function exportUserGdprData(user: User) {
     }),
   ]);
 
-  return jsonValue({
+  const rawBody = jsonValue({
     exportedAt: new Date().toISOString(),
     schemaVersion: "ruvora-gdpr-v1",
     accountingRetentionNotice:
@@ -370,6 +371,51 @@ export async function exportUserGdprData(user: User) {
     advertiserTemplates,
     campaignShareReports,
     savedOpportunityFilters,
+  }) as Record<string, unknown>;
+
+  const canonicalPayloadSha256 = createHash("sha256")
+    .update(canonicalizeJson(rawBody))
+    .digest("hex");
+
+  const recordCounts: Record<string, number> = {
+    profile: 1,
+    sessions: sessions.length,
+    activities: activities.length,
+    ledgerEntries: ledgerEntries.length,
+    promoCodes: promoCodes.length,
+    questClaims: questClaims.length,
+    notifications: notifications.length,
+    payouts: payouts.length,
+    disputes: disputes.length,
+    invitations: invitations.length,
+    deliverables: deliverables.length,
+    passkeys: passkeys.length,
+    audienceSnapshots: audienceSnapshots.length,
+    showcaseItems: showcaseItems.length,
+    profileLinkClicksCount,
+    postPlans: postPlans.length,
+    collections: collections.length,
+    savedCampaigns: savedCampaigns.length,
+    audienceSubscribersCount,
+    ugcMessages: ugcMessages.length,
+    audienceBroadcasts: audienceBroadcasts.length,
+    brandInquiries: brandInquiries.length,
+    creatorGoals: creatorGoals.length,
+    creatorShortlists: creatorShortlists.length,
+    advertiserTemplates: advertiserTemplates.length,
+    campaignShareReports: campaignShareReports.length,
+    savedOpportunityFilters: savedOpportunityFilters.length,
+  };
+
+  return jsonValue({
+    ...rawBody,
+    integrity: {
+      schema: "ruvora.gdpr_export.v2",
+      algorithm: "SHA-256",
+      canonicalPayloadSha256,
+      recordCounts,
+      verificationTarget: "/economy#sha256-verifier",
+    },
   });
 }
 

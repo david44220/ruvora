@@ -38,6 +38,7 @@ import { WorkspaceSwitcherBar } from "./pass05-advertiser";
 import { CampaignTopUpBox } from "./pass10-advertiser-pro";
 import type { AdvertiserTemplateDto } from "./pass13-advertiser";
 import { SavedOpportunityFiltersBar } from "./pass15-workspace";
+import { CampaignAbCapacityCalculatorCard } from "./pass19-ops-proofs-analytics";
 
 const AdvertiserCampaignsTab = dynamic(
   () => import("./advertiser/AdvertiserCampaignsTab").then((m) => m.AdvertiserCampaignsTab),
@@ -97,6 +98,10 @@ export function CampaignForm({
   const [unitVal, setUnitVal] = useState(
     () => whatIfPreset?.unitCostMinor || initialPersonalTemplate?.unitPriceMinor || "",
   );
+  const [abVarAUrl, setAbVarAUrl] = useState("");
+  const [abVarBUrl, setAbVarBUrl] = useState("");
+  const [abWeightA, setAbWeightA] = useState("50");
+  const [abWeightB, setAbWeightB] = useState("50");
   const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>(
     () => initialPersonalTemplate?.targetPlatforms ?? [],
   );
@@ -752,7 +757,7 @@ export function CampaignForm({
           </details>
 
           <details className="optional-section" style={{ marginTop: 10 }}>
-            <summary>{t("p4AbSection")}</summary>
+            <summary data-testid="campaign-ab-summary">{t("p4AbSection")}</summary>
             <div className="form-grid" style={{ marginTop: 14 }}>
               <label className="field">
                 {t("p5MaxPerCreatorLabel")}
@@ -771,11 +776,23 @@ export function CampaignForm({
               </label>
               <label className="field">
                 {t("p4AbVariantAUrl")}
-                <input name="abVariantAUrl" type="url" pattern="https://.*" />
+                <input
+                  name="abVariantAUrl"
+                  type="url"
+                  pattern="https://.*"
+                  onChange={(e) => setAbVarAUrl(e.target.value)}
+                />
               </label>
               <label className="field">
                 {t("p5AbVariantWeight")} (A)
-                <input name="abVariantAWeight" type="number" min="1" max="100" defaultValue={50} />
+                <input
+                  name="abVariantAWeight"
+                  type="number"
+                  min="1"
+                  max="100"
+                  defaultValue={50}
+                  onChange={(e) => setAbWeightA(e.target.value)}
+                />
               </label>
               <label className="field">
                 {t("p4AbVariantBLabel")}
@@ -783,11 +800,23 @@ export function CampaignForm({
               </label>
               <label className="field">
                 {t("p4AbVariantBUrl")}
-                <input name="abVariantBUrl" type="url" pattern="https://.*" />
+                <input
+                  name="abVariantBUrl"
+                  type="url"
+                  pattern="https://.*"
+                  onChange={(e) => setAbVarBUrl(e.target.value)}
+                />
               </label>
               <label className="field">
                 {t("p5AbVariantWeight")} (B)
-                <input name="abVariantBWeight" type="number" min="1" max="100" defaultValue={50} />
+                <input
+                  name="abVariantBWeight"
+                  type="number"
+                  min="1"
+                  max="100"
+                  defaultValue={50}
+                  onChange={(e) => setAbWeightB(e.target.value)}
+                />
               </label>
             </div>
           </details>
@@ -837,6 +866,16 @@ export function CampaignForm({
             </div>
           </details>
         </div>
+
+        <CampaignAbCapacityCalculatorCard
+          budgetMinorRaw={budgetVal}
+          dailyBudgetMinorRaw={dailyVal}
+          unitCostMinorRaw={unitVal}
+          hasVariantA={Boolean(abVarAUrl.trim())}
+          hasVariantB={Boolean(abVarBUrl.trim())}
+          weightA={abWeightA}
+          weightB={abWeightB}
+        />
 
         {action.notice && <Notice message={action.notice} error={action.failed} />}
         <div className="campaign-step-footer">
@@ -1128,6 +1167,7 @@ export function AdvertiserScreen({
       <PageTitle title={t("campaignManager")} description={t("advertiserIntro")}>
         <button
           className="button button-small"
+          data-testid="toggle-create-campaign-btn"
           onClick={() => {
             if (activeTab !== "campaigns") switchTab("campaigns");
             setCreating((v) => !v);

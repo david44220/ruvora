@@ -9,6 +9,7 @@ import {
   Bookmark,
   Check,
   Compass,
+  Download,
   Filter,
   Flame,
   FlaskConical,
@@ -27,6 +28,7 @@ import { useLocale } from "@/i18n/provider";
 import type { MessageKey } from "@/i18n/messages";
 import { api, ruNumber } from "@/lib/api";
 import { serializeDirectoryQuery } from "@/lib/pass17";
+import { buildExploreCompareCsv } from "@/lib/pass19";
 import type { ExploreMarketplaceData } from "@/server/explore";
 import { AvatarBadge, Empty, Eyebrow, Footer, Notice, Orb, PublicNav } from "./ui";
 import { ReachBudgetEstimator } from "./pass14-workspace";
@@ -40,10 +42,12 @@ export function ExploreMarketplace({
   initialData,
   initialSignedIn = false,
   initialFilters,
+  initialCompareIds = [],
 }: {
   initialData: ExploreMarketplaceData;
   initialSignedIn?: boolean;
   initialFilters?: { q?: string; objective?: string; platform?: string; country?: string };
+  initialCompareIds?: string[];
 }) {
   const { t, locale } = useLocale();
   const { showToast } = useToast();
@@ -55,11 +59,17 @@ export function ExploreMarketplace({
   const [country, setCountry] = useState(initialFilters?.country ?? "");
   const [loading, setLoading] = useState(false);
 
+  // Pass 09 + Pass 19: Saved offers watchlist (when signed in) + URL-synced Side-by-Side Offer Comparator (up to 3)
+  const [savedIds, setSavedIds] = useState<string[] | null>(null);
+  const [compareIds, setCompareIds] = useState<string[]>(initialCompareIds);
+  const [exploreNotice, setExploreNotice] = useState<string | null>(null);
+
   function syncExploreUrl(next: {
     q: string;
     objective: string;
     platform: string;
     country: string;
+    compare?: string[];
   }) {
     if (typeof window === "undefined") return;
     const qs = serializeDirectoryQuery({
@@ -67,6 +77,7 @@ export function ExploreMarketplace({
       objective: next.objective,
       platform: next.platform,
       country: next.country.trim().toUpperCase(),
+      compare: (next.compare ?? compareIds).join(","),
     });
     window.history.replaceState(null, "", qs ? `/explore?${qs}` : "/explore");
   }
@@ -82,10 +93,16 @@ export function ExploreMarketplace({
     }
   }
 
-  // Pass 09: Saved offers watchlist (when signed in) + Side-by-Side Offer Comparator (up to 3)
-  const [savedIds, setSavedIds] = useState<string[] | null>(null);
-  const [compareIds, setCompareIds] = useState<string[]>([]);
-  const [exploreNotice, setExploreNotice] = useState<string | null>(null);
+  async function copyCompareLink() {
+    if (typeof window === "undefined") return;
+    syncExploreUrl({ q, objective, platform, country, compare: compareIds });
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      showToast(t("p19ExploreCompareCopiedToast"), "success");
+    } catch {
+      showToast(t("p19ExploreCompareCopiedToast"), "info");
+    }
+  }
 
   useEffect(() => {
     if (!initialSignedIn) return;
@@ -119,13 +136,23 @@ export function ExploreMarketplace({
 
   function toggleCompare(campaignId: string) {
     setCompareIds((prev) => {
-      if (prev.includes(campaignId)) return prev.filter((id) => id !== campaignId);
-      if (prev.length >= 3) {
+      let next: string[];
+      if (prev.includes(campaignId)) {
+        next = prev.filter((id) => id !== campaignId);
+      } else if (prev.length >= 3) {
         setExploreNotice(t("p9CompareLimitHint"));
         return prev;
+      } else {
+        next = [...prev, campaignId];
       }
-      return [...prev, campaignId];
+      syncExploreUrl({ q, objective, platform, country, compare: next });
+      return next;
     });
+  }
+
+  function clearCompare() {
+    setCompareIds([]);
+    syncExploreUrl({ q, objective, platform, country, compare: [] });
   }
 
   const comparedCampaigns = useMemo(
@@ -135,6 +162,18 @@ export function ExploreMarketplace({
         .filter((c): c is ExploreMarketplaceData["campaigns"][number] => Boolean(c)),
     [compareIds, data.campaigns],
   );
+
+  function exportCompareCsv() {
+    if (comparedCampaigns.length === 0) return;
+    const csv = buildExploreCompareCsv(comparedCampaigns);
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "ruvora-offer-comparison.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  }
 
   // Pedagogical simulator state
   const [simObjective, setSimObjective] = useState<string>("CONVERSION");
@@ -164,7 +203,7 @@ export function ExploreMarketplace({
     setObjective("");
     setPlatform("");
     setCountry("");
-    syncExploreUrl({ q: "", objective: "", platform: "", country: "" });
+    syncExploreUrl({ q: "", objective: "", platform: "", country: "", compare: compareIds });
     setLoading(true);
     try {
       const fresh = await api<ExploreMarketplaceData>("/explore");
@@ -321,7 +360,7 @@ export function ExploreMarketplace({
 
         {comparedCampaigns.length > 0 && (
           <section className="wrap" style={{ marginTop: 18 }}>
-            <div className="panel offer-comparator-panel">
+            <div className="panel offer-comparator-panel" data-testid="explore-offer-comparator">
               <div className="panel-header">
                 <div>
                   <Eyebrow>
@@ -331,14 +370,34 @@ export function ExploreMarketplace({
                   <h2>{t("p9CompareBarTitle")}</h2>
                   <p className="panel-description">{t("p9CompareBarSubtitle")}</p>
                 </div>
-                <button
-                  type="button"
-                  className="button button-small button-secondary"
-                  onClick={() => setCompareIds([])}
-                >
-                  <X size={14} />
-                  {t("p9CompareClearBtn")}
-                </button>
+                <div className="button-row">
+                  <button
+                    type="button"
+                    className="button button-small button-secondary"
+                    onClick={() => void copyCompareLink()}
+                    data-testid="explore-copy-compare-btn"
+                  >
+                    <Link2 size={14} aria-hidden="true" />
+                    {t("p19ExploreCopyCompareBtn")}
+                  </button>
+                  <button
+                    type="button"
+                    className="button button-small button-secondary"
+                    onClick={exportCompareCsv}
+                    data-testid="explore-compare-export-csv"
+                  >
+                    <Download size={14} aria-hidden="true" />
+                    {t("p19ExploreCompareExportCsv")}
+                  </button>
+                  <button
+                    type="button"
+                    className="button button-small button-secondary"
+                    onClick={clearCompare}
+                  >
+                    <X size={14} />
+                    {t("p9CompareClearBtn")}
+                  </button>
+                </div>
               </div>
               <div className="table-scroll">
                 <table className="data-table">
