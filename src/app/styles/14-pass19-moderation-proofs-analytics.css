@@ -406,8 +406,59 @@
   color: #f4f0e8;
 }
 
-/* Mobile 390px Strict Zero-Overflow Protection */
+/* Mobile 360px-640px Strict Zero-Overflow Protection (Admin Moderation, Offers, Events) */
+.admin-tab-panel .dashboard-grid,
+.admin-tab-panel .dashboard-grid > *,
+.admin-tab-panel .panel,
+.admin-tab-panel .list-stack,
+.admin-tab-panel .review-card,
+.admin-tab-panel .dispute-row,
+.admin-tab-panel .payout-row,
+.admin-tab-panel .panel-header,
+.admin-tab-panel .button-row,
+.admin-tab-panel .profile-badge-row,
+.admin-tab-panel .p19-focus-bar,
+.admin-tab-panel .p19-reason-presets,
+.admin-tab-panel .p19-filter-toolbar {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.admin-tab-panel .pill-tag,
+.admin-tab-panel .tag,
+.admin-tab-panel .text-link,
+.admin-tab-panel .review-evidence,
+.admin-tab-panel .panel-description,
+.admin-tab-panel .field-hint,
+.admin-tab-panel .review-card p,
+.admin-tab-panel .review-card strong,
+.admin-tab-panel code,
+.admin-tab-panel .p19-reason-chip,
+.admin-tab-panel .p19-dispute-step {
+  white-space: normal;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+@media (max-width: 1100px) {
+  .admin-tab-panel .dashboard-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (max-width: 640px) {
+  .admin-tab-panel .panel-header {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .admin-tab-panel .p19-filter-toolbar input[type="search"],
+  .admin-tab-panel .p19-filter-toolbar input[type="text"] {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+
   .p19-offer-sim-card .panel-header {
     flex-direction: column;
     align-items: flex-start;

@@ -179,11 +179,11 @@ test("Pass 19: Admin Moderation Focus & Presets, Event Studio 3-Step Stepper, Pu
   await page.locator('[data-testid="event-step-btn-all"]').click();
   await expect(page.locator('[data-testid="event-step-pane-1"]')).toBeVisible();
 
-  // 7. Admin Journey (`admin@ruvora.test`): Moderation Focus Sub-Pills & Disputes V2
+  // 7. Admin Journey (`demo-admin-reviewer@ruvora.test`): Moderation Focus Sub-Pills & Disputes V2
   await page.goto("/economy", { waitUntil: "networkidle" });
   await page.context().clearCookies();
   await page.goto("/login");
-  await page.locator('input[name="email"]').fill("admin@ruvora.test");
+  await page.locator('input[name="email"]').fill("demo-admin-reviewer@ruvora.test");
   await page.locator('input[name="password"]').fill(DEMO_PASSWORD);
   await page.locator("form button.button").first().click();
   await page.waitForURL("**/app", { timeout: 20_000 });
@@ -204,7 +204,7 @@ test("Pass 19: Admin Moderation Focus & Presets, Event Studio 3-Step Stepper, Pu
   for (const check of [
     { path: firstOfferHref!, waitFor: '[data-testid="offer-eligibility-estimator"]' },
     { path: "/events/creator-rush", waitFor: '[data-testid="public-event-kit-zip-btn"]' },
-    { path: "/admin?tab=moderation", waitFor: '[data-testid="admin-moderation-focus-bar"]' },
+    { path: "/admin?tab=moderation", waitFor: '[data-testid="admin-bio-verification-audit"]' },
   ]) {
     await page.goto(check.path);
     await expect(page.locator(check.waitFor)).toBeVisible({ timeout: 15_000 });
