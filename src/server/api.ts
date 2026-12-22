@@ -229,6 +229,7 @@ import {
 } from "./pass16";
 import { exportPersonalSecurityActivity, listAdminAudienceVerifications } from "./pass17";
 import { exportVerifiableLedgerReceipt } from "./pass18";
+import { exportEventSettlementProof, exportWorkspaceAuditCsv } from "./pass19";
 export async function readJson(request: Request): Promise<unknown> {
   assert(
     request.headers.get("content-type")?.split(";")[0] === "application/json",
@@ -703,6 +704,32 @@ export async function handleApi(request: NextRequest, path: string[]) {
           }),
           requestId,
         );
+      if (
+        route === "advertiser/team/audit/export" ||
+        (path[0] === "workspaces" &&
+          path.length === 4 &&
+          path[2] === "audit" &&
+          path[3] === "export")
+      ) {
+        await limitRate("ws-audit-export-ip", ip, 20, 60);
+        const targetWorkspaceId = path[0] === "workspaces" ? path[1]! : workspaceId;
+        const exported = await exportWorkspaceAuditCsv(await requireUser(), targetWorkspaceId, {
+          category: request.nextUrl.searchParams.get("category") || undefined,
+          memberQuery: request.nextUrl.searchParams.get("member") || undefined,
+          actionQuery: request.nextUrl.searchParams.get("action") || undefined,
+        });
+        return new NextResponse(exported.csv, {
+          status: 200,
+          headers: {
+            "content-type": "text/csv; charset=utf-8",
+            "content-disposition": `attachment; filename="${exported.filename}"`,
+            "cache-control": "private, no-store",
+            "x-content-type-options": "nosniff",
+            "x-content-sha256": exported.sha256,
+            "x-request-id": requestId,
+          },
+        });
+      }
       if (route === "payouts") {
         const user = await requireUser();
         const scope = request.nextUrl.searchParams.get("scope") === "admin" ? "admin" : "self";
@@ -761,12 +788,17 @@ export async function handleApi(request: NextRequest, path: string[]) {
         );
       if (route === "security/gdpr/export") {
         const payload = await exportUserGdprData(await requireUser());
+        const canonicalSha =
+          (payload as { integrity?: { canonicalPayloadSha256?: string } }).integrity
+            ?.canonicalPayloadSha256 ?? "";
         return new NextResponse(JSON.stringify(payload, null, 2), {
           status: 200,
           headers: {
             "content-type": "application/json; charset=utf-8",
             "content-disposition": 'attachment; filename="ruvora-gdpr-data-export.json"',
-            "cache-control": "no-store",
+            "cache-control": "private, no-store",
+            "x-content-type-options": "nosniff",
+            "x-canonical-payload-sha256": canonicalSha,
             "x-request-id": requestId,
           },
         });
@@ -796,6 +828,21 @@ export async function handleApi(request: NextRequest, path: string[]) {
             "content-disposition": `attachment; filename="${ics.filename}"`,
             "cache-control": "public, max-age=300",
             "x-content-type-options": "nosniff",
+            "x-request-id": requestId,
+          },
+        });
+      }
+      if (path[0] === "events" && path.length === 3 && path[2] === "settlement-proof") {
+        await limitRate("event-settlement-proof-ip", ip, 40, 60);
+        const proof = await exportEventSettlementProof(path[1]!, await getCurrentUser());
+        return new NextResponse(JSON.stringify(proof.envelope, null, 2), {
+          status: 200,
+          headers: {
+            "content-type": "application/json; charset=utf-8",
+            "content-disposition": `attachment; filename="${proof.filename}"`,
+            "cache-control": "no-store",
+            "x-content-type-options": "nosniff",
+            "x-canonical-payload-sha256": proof.canonicalPayloadSha256,
             "x-request-id": requestId,
           },
         });

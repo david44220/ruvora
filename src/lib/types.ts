@@ -250,6 +250,7 @@ export interface DashboardPaletteMeta {
   packs: { id: string; slug: string; title: string; url: string }[];
   promoCodes: { code: string; campaignId: string; campaignName: string }[];
   subIds: { id: string; subId: string; url: string; socialChannel: string }[];
+  events?: { id: string; slug: string; title: string; state: string }[];
 }
 export interface Dashboard {
   user: User;

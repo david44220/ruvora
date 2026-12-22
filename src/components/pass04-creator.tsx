@@ -18,6 +18,12 @@ import { api, minorMoney } from "@/lib/api";
 import { useAction, useResource } from "@/lib/hooks";
 import { encodeQr } from "@/lib/qr";
 import { buildReadyToPasteBioLine, computeXpLevelProgress } from "@/lib/pass17";
+import {
+  buildCreatorPromoCodesCsv,
+  buildPromoCodeTrackedSnippet,
+  classifyPromoCodeStatus,
+  filterCreatorPromoCodes,
+} from "@/lib/pass19";
 import type { Dashboard } from "@/lib/types";
 import { Eyebrow, Notice, Empty, Loading } from "./ui";
 import { PromoCodeRulesEditor } from "./pass10-advertiser-pro";
@@ -471,35 +477,107 @@ export function PromoQrBox({ url, label }: { url: string; label: string }) {
 }
 
 export function CreatorPromoCodesPanel({ handle }: { handle: string | null }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const res = useResource<{ promoCodes: PromoCodeRow[] }>("/promo-codes");
   const action = useAction();
   const [qrId, setQrId] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"ALL" | "ACTIVE" | "INACTIVE">("ALL");
+
+  const allPromos = res.data?.promoCodes ?? [];
+  const filteredPromos = filterCreatorPromoCodes(allPromos, { status: statusFilter, query });
+
+  function exportCsv() {
+    if (!filteredPromos.length) return;
+    const csv = buildCreatorPromoCodesCsv(filteredPromos);
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "ruvora-creator-promo-codes.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  }
 
   return (
-    <section className="panel admin-section">
+    <section className="panel admin-section" data-testid="creator-promo-codes-v2-panel">
       <div className="panel-header">
         <div>
           <Eyebrow>{t("p4PromoCodesTitle")}</Eyebrow>
           <h3>{t("p4PromoCodesDesc")}</h3>
         </div>
-        <Tag size={18} />
+        <div className="button-row">
+          {filteredPromos.length > 0 && (
+            <button
+              type="button"
+              className="button button-small button-secondary"
+              onClick={exportCsv}
+              data-testid="creator-promo-export-csv"
+            >
+              <Download size={14} aria-hidden="true" />
+              {t("p19PromoExportCsv")}
+            </button>
+          )}
+          <Tag size={18} />
+        </div>
       </div>
+
+      {allPromos.length > 0 && (
+        <div className="p19-filter-toolbar">
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t("p19PromoSearchPlaceholder")}
+            data-testid="creator-promo-search"
+          />
+          {(
+            [
+              { id: "ALL" as const, label: t("p19PromoFilterAll") },
+              { id: "ACTIVE" as const, label: t("p19PromoFilterActive") },
+              { id: "INACTIVE" as const, label: t("p19PromoFilterInactive") },
+            ] as const
+          ).map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              className={`p19-focus-pill ${statusFilter === f.id ? "is-active" : ""}`}
+              onClick={() => setStatusFilter(f.id)}
+              data-testid={`creator-promo-filter-${f.id.toLowerCase()}`}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+      )}
+
       {res.loading ? (
         <Loading />
-      ) : !res.data?.promoCodes.length ? (
+      ) : !filteredPromos.length ? (
         <Empty>{t("noRecords")}</Empty>
       ) : (
         <div className="metric-card-list">
-          {res.data.promoCodes.map((p) => {
+          {filteredPromos.map((p) => {
             const shareUrl =
               typeof window !== "undefined"
                 ? `${window.location.origin}/@${handle || "ruvora"}?promo=${encodeURIComponent(p.code)}`
                 : `https://ruvora.app/@${handle || "ruvora"}`;
             const showQr = qrId === p.id;
+            const health = classifyPromoCodeStatus(p);
+            const healthLabel =
+              health === "EXPIRED"
+                ? t("p19PromoStatusExpired")
+                : health === "CAPPED"
+                  ? t("p19PromoStatusCapped")
+                  : t("p19PromoStatusActive");
             return (
               <article className="metric-card promo-card" key={p.id}>
-                <h4>{p.campaign.name}</h4>
+                <div className="panel-header" style={{ marginBottom: 6 }}>
+                  <h4>{p.campaign.name}</h4>
+                  <span className={`tag ${health === "ACTIVE" ? "tag-verified" : "p19-tag-warn"}`}>
+                    {healthLabel}
+                  </span>
+                </div>
                 <div className="share-copy" style={{ marginBlock: 10 }}>
                   <code>{p.code}</code>
                   <button
@@ -521,6 +599,23 @@ export function CreatorPromoCodesPanel({ handle }: { handle: string | null }) {
                 </p>
                 <PromoCodeRulesEditor promo={p} onUpdated={res.reload} />
                 <div className="form-actions" style={{ marginTop: 10 }}>
+                  <button
+                    type="button"
+                    className="button button-small button-secondary"
+                    onClick={() =>
+                      void action.run(
+                        () =>
+                          navigator.clipboard.writeText(
+                            buildPromoCodeTrackedSnippet(p.code, shareUrl, locale),
+                          ),
+                        t("p19PromoCodeAndLinkCopied"),
+                      )
+                    }
+                    data-testid={`promo-copy-code-and-link-${p.code}`}
+                  >
+                    <Copy size={14} aria-hidden="true" />
+                    {t("p19PromoCopyCodeAndLink")}
+                  </button>
                   <button
                     type="button"
                     className="button button-small button-secondary"

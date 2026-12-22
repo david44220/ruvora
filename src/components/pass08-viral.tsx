@@ -26,6 +26,7 @@ import type { MobileBridgeCardData, PublicCampaignOffer } from "@/server/offers"
 import { Eyebrow, Footer, LanguageSwitch, Notice, Orb, PublicNav } from "./ui";
 import { ShareQrModalButton } from "./pass12-visibility";
 import { LegalDisclosureAssistant } from "./pass16-clarity";
+import { OfferEligibilityAndEstimatorCard } from "./pass19-ops-proofs-analytics";
 
 export function PublicOfferSheet({
   offer,
@@ -395,6 +396,7 @@ export function PublicOfferSheet({
               )}
             </section>
           </div>
+          <OfferEligibilityAndEstimatorCard offer={offer} />
         </div>
       </main>
       <Footer />

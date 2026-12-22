@@ -447,6 +447,43 @@ Delivered all 13 Pass 13 upgrades across Packs A–D without mutating finalized 
 - Playwright E2E (`tests/e2e/*.spec.ts`, including `pass18-clarity-crypto-receipts-kits-governance.spec.ts`) — **17/17 specs, 33/33 tests PASS** (0 failures, 0 console errors, strict `0px` horizontal overflow on desktop & `390×844` mobile)
 - Live French visual QA: 19 screenshots captured and visually inspected via `view_file`; 3 visual/mobile polishes caught, fixed, and re-verified (`white-space: normal` + `minmax(0, 1fr)` on `.rules-diff-inspector` eliminating a `17px` mobile overflow on `/admin?tab=economy` at `390px`, WCAG high-contrast editorial light styling on `/embed/[handle]?theme=light`, and distinct uppercase gold `DISPONIBILITÉ PARTENARIATS` fieldset legend in `/app/settings`).
 
+### 6q. Pass 19 — Admin Moderation Focus & Presets, 3-Step Event Creation Stepper & 10,000 bps Guard, Rich Profile Search & Collaborate CTA, Event & Pack Print Polish, Verifiable Event Settlement Proof (`ruvora.event_settlement_proof.v1`), Signed GDPR V2 Export (`ruvora.gdpr_export.v2`), 1-Click Event Kit `.ZIP`, Offer Eligibility & RU/XP Estimator, Advertiser A/B Capacity `BigInt` Calculator, Bio Clicks V2, Explore `?compare=`, Promo Codes V2, Disputes V2, Agency Audit CSV (`OWNER_ONLY`) & `⌘K` V5 (2026-12-22)
+
+- **Zero New DB Migrations & Strict Economic Isolation:** Preserves all 20 forward-only SQL migrations and 62 Prisma models (`0` schema change). All 15 Pass 19 improvements respect the 4 permanently separate value systems (`Money EUR`, `RU`, `XP`, `Event Points`), operate at strictly `0 EUR / 0 RU`, expose zero private email PII, neutralize OWASP CSV formula prefixes (`= + - @ \t \r`), and include the `mysql2 >=3.24.7` security override in `pnpm-workspace.yaml` (remediating transitive advisory `GHSA-f763-mv98-7rv9`).
+- **4 UI Clarity, Decluttering & Print Polish Upgrades:**
+  - **Admin Moderation Focus Sub-Pills & 1-Click Audit Reason Presets (`src/components/admin/AdminModerationTab.tsx`, `src/lib/pass19.ts`):** Non-destructive focus isolation (`All queues / Campaigns / Activities & Reversals / Payouts & 4-Eyes Disputes / Bio Verification Audit`) and 1-click audit reason presets (`ADMIN_MODERATION_REASON_PRESETS`) filling review notes consistently.
+  - **Event Creation 3-Step Guided Stepper & Live `10,000 bps` Guard (`src/components/event-studio.tsx`):** Non-destructive `"all" | 1 | 2 | 3` guided workflow (`Identity & Rules EN/FR`, `Dates, Countries & Caps`, `Prize Pool & 10,000 bps Tiers`) with live `parseEventPrizeTierBps` balance badge blocking unbalanced submissions.
+  - **Rich Public Profile Instant Search (`>= 4` links) & Quick `Collaborate` CTA (`src/components/public-pages.tsx`):** Instant link filter bar on dense `/@handle` profiles and 1-click `Collaborate` anchor smoothly scrolling to the brand inquiry form.
+  - **Clean `@media print` & 1-Click Print / PDF Buttons (`src/app/styles/14-pass19-moderation-proofs-analytics.css`):** Print-clean layout and `Print / PDF` buttons on Public Event pages (`/events/[slug]`) and Multi-Offer Pack pages (`/c/[handle]/[slug]`).
+- **5 Non-Redundant New Features (`0 EUR / 0 RU`):**
+  - **Verifiable Event Settlement Proof (`.JSON`) & Extended WebCrypto SHA-256 Verifier (`GET /api/events/[slug]/settlement-proof`, `src/server/pass19.ts`, `src/lib/pass18.ts`, `src/components/pass18-clarity-crypto.tsx`):** Deterministic canonical JSON (`ruvora.event_settlement_proof.v1`), exact `BigInt` reserve conservation (`prizePoolMinor === awardedMinor + returnedMinor`), pseudonymized winner hashes (zero PII/internal IDs), `DEVELOPMENT_SIMULATED` labeling, and `X-Canonical-Payload-SHA256` verified offline in browser WebCrypto on `/economy#sha256-verifier`.
+  - **Signed GDPR Art. 20 V2 Export (`src/server/gdpr.ts`):** Preserves `schemaVersion: "ruvora-gdpr-v1"` backwards compatibility while adding `integrity: { schema: "ruvora.gdpr_export.v2", algorithm: "SHA-256", canonicalPayloadSha256, recordCounts (27), verificationTarget }` and `X-Canonical-Payload-SHA256`, verifiable offline on `/economy#sha256-verifier` with direct shortcut from `/app/security`.
+  - **1-Click Sponsored Event Press & Promoter Kit (`.ZIP`) (`GET /api/events/[slug]/event-kit-zip`, `src/app/api/events/[slug]/event-kit-zip/route.ts`):** Bundles `01-event-brief.txt`, `02-rules-and-tiers.txt`, `03-social-copy.txt`, `04-qr-event.svg`, and `05-manifest.json` (`ruvora.event_kit_manifest.v1` + `X-Manifest-SHA256`, `0 EUR / 0 RU`).
+  - **Interactive Offer Eligibility Checker & Pedagogical RU/XP Estimator (`OfferEligibilityAndEstimatorCard` on `/offers/[id]`):** Evaluates followers, ISO-2 country, platform, and Bio verification against campaign targeting and estimates indicative Creator RU & permanent XP without any EUR conversion (`evaluateOfferEligibilityAndEstimate`).
+  - **Advertiser Pre-Launch Exact `BigInt` A/B Capacity & Runway Calculator (`CampaignAbCapacityCalculatorCard` in `CampaignForm`):** Computes max billable activities, daily capacity, runway days, and exact A/B variant capacity split with a `< 20` activities per variant statistical-power warning (`calculateCampaignAbCapacity`).
+- **6 Targeted Upgrades to Existing Features:**
+  - **Bio Link Click Analytics V2 (`src/server/profiles.ts`, `src/components/pwa-mobile.tsx`):** `7d / 30d / All` window switcher, ranked click share bars, and OWASP formula-safe CSV export on `/app/creator?tab=monetization`.
+  - **Public Explore Offer Comparator V2 (`src/app/explore/page.tsx`, `src/components/pass07-explore.tsx`):** SSR `?compare=` hydration, live URL sync, 1-click copy comparator link, and OWASP CSV export.
+  - **Creator Promo Codes Manager V2 (`src/components/pass04-creator.tsx`):** Instant search, `All / Active / Inactive` filter pills, status badges, copy code + tracked link, and OWASP CSV export.
+  - **Disputes & Contestations Tracker V2 (`DisputeFourEyesTimeline`, `src/components/pass05-creator.tsx`, `src/components/pass05-security-admin.tsx`):** State filters, search, and visual 3-step Four-Eyes timeline on `/app/activity` and `/admin?tab=moderation`.
+  - **Agency Workspace Audit V2 + Fail-Closed `OWNER_ONLY` Signed CSV Export (`GET /api/workspaces/[id]/audit/export`, `GET /api/advertiser/team/audit/export`, `src/components/pass10-advertiser-pro.tsx`):** Category pills, member & action filters, and fail-closed `OWNER_ONLY` (`403` for `MEMBER`/`BILLING`/outsiders) signed CSV export (`X-Content-SHA256`).
+  - **Command Palette `⌘K` V5 & Shortcuts Help (`src/components/pass10-command-palette.tsx`, `src/components/pass13-shortcuts.tsx`, `src/server/views.ts`):** Indexes active sponsored events (`section: "event"`), Event Studio & Admin deep-links, offline SHA-256 Verifier, and adds `G+V` / `G+K` keyboard shortcuts.
+
+### Verified checks on `feature/pass-19-moderation-proofs-eventkits-analytics` (2026-12-22)
+
+- `node scripts/verify-migrations.mjs` — **PASS** (`cleanMigrations: 20`, `upgradeMigrations: 20`, `exactEconomicHistoryPreserved: true`)
+- `pnpm format:check` — **PASS**
+- `pnpm lint` (`eslint . --max-warnings 0`) — **PASS (0 warnings, 0 errors)**
+- `pnpm typecheck` (`prisma generate && next typegen && tsc --noEmit`) — **PASS**
+- `pnpm audit --prod --audit-level=high` — **PASS (0 production vulnerabilities, with `mysql2 >=3.24.7` override)**
+- `APP_URL=http://localhost:3000 pnpm test` (Vitest unit + provider contracts) — **30/30 files, 410/410 tests PASS** (including `tests/unit/pass19.test.ts` 10/10)
+- `DATABASE_URL="$TEST_DATABASE_URL" pnpm test:integration` (isolated PostgreSQL 18.4 `ruvora_test`) — **22/22 files, 146/146 tests PASS** (including `tests/integration/pass19-proofs-kits-audit.test.ts` 5/5)
+- `pnpm worker:once` — **PASS**
+- `pnpm ops:preflight` — **PASS** (`20 migrations applied`, `Ledger balanced (netSum=0, unbalanced=0)`)
+- `DATABASE_URL=postgresql://build:build@127.0.0.1:5432/build pnpm build` — **PASS**
+- Playwright E2E (`tests/e2e/*.spec.ts`, including `pass19-moderation-proofs-eventkits-analytics.spec.ts`) — **18/18 specs, 34/34 tests PASS** (0 failures, 0 console errors, strict `0px` horizontal overflow on desktop & `390×844` mobile)
+- Live French visual QA: 18 screenshots captured and visually inspected via `view_file`; 3 CSS polishes caught, fixed, and re-verified (exact Champagne Gold `#edbd89` tokens for active focus pills, range sliders & A/B split bar; crisp dark framed search inputs in `.p19-filter-toolbar`; clean vertical stacking for `.p19-offer-sim-card .panel-header` on `390px` mobile).
+
 ---
 
 ## 7. Remaining Launch Gates (Do Not Claim Production Readiness Before Completion)

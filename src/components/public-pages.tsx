@@ -10,12 +10,18 @@ import {
   Copy,
   FileText,
   Flame,
+  Handshake,
   Layers3,
   Link2,
+  Package,
   Pin,
+  Printer,
+  Search,
+  ShieldCheck,
   Trophy,
   Sparkles,
   Users,
+  X,
 } from "lucide-react";
 import { useLocale } from "@/i18n/provider";
 import { api, minorMoney } from "@/lib/api";
@@ -42,6 +48,7 @@ import {
 } from "@/lib/pass14";
 import type { CreatorServiceOffer, SpotlightBanner } from "@/lib/pass13";
 import type { PartnershipAvailability } from "@/lib/pass18";
+import { matchesProfileSearch, shouldShowPublicProfileFilter } from "@/lib/pass19";
 import { useToast } from "./toast";
 export interface PublicProfileData {
   entry?: { slug: string; url: string } | null;
@@ -122,6 +129,7 @@ export function PublicProfile({
   const [activeTab, setActiveTab] = useState<"all" | "links" | "offers" | "packs" | "events">(
     "all",
   );
+  const [searchQuery, setSearchQuery] = useState("");
   const [inquiryPrefill, setInquiryPrefill] = useState<{
     network: string;
     message: string;
@@ -158,8 +166,36 @@ export function PublicProfile({
   const extraOpportunities = (data.opportunities ?? []).filter(
     (c) => !showcasedCampaignIds.has(c.id),
   );
-  const showcaseGroups = new Map<string, typeof showcaseItems>();
-  for (const item of showcaseItems) {
+  const showProfileSearch = shouldShowPublicProfileFilter({
+    links: p.customLinks.length,
+    showcase: showcaseItems.length,
+    opportunities: extraOpportunities.length,
+    collections: data.collections?.length ?? 0,
+    events: data.events.length,
+  });
+  const visibleLinks = p.customLinks.filter((l) =>
+    matchesProfileSearch([l.title, l.url], searchQuery),
+  );
+  const visibleShowcaseItems = showcaseItems.filter((item) =>
+    matchesProfileSearch(
+      [item.name, item.collectionName, item.description, item.creatorNote, item.promoCode],
+      searchQuery,
+    ),
+  );
+  const visibleExtraOpportunities = extraOpportunities.filter((c) =>
+    matchesProfileSearch([c.name, c.description, c.promoCode], searchQuery),
+  );
+  const visibleEvents = data.events.filter((ev) =>
+    matchesProfileSearch(
+      [ev.title, ev.localizedContent?.[locale]?.title, ev.description],
+      searchQuery,
+    ),
+  );
+  const visibleCollections = (data.collections ?? []).filter((col) =>
+    matchesProfileSearch([col.title, col.description], searchQuery),
+  );
+  const showcaseGroups = new Map<string, typeof visibleShowcaseItems>();
+  for (const item of visibleShowcaseItems) {
     const bucket = showcaseGroups.get(item.collectionName) ?? [];
     bucket.push(item);
     showcaseGroups.set(item.collectionName, bucket);
@@ -233,6 +269,17 @@ export function PublicProfile({
                 </div>
               )}
               <div className="profile-mediakit-bar">
+                {p.brandInquiriesEnabled !== false && (
+                  <button
+                    type="button"
+                    className="button button-small"
+                    onClick={() => inquiryAnchorRef.current?.scrollIntoView({ behavior: "smooth" })}
+                    data-testid="profile-quick-collaborate-btn"
+                  >
+                    <Handshake size={14} aria-hidden="true" />
+                    {t("p19ProfileQuickCollabBtn")}
+                  </button>
+                )}
                 <Link
                   className="text-link"
                   href={`/media-kit/${encodeURIComponent(p.handle)}`}
@@ -308,6 +355,31 @@ export function PublicProfile({
                   </button>
                 ))}
               </div>
+              {showProfileSearch && (
+                <div className="p19-profile-search-bar" data-testid="public-profile-search-bar">
+                  <div className="p19-profile-search-input-wrap">
+                    <Search size={15} aria-hidden="true" />
+                    <input
+                      type="search"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder={t("p19ProfileSearchPlaceholder")}
+                      aria-label={t("p19ProfileSearchPlaceholder")}
+                      data-testid="public-profile-search-input"
+                    />
+                  </div>
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      className="button button-small button-secondary"
+                      onClick={() => setSearchQuery("")}
+                    >
+                      <X size={13} aria-hidden="true" />
+                      {t("p19ProfileSearchClear")}
+                    </button>
+                  )}
+                </div>
+              )}
               {filteredModules.map((module) => (
                 <section
                   key={module.type}
@@ -331,8 +403,8 @@ export function PublicProfile({
                     </div>
                   )}
                   {module.type === "LINKS" &&
-                    (p.customLinks.length ? (
-                      p.customLinks.map((link, i) => {
+                    (visibleLinks.length ? (
+                      visibleLinks.map((link, i) => {
                         const linkId = link.id || `legacy_${i}`;
                         return (
                           <a
@@ -361,7 +433,7 @@ export function PublicProfile({
                     ))}
                   {module.type === "OPPORTUNITY" && data.entry && (
                     <div className="featured-opportunities">
-                      {showcaseItems.length > 0 && (
+                      {visibleShowcaseItems.length > 0 && (
                         <div className="public-showcase-wrap">
                           <Eyebrow>{t("p6PublicShowcaseEyebrow")}</Eyebrow>
                           {[...showcaseGroups.entries()].map(([collection, items]) => (
@@ -418,10 +490,10 @@ export function PublicProfile({
                           ))}
                         </div>
                       )}
-                      {extraOpportunities.length > 0 && (
+                      {visibleExtraOpportunities.length > 0 && (
                         <>
                           <Eyebrow>{t("p2Opportunity")}</Eyebrow>
-                          {extraOpportunities.map((c) => (
+                          {visibleExtraOpportunities.map((c) => (
                             <article className="profile-opportunity" key={c.id}>
                               <div className="profile-badge-row">
                                 <span className="tag">{t("p6PublicPartnerTag")}</span>
@@ -462,16 +534,17 @@ export function PublicProfile({
                           ))}
                         </>
                       )}
-                      {showcaseItems.length === 0 && extraOpportunities.length === 0 && (
-                        <>
-                          <Eyebrow>{t("p2Opportunity")}</Eyebrow>
-                          <p className="panel-description">{t("p2NoFeatured")}</p>
-                        </>
-                      )}
+                      {visibleShowcaseItems.length === 0 &&
+                        visibleExtraOpportunities.length === 0 && (
+                          <>
+                            <Eyebrow>{t("p2Opportunity")}</Eyebrow>
+                            <p className="panel-description">{t("p2NoFeatured")}</p>
+                          </>
+                        )}
                     </div>
                   )}
                   {module.type === "EVENT" &&
-                    data.events.map((event) => (
+                    visibleEvents.map((event) => (
                       <Link
                         className="profile-event-mini"
                         key={event.id}
@@ -495,31 +568,29 @@ export function PublicProfile({
                   )}
                 </section>
               ))}
-              {(activeTab === "all" || activeTab === "packs") &&
-                data.collections &&
-                data.collections.length > 0 && (
-                  <section className="public-module public-collections-strip">
-                    <Eyebrow>{t("p9CollectionsEyebrow")}</Eyebrow>
-                    <div className="public-collections-grid">
-                      {data.collections.map((col) => (
-                        <Link key={col.id} href={col.url} className="profile-link">
-                          <span>
-                            <span className="link-icon">
-                              <Layers3 size={18} />
-                            </span>
-                            <span>
-                              <strong>{col.title}</strong>
-                              <small style={{ display: "block", opacity: 0.72 }}>
-                                {col.itemCount} {t("p9CollectionOffersCount")}
-                              </small>
-                            </span>
+              {(activeTab === "all" || activeTab === "packs") && visibleCollections.length > 0 && (
+                <section className="public-module public-collections-strip">
+                  <Eyebrow>{t("p9CollectionsEyebrow")}</Eyebrow>
+                  <div className="public-collections-grid">
+                    {visibleCollections.map((col) => (
+                      <Link key={col.id} href={col.url} className="profile-link">
+                        <span>
+                          <span className="link-icon">
+                            <Layers3 size={18} />
                           </span>
-                          <ArrowUpRight size={18} />
-                        </Link>
-                      ))}
-                    </div>
-                  </section>
-                )}
+                          <span>
+                            <strong>{col.title}</strong>
+                            <small style={{ display: "block", opacity: 0.72 }}>
+                              {col.itemCount} {t("p9CollectionOffersCount")}
+                            </small>
+                          </span>
+                        </span>
+                        <ArrowUpRight size={18} />
+                      </Link>
+                    ))}
+                  </div>
+                </section>
+              )}
               {p.serviceOffers && p.serviceOffers.length > 0 && (
                 <div className="public-module" style={{ textAlign: "left" }}>
                   <PublicRateCardSection
@@ -640,7 +711,7 @@ export function EventPage({ slug, entryUrl }: { slug: string; entryUrl?: string 
   return (
     <>
       <PublicNav />
-      <main className="public-page" id="main">
+      <main className="public-page event-detail-page" id="main">
         <section className="wrap events-page">
           {result.loading ? (
             <Loading />
@@ -666,14 +737,47 @@ export function EventPage({ slug, entryUrl }: { slug: string; entryUrl?: string 
                         {t("p2Sponsor")} {e.sponsor}
                       </span>
                     )}
-                    <button
-                      className="button"
-                      onClick={join}
-                      disabled={action.busy || result.data?.joined || e.state !== "ACTIVE"}
-                    >
-                      {t(action.busy ? "working" : result.data?.joined ? "joined" : "joinEvent")}
-                      <ArrowUpRight size={16} />
-                    </button>
+                    <div className="form-actions no-print" style={{ marginTop: 14 }}>
+                      <button
+                        className="button"
+                        onClick={join}
+                        disabled={action.busy || result.data?.joined || e.state !== "ACTIVE"}
+                      >
+                        {t(action.busy ? "working" : result.data?.joined ? "joined" : "joinEvent")}
+                        <ArrowUpRight size={16} />
+                      </button>
+                      <a
+                        href={`/api/events/${encodeURIComponent(e.slug)}/event-kit-zip?lang=${locale}`}
+                        className="button button-secondary"
+                        title={t("p19EventKitZipHint")}
+                        download
+                        data-testid="public-event-kit-zip-btn"
+                      >
+                        <Package size={15} aria-hidden="true" />
+                        {t("p19EventKitZipBtn")}
+                      </a>
+                      {e.settlement && (
+                        <a
+                          href={`/api/events/${encodeURIComponent(e.slug)}/settlement-proof`}
+                          className="button button-secondary"
+                          title={t("p19EventSettlementProofHint")}
+                          download
+                          data-testid="public-event-settlement-proof-btn"
+                        >
+                          <ShieldCheck size={15} aria-hidden="true" />
+                          {t("p19EventSettlementProofBtn")}
+                        </a>
+                      )}
+                      <button
+                        type="button"
+                        className="button button-secondary"
+                        onClick={() => window.print()}
+                        data-testid="public-event-print-btn"
+                      >
+                        <Printer size={15} aria-hidden="true" />
+                        {t("p19EventPrintBtn")}
+                      </button>
+                    </div>
                     {action.notice && <Notice message={action.notice} error={action.failed} />}
                   </div>
                 </div>

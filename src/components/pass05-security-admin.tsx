@@ -1,11 +1,22 @@
 "use client";
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Download, Fingerprint, Scale, ShieldAlert, Trash2, Wallet } from "lucide-react";
+import {
+  Download,
+  Fingerprint,
+  Scale,
+  ShieldAlert,
+  ShieldCheck,
+  Trash2,
+  Wallet,
+} from "lucide-react";
 import { api, minorMoney } from "@/lib/api";
 import { useAction, useResource } from "@/lib/hooks";
+import { filterDisputes, type DisputeStateFilter } from "@/lib/pass19";
 import { useLocale } from "@/i18n/provider";
 import { Empty, Notice } from "./ui";
+import { DisputeFourEyesTimeline } from "./pass19-ops-proofs-analytics";
 
 interface PasskeyItem {
   id: string;
@@ -171,14 +182,25 @@ export function PasskeysAndGdprPanel() {
             </div>
             <ShieldAlert size={18} aria-hidden="true" />
           </div>
+          <p className="field-hint" style={{ marginTop: 8 }}>
+            {t("p19GdprSignedHint")}
+          </p>
           <div className="form-actions" style={{ marginTop: 12 }}>
             <a
               className="button button-secondary button-small"
               href="/api/security/gdpr/export"
               download
+              data-testid="gdpr-v2-export-link"
             >
               <Download size={14} aria-hidden="true" /> {t("p5GdprExportBtn")}
             </a>
+            <Link
+              className="button button-secondary button-small"
+              href="/economy#sha256-verifier"
+              data-testid="gdpr-verify-offline-link"
+            >
+              <ShieldCheck size={14} aria-hidden="true" /> {t("p19GdprVerifyLink")}
+            </Link>
             <button
               type="button"
               className="button button-secondary button-small"
@@ -248,6 +270,8 @@ export function AdminPass05Queues({ onChanged }: { onChanged?: () => void }) {
   const disputes = useResource<{ items: AdminDisputeItem[] }>("/disputes?scope=admin");
   const action = useAction();
   const [reasons, setReasons] = useState<Record<string, string>>({});
+  const [disputeState, setDisputeState] = useState<DisputeStateFilter>("OPEN");
+  const [disputeQuery, setDisputeQuery] = useState("");
 
   async function reviewPayout(id: string, decision: "SETTLE" | "REJECT") {
     const reason =
@@ -278,7 +302,10 @@ export function AdminPass05Queues({ onChanged }: { onChanged?: () => void }) {
   }
 
   const pendingPayouts = (payouts.data?.items ?? []).filter((p) => p.state === "REQUESTED");
-  const openDisputes = (disputes.data?.items ?? []).filter((d) => d.state === "OPEN");
+  const visibleDisputes = filterDisputes(disputes.data?.items ?? [], {
+    state: disputeState,
+    query: disputeQuery,
+  });
 
   return (
     <div className="dashboard-grid admin-section">
@@ -332,7 +359,7 @@ export function AdminPass05Queues({ onChanged }: { onChanged?: () => void }) {
         )}
       </section>
 
-      <section className="panel">
+      <section className="panel" data-testid="admin-disputes-v2-panel">
         <div className="panel-header">
           <div>
             <h3>{t("p5AdminDisputesTitle")}</h3>
@@ -340,11 +367,38 @@ export function AdminPass05Queues({ onChanged }: { onChanged?: () => void }) {
           </div>
           <Scale size={16} aria-hidden="true" />
         </div>
-        {openDisputes.length === 0 ? (
+        <div className="p19-filter-toolbar">
+          {(
+            [
+              { id: "OPEN" as const, label: t("p19DisputeFilterOpen") },
+              { id: "ALL" as const, label: t("p19DisputeFilterAll") },
+              { id: "OVERTURNED" as const, label: t("p19DisputeFilterOverturned") },
+              { id: "UPHELD" as const, label: t("p19DisputeFilterUpheld") },
+            ] as const
+          ).map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              className={`p19-focus-pill ${disputeState === f.id ? "is-active" : ""}`}
+              onClick={() => setDisputeState(f.id)}
+              data-testid={`admin-dispute-filter-${f.id.toLowerCase()}`}
+            >
+              {f.label}
+            </button>
+          ))}
+          <input
+            type="search"
+            value={disputeQuery}
+            onChange={(e) => setDisputeQuery(e.target.value)}
+            placeholder={t("p19DisputeSearchPlaceholder")}
+            data-testid="admin-dispute-search"
+          />
+        </div>
+        {visibleDisputes.length === 0 ? (
           <Empty>{t("p5AdminDisputesEmpty")}</Empty>
         ) : (
           <div className="list-stack">
-            {openDisputes.map((d) => (
+            {visibleDisputes.map((d) => (
               <div className="dispute-row" key={d.id}>
                 <div className="panel-header">
                   <strong>
@@ -352,31 +406,36 @@ export function AdminPass05Queues({ onChanged }: { onChanged?: () => void }) {
                   </strong>
                   <span className="tag">{d.state}</span>
                 </div>
+                <DisputeFourEyesTimeline state={d.state} />
                 <p className="panel-description">{d.reason}</p>
                 {d.evidenceNote && <p className="field-hint">{d.evidenceNote}</p>}
-                <input
-                  placeholder={t("p5AdminDisputeNotePlaceholder")}
-                  value={reasons[d.id] ?? ""}
-                  onChange={(e) => setReasons((prev) => ({ ...prev, [d.id]: e.target.value }))}
-                />
-                <div className="form-actions">
-                  <button
-                    type="button"
-                    className="button button-small"
-                    disabled={action.busy}
-                    onClick={() => resolveDispute(d.id, "OVERTURN_AND_REOPEN")}
-                  >
-                    {t("p5AdminDisputeOverturn")}
-                  </button>
-                  <button
-                    type="button"
-                    className="button button-secondary button-small"
-                    disabled={action.busy}
-                    onClick={() => resolveDispute(d.id, "UPHOLD_REJECTION")}
-                  >
-                    {t("p5AdminDisputeUphold")}
-                  </button>
-                </div>
+                {d.state === "OPEN" && (
+                  <>
+                    <input
+                      placeholder={t("p5AdminDisputeNotePlaceholder")}
+                      value={reasons[d.id] ?? ""}
+                      onChange={(e) => setReasons((prev) => ({ ...prev, [d.id]: e.target.value }))}
+                    />
+                    <div className="form-actions">
+                      <button
+                        type="button"
+                        className="button button-small"
+                        disabled={action.busy}
+                        onClick={() => resolveDispute(d.id, "OVERTURN_AND_REOPEN")}
+                      >
+                        {t("p5AdminDisputeOverturn")}
+                      </button>
+                      <button
+                        type="button"
+                        className="button button-secondary button-small"
+                        disabled={action.busy}
+                        onClick={() => resolveDispute(d.id, "UPHOLD_REJECTION")}
+                      >
+                        {t("p5AdminDisputeUphold")}
+                      </button>
+                    </div>
+                  </>
+                )}
               </div>
             ))}
           </div>
