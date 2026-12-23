@@ -26,6 +26,7 @@ import { AvatarBadge, Eyebrow, Notice } from "./ui";
 import { SocialOgPreviewCard } from "./pass12-visibility";
 import { LiveProfilePreview } from "./pass13-creator";
 import { ProfileLinkHealthCard } from "./pass16-clarity";
+import { ProfileBackupRestorePanel } from "./pass20-security-status-ux";
 import { useToast } from "./toast";
 
 type SocialRow = { key: number; platform: string; url: string; followers: string };
@@ -612,7 +613,7 @@ export function ProfileForm({ user, onSaved }: { user: User; onSaved?: (user: Us
               {t("bio")}
               <textarea
                 name="bio"
-                defaultValue={user.bio || ""}
+                value={liveBio}
                 onChange={(e) => setLiveBio(e.target.value)}
                 maxLength={300}
               />
@@ -621,7 +622,7 @@ export function ProfileForm({ user, onSaved }: { user: User; onSaved?: (user: Us
               {t("category")}
               <input
                 name="category"
-                defaultValue={user.category || ""}
+                value={liveCategory}
                 onChange={(e) => setLiveCategory(e.target.value)}
                 maxLength={40}
               />
@@ -660,7 +661,7 @@ export function ProfileForm({ user, onSaved }: { user: User; onSaved?: (user: Us
               {t("p4ProfileThemeLabel")}
               <select
                 name="profileTheme"
-                defaultValue={user.profileTheme || "obsidian"}
+                value={liveTheme}
                 onChange={(e) => setLiveTheme(e.target.value as ProfileTheme)}
               >
                 <option value="obsidian">{t("p4ThemeObsidian")}</option>
@@ -1315,7 +1316,12 @@ export function ProfileForm({ user, onSaved }: { user: User; onSaved?: (user: Us
         </label>
         {action.notice && <Notice message={action.notice} error={action.failed} />}
         <div>
-          <button className="button" disabled={action.busy}>
+          <button
+            type="submit"
+            className="button"
+            disabled={action.busy}
+            data-testid="profile-save-btn"
+          >
             {t(action.busy ? "working" : "saveProfile")}
             <ArrowRight size={17} />
           </button>
@@ -1358,6 +1364,94 @@ export function ProfileForm({ user, onSaved }: { user: User; onSaved?: (user: Us
             description={liveBio || user.bio || t("p2SiteDescription")}
             imageUrl={`/share-card/profile/${encodeURIComponent(user.handle)}?format=banner&lang=${locale}`}
             storyImageUrl={`/share-card/profile/${encodeURIComponent(user.handle)}?format=story&lang=${locale}`}
+          />
+        )}
+        {user.onboarded && (
+          <ProfileBackupRestorePanel
+            currentDraft={{
+              bio: liveBio,
+              category: liveCategory,
+              profileTheme: liveTheme,
+              socialLinks: socials
+                .filter((s) => s.url.trim())
+                .map((s) => ({
+                  platform: s.platform,
+                  url: s.url.trim(),
+                  followers: Number(s.followers) || 0,
+                })),
+              customLinks: links
+                .filter((l) => l.title.trim() && l.url.trim())
+                .map((l) => ({
+                  title: l.title.trim(),
+                  url: l.url.trim(),
+                  pinned: l.pinned,
+                  startsAt: l.startsAt ? new Date(l.startsAt).toISOString() : null,
+                  endsAt: l.endsAt ? new Date(l.endsAt).toISOString() : null,
+                })),
+              spotlightBanner: previewSpotlight,
+              serviceOffers: previewServices,
+              partnershipAvailability: {
+                status: availStatus,
+                nextAvailableMonth: availNextMonth.trim() || null,
+                note: availNote.trim(),
+              },
+            }}
+            onApplyBackup={(backup) => {
+              const inc = backup.profile;
+              setLiveBio(inc.bio);
+              setLiveCategory(inc.category);
+              setLiveTheme(inc.profileTheme);
+              setSocials(
+                inc.socialLinks.length > 0
+                  ? inc.socialLinks.map((s) => ({
+                      key: nextKey.current++,
+                      platform: s.platform,
+                      url: s.url,
+                      followers: String(s.followers),
+                    }))
+                  : [{ key: nextKey.current++, platform: "Instagram", url: "", followers: "0" }],
+              );
+              setLinks(
+                inc.customLinks.length > 0
+                  ? inc.customLinks.map((l) => ({
+                      key: nextKey.current++,
+                      title: l.title,
+                      url: l.url,
+                      pinned: Boolean(l.pinned),
+                      startsAt: toLocalDatetimeInput(l.startsAt),
+                      endsAt: toLocalDatetimeInput(l.endsAt),
+                    }))
+                  : [
+                      {
+                        key: nextKey.current++,
+                        title: "",
+                        url: "",
+                        pinned: false,
+                        startsAt: "",
+                        endsAt: "",
+                      },
+                    ],
+              );
+              setSpotlightTitle(inc.spotlightBanner?.title ?? "");
+              setSpotlightCtaLabel(inc.spotlightBanner?.ctaLabel ?? "");
+              setSpotlightCtaUrl(inc.spotlightBanner?.ctaUrl ?? "");
+              setSpotlightExpiresAt(toLocalDatetimeInput(inc.spotlightBanner?.expiresAt));
+              setServiceOffers(
+                inc.serviceOffers.map((o) => ({
+                  key: nextKey.current++,
+                  title: o.title,
+                  platform: o.platform,
+                  turnaroundDays: String(o.turnaroundDays),
+                  indicativePriceLabel: o.indicativePriceLabel,
+                  description: o.description,
+                })),
+              );
+              if (inc.partnershipAvailability) {
+                setAvailStatus(inc.partnershipAvailability.status);
+                setAvailNextMonth(inc.partnershipAvailability.nextAvailableMonth ?? "");
+                setAvailNote(inc.partnershipAvailability.note ?? "");
+              }
+            }}
           />
         )}
       </form>

@@ -39,6 +39,7 @@ import { CampaignTopUpBox } from "./pass10-advertiser-pro";
 import type { AdvertiserTemplateDto } from "./pass13-advertiser";
 import { SavedOpportunityFiltersBar } from "./pass15-workspace";
 import { CampaignAbCapacityCalculatorCard } from "./pass19-ops-proofs-analytics";
+import { CampaignBurnGuardrailBadge } from "./pass20-security-status-ux";
 
 const AdvertiserCampaignsTab = dynamic(
   () => import("./advertiser/AdvertiserCampaignsTab").then((m) => m.AdvertiserCampaignsTab),
@@ -1004,15 +1005,23 @@ export function CampaignCard({
         </div>
       </div>
       {budgetUsedPct !== null && ["ACTIVE", "PAUSED", "COMPLETED"].includes(campaign.state) && (
-        <div className="budget-meter" style={{ marginTop: 12 }}>
-          <div className="budget-meter-label">
-            <small>{t("p10BudgetUsedLabel")}</small>
-            <small>{budgetUsedPct}%</small>
+        <>
+          <div className="budget-meter" style={{ marginTop: 12 }}>
+            <div className="budget-meter-label">
+              <small>{t("p10BudgetUsedLabel")}</small>
+              <small>{budgetUsedPct}%</small>
+            </div>
+            <div className="progress-track">
+              <span style={{ width: `${budgetUsedPct}%` }} />
+            </div>
           </div>
-          <div className="progress-track">
-            <span style={{ width: `${budgetUsedPct}%` }} />
-          </div>
-        </div>
+          <CampaignBurnGuardrailBadge
+            budgetMinor={campaign.budgetMinor}
+            spentMinor={(budgetBig > remainingBig ? budgetBig - remainingBig : 0n).toString()}
+            dailyBudgetMinor={campaign.dailyBudgetMinor}
+            createdAt={campaign.startAt}
+          />
+        </>
       )}
       {campaign.isDemo && (
         <p className="field-hint" style={{ marginTop: 17 }}>

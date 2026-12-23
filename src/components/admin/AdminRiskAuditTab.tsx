@@ -5,6 +5,7 @@ import { Download } from "lucide-react";
 import { useLocale } from "@/i18n/provider";
 import { api } from "@/lib/api";
 import { useAction } from "@/lib/hooks";
+import { classifyAdminAuditCategory, type AdminAuditCategoryFilter } from "@/lib/pass20";
 import type { User } from "@/lib/types";
 import { Empty, Notice } from "../ui";
 import type { AdminData } from "./types";
@@ -69,6 +70,8 @@ function HoldControl({ user, reload }: { user: User; reload: () => Promise<void>
   );
 }
 
+type AdminAuditFocus = "all" | "logs" | "holds";
+
 export function AdminRiskAuditTab({
   data,
   reload,
@@ -77,6 +80,8 @@ export function AdminRiskAuditTab({
   reload: () => Promise<void>;
 }) {
   const { t, locale } = useLocale();
+  const [focus, setFocus] = useState<AdminAuditFocus>("all");
+  const [categoryFilter, setCategoryFilter] = useState<AdminAuditCategoryFilter>("ALL");
   const [auditQuery, setAuditQuery] = useState("");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
@@ -86,6 +91,9 @@ export function AdminRiskAuditTab({
   const toMs = toDate ? new Date(toDate).getTime() + 86_399_000 : null;
 
   const filteredLogs = data.auditLogs.filter((log) => {
+    if (categoryFilter !== "ALL" && classifyAdminAuditCategory(log.action) !== categoryFilter) {
+      return false;
+    }
     if (needle) {
       const ok =
         log.action.toLowerCase().includes(needle) ||
@@ -104,94 +112,143 @@ export function AdminRiskAuditTab({
   if (fromDate) exportParams.set("from", fromDate);
   if (toDate) exportParams.set("to", toDate);
   const exportHref = `/api/admin/audit/export${exportParams.toString() ? `?${exportParams.toString()}` : ""}`;
+  const show = (sec: Exclude<AdminAuditFocus, "all">) => focus === "all" || focus === sec;
 
   return (
     <div className="admin-tab-panel" data-testid="admin-tab-panel-audit">
-      <section className="panel admin-section">
-        <div className="panel-header" style={{ flexWrap: "wrap", gap: 10 }}>
-          <h3>{t("audit")}</h3>
-          <div className="button-row">
-            <span className="tag">{filteredLogs.length}</span>
-            <a
-              href={exportHref}
-              className="button button-small button-secondary"
-              download
-              data-testid="admin-audit-export-csv"
-            >
-              <Download size={14} /> {t("p15AdminAuditExportCsv")}
-            </a>
+      <div className="studio-focus-bar" data-testid="admin-audit-focus-bar">
+        {(
+          [
+            { id: "all", label: t("p20AdminAuditFocusAll") },
+            { id: "logs", label: t("p20AdminAuditFocusLogs") },
+            { id: "holds", label: t("p20AdminAuditFocusHolds") },
+          ] as const
+        ).map((pill) => (
+          <button
+            key={pill.id}
+            type="button"
+            className={`pill-btn ${focus === pill.id ? "is-active" : ""}`}
+            onClick={() => setFocus(pill.id)}
+            data-testid={`admin-audit-focus-${pill.id}`}
+          >
+            {pill.label}
+          </button>
+        ))}
+      </div>
+
+      {show("logs") && (
+        <section className="panel admin-section" data-testid="admin-audit-logs-panel">
+          <div className="panel-header" style={{ flexWrap: "wrap", gap: 10 }}>
+            <h3>{t("audit")}</h3>
+            <div className="button-row">
+              <span className="tag">{filteredLogs.length}</span>
+              <a
+                href={exportHref}
+                className="button button-small button-secondary"
+                download
+                data-testid="admin-audit-export-csv"
+              >
+                <Download size={14} /> {t("p15AdminAuditExportCsv")}
+              </a>
+            </div>
           </div>
-        </div>
-        <div className="admin-audit-filters-grid">
-          <label className="field audit-filter">
-            {t("p2AuditFilter")}
-            <input
-              type="search"
-              value={auditQuery}
-              onChange={(e) => setAuditQuery(e.target.value)}
-              placeholder={t("p13AdminAuditSearch")}
-              maxLength={120}
-              data-testid="admin-audit-search"
-            />
-          </label>
-          <label className="field">
-            {t("p15AdminAuditFromLabel")}
-            <input
-              type="date"
-              value={fromDate}
-              onChange={(e) => setFromDate(e.target.value)}
-              data-testid="admin-audit-from"
-            />
-          </label>
-          <label className="field">
-            {t("p15AdminAuditToLabel")}
-            <input
-              type="date"
-              value={toDate}
-              onChange={(e) => setToDate(e.target.value)}
-              data-testid="admin-audit-to"
-            />
-          </label>
-        </div>
-        {filteredLogs.length === 0 ? (
-          <Empty />
-        ) : (
-          <div className="table-scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th>{t("activity")}</th>
-                  <th>{t("date")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredLogs.slice(0, 40).map((log) => (
-                  <tr key={log.id}>
-                    <td>
-                      <strong>{log.action}</strong>
-                      <small>{log.targetId}</small>
-                    </td>
-                    <td>{new Date(log.createdAt).toLocaleString(locale)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-      <section className="panel admin-section">
-        <div className="panel-header">
-          <h3>{t("risk")}</h3>
-        </div>
-        <details open>
-          <summary>{t("hold")}</summary>
-          <div className="admin-grid" style={{ marginTop: 20 }}>
-            {data.users.map((user) => (
-              <HoldControl key={user.id} user={user} reload={reload} />
+          <div
+            className="pill-row"
+            style={{ marginBottom: 12 }}
+            data-testid="admin-audit-category-pills"
+          >
+            {(
+              [
+                { id: "ALL", label: t("p20AdminAuditCatAll") },
+                { id: "SECURITY", label: t("p20AdminAuditCatSecurity") },
+                { id: "FINANCE", label: t("p20AdminAuditCatFinance") },
+                { id: "MODERATION", label: t("p20AdminAuditCatModeration") },
+              ] as const
+            ).map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                className={`pill-btn ${categoryFilter === cat.id ? "is-active" : ""}`}
+                onClick={() => setCategoryFilter(cat.id)}
+                data-testid={`admin-audit-cat-${cat.id.toLowerCase()}`}
+              >
+                {cat.label}
+              </button>
             ))}
           </div>
-        </details>
-      </section>
+          <div className="admin-audit-filters-grid">
+            <label className="field audit-filter">
+              {t("p2AuditFilter")}
+              <input
+                type="search"
+                value={auditQuery}
+                onChange={(e) => setAuditQuery(e.target.value)}
+                placeholder={t("p13AdminAuditSearch")}
+                maxLength={120}
+                data-testid="admin-audit-search"
+              />
+            </label>
+            <label className="field">
+              {t("p15AdminAuditFromLabel")}
+              <input
+                type="date"
+                value={fromDate}
+                onChange={(e) => setFromDate(e.target.value)}
+                data-testid="admin-audit-from"
+              />
+            </label>
+            <label className="field">
+              {t("p15AdminAuditToLabel")}
+              <input
+                type="date"
+                value={toDate}
+                onChange={(e) => setToDate(e.target.value)}
+                data-testid="admin-audit-to"
+              />
+            </label>
+          </div>
+          {filteredLogs.length === 0 ? (
+            <Empty />
+          ) : (
+            <div className="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>{t("activity")}</th>
+                    <th>{t("date")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredLogs.slice(0, 40).map((log) => (
+                    <tr key={log.id}>
+                      <td>
+                        <strong>{log.action}</strong>
+                        <small>{log.targetId}</small>
+                      </td>
+                      <td>{new Date(log.createdAt).toLocaleString(locale)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
+      {show("holds") && (
+        <section className="panel admin-section" data-testid="admin-audit-holds-panel">
+          <div className="panel-header">
+            <h3>{t("risk")}</h3>
+          </div>
+          <details open>
+            <summary>{t("hold")}</summary>
+            <div className="admin-grid" style={{ marginTop: 20 }}>
+              {data.users.map((user) => (
+                <HoldControl key={user.id} user={user} reload={reload} />
+              ))}
+            </div>
+          </details>
+        </section>
+      )}
     </div>
   );
 }

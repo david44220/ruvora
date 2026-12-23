@@ -141,6 +141,22 @@ export function evaluatePreflightChecks(
     });
   }
 
+  const prevKeysRaw = (env.SECURITY_PREVIOUS_ENCRYPTION_KEYS ?? "").trim();
+  if (prevKeysRaw) {
+    const entries = prevKeysRaw
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const allValid = entries.length <= 5 && entries.every((k) => isStrongEncryptionKey(k));
+    checks.push({
+      id: "previous_encryption_keys",
+      status: allValid ? "PASS" : "FAIL",
+      message: allValid
+        ? `SECURITY_PREVIOUS_ENCRYPTION_KEYS configured (${entries.length} valid rotation fallback key(s)).`
+        : "SECURITY_PREVIOUS_ENCRYPTION_KEYS must contain up to 5 comma-separated 32-byte base64 keys.",
+    });
+  }
+
   // 5. Forbidden development flags & demo secrets outside development
   const devFlagsPresent = [
     env.ALLOW_DEV_SEED === "true" ? "ALLOW_DEV_SEED" : null,

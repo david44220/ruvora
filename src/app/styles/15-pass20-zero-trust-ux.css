@@ -1,0 +1,487 @@
+/* ==========================================================================
+   Pass 20 — Zero-Trust Security, /status Page, Backup Diff, HMAC Sandbox,
+   Burn-Rate Guardrail, 4-System Filters, Focus-Visible & Print Polish
+   ========================================================================== */
+
+/* #15 Uniform Champagne Gold #edbd89 keyboard :focus-visible ring */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid #edbd89;
+  outline-offset: 2px;
+}
+
+/* #12 SecurePasswordInput — Eye Toggle, CapsLock & 4-Tier Strength Meter */
+.secure-password-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.secure-password-wrap input {
+  width: 100%;
+  padding-right: 44px;
+}
+
+.secure-password-eye {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: rgba(244, 240, 232, 0.72);
+  cursor: pointer;
+  transition:
+    color 0.18s ease,
+    background 0.18s ease,
+    border-color 0.18s ease;
+}
+
+.secure-password-eye:hover {
+  color: #edbd89;
+  background: rgba(237, 189, 137, 0.08);
+  border-color: rgba(237, 189, 137, 0.28);
+}
+
+.pwd-capslock-warning {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 0.78rem;
+  color: #f6c270;
+}
+
+.pwd-strength-box {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(244, 240, 232, 0.1);
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.pwd-strength-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.pwd-strength-bars {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+  flex: 1;
+}
+
+.pwd-strength-bars span {
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(244, 240, 232, 0.14);
+  transition: background 0.2s ease;
+}
+
+.pwd-strength-box.tier-weak .pwd-strength-bars span.is-lit {
+  background: #e56b6f;
+}
+.pwd-strength-box.tier-fair .pwd-strength-bars span.is-lit {
+  background: #f0a85b;
+}
+.pwd-strength-box.tier-good .pwd-strength-bars span.is-lit {
+  background: #edbd89;
+}
+.pwd-strength-box.tier-strong .pwd-strength-bars span.is-lit {
+  background: #52c48c;
+}
+
+.pwd-strength-label {
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #edbd89;
+}
+
+.pwd-rules-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 0.74rem;
+  color: rgba(244, 240, 232, 0.56);
+}
+
+.pwd-rules-list li {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.pwd-rules-list li.is-ok {
+  color: #7ee2b0;
+}
+
+/* #5 Native Passkey Login & Admin MFA Countdown */
+.passkey-login-box {
+  margin-top: 14px;
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.passkey-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: rgba(244, 240, 232, 0.45);
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.passkey-divider::before,
+.passkey-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: rgba(244, 240, 232, 0.12);
+}
+
+.passkey-login-btn {
+  width: 100%;
+  justify-content: center;
+}
+
+.admin-mfa-banner-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.mfa-countdown-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid rgba(237, 189, 137, 0.35);
+  background: rgba(237, 189, 137, 0.1);
+  color: #edbd89;
+}
+
+.mfa-countdown-pill.is-fresh {
+  border-color: rgba(82, 196, 140, 0.4);
+  background: rgba(82, 196, 140, 0.12);
+  color: #8be7b8;
+}
+
+.mfa-countdown-pill.is-expired {
+  border-color: rgba(229, 107, 111, 0.45);
+  background: rgba(229, 107, 111, 0.12);
+  color: #f49c9f;
+}
+
+/* #1 Anti-ATO 60-Min Payout Cooldown Banner */
+.payout-cooldown-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(240, 168, 91, 0.45);
+  background: rgba(240, 168, 91, 0.1);
+  color: #f9d8aa;
+}
+
+.payout-cooldown-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.payout-cooldown-copy p {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.45;
+  color: rgba(244, 240, 232, 0.88);
+}
+
+/* #6 Public Operational Status Page (/status) */
+.status-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.status-kpi-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.status-kpi-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.84rem;
+  color: rgba(244, 240, 232, 0.72);
+}
+
+.status-kpi-card strong {
+  font-size: 1.35rem;
+  color: #f4f0e8;
+}
+
+.status-queues-title {
+  font-size: 1.25rem;
+  line-height: 1.3;
+  margin: 0;
+  letter-spacing: -0.01em;
+}
+
+.status-queues-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.status-queue-box {
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(244, 240, 232, 0.09);
+  background: rgba(255, 255, 255, 0.02);
+  min-width: 0;
+}
+
+.queue-health-pill,
+.queue-dot {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  width: fit-content;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  border: 1px solid rgba(244, 240, 232, 0.14);
+}
+
+.admin-grid-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.queue-health-pill.is-ok,
+.queue-dot.is-ok {
+  border-color: rgba(82, 196, 140, 0.4);
+  background: rgba(82, 196, 140, 0.1);
+  color: #8be7b8;
+}
+
+.queue-health-pill.is-warn,
+.queue-dot.is-warn {
+  border-color: rgba(240, 168, 91, 0.45);
+  background: rgba(240, 168, 91, 0.12);
+  color: #f6c270;
+}
+
+.queue-health-pill.is-crit,
+.queue-dot.is-crit {
+  border-color: rgba(229, 107, 111, 0.45);
+  background: rgba(229, 107, 111, 0.12);
+  color: #f49c9f;
+}
+
+/* #7 Portable Ruvora Link Backup & Diff Restore */
+.profile-backup-panel {
+  margin-top: 20px;
+}
+
+.backup-import-label {
+  cursor: pointer;
+}
+
+.backup-diff-box {
+  margin-top: 14px;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(237, 189, 137, 0.25);
+  background: rgba(237, 189, 137, 0.05);
+}
+
+.backup-diff-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.backup-diff-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 0.82rem;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(11, 10, 9, 0.45);
+}
+
+.backup-diff-old {
+  color: rgba(244, 240, 232, 0.55);
+  text-decoration: line-through;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.backup-diff-new {
+  color: #edbd89;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* #8 Public /events Comparator */
+.event-card-compare-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.event-compare-toggle-row {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.events-comparator-panel {
+  margin-top: 22px;
+  margin-bottom: 24px;
+}
+
+/* #10 Campaign Burn-Rate Guardrail Strip */
+.burn-guardrail-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin-top: 10px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 0.8rem;
+  border: 1px solid rgba(244, 240, 232, 0.12);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.burn-guardrail-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.burn-guardrail-strip.severity-healthy {
+  border-color: rgba(82, 196, 140, 0.32);
+  background: rgba(82, 196, 140, 0.08);
+  color: #8be7b8;
+}
+
+.burn-guardrail-strip.severity-warning_80 {
+  border-color: rgba(240, 168, 91, 0.45);
+  background: rgba(240, 168, 91, 0.12);
+  color: #f6c270;
+}
+
+.burn-guardrail-strip.severity-critical_95,
+.burn-guardrail-strip.severity-depleted {
+  border-color: rgba(229, 107, 111, 0.5);
+  background: rgba(229, 107, 111, 0.14);
+  color: #f49c9f;
+}
+
+.burn-guardrail-runway {
+  color: rgba(244, 240, 232, 0.78);
+  font-size: 0.76rem;
+}
+
+/* #14 4-System Chromatic Activity Filter Pills */
+.activity-system-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.sys-pill-money.is-active {
+  border-color: #edbd89;
+  background: rgba(237, 189, 137, 0.18);
+  color: #edbd89;
+}
+
+.sys-pill-ru.is-active {
+  border-color: #7cc4fa;
+  background: rgba(124, 196, 250, 0.16);
+  color: #a6d7fc;
+}
+
+.sys-pill-xp.is-active {
+  border-color: #6ee7b7;
+  background: rgba(110, 231, 183, 0.16);
+  color: #8ef0c9;
+}
+
+.sys-pill-event.is-active {
+  border-color: #d8b4fe;
+  background: rgba(216, 180, 254, 0.16);
+  color: #e4cbff;
+}
+
+/* #15 PWA Offline Network Banner */
+.pwa-offline-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  margin-bottom: 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(240, 168, 91, 0.45);
+  background: rgba(240, 168, 91, 0.14);
+  color: #fae0b8;
+  font-size: 0.84rem;
+}
+
+/* Responsive mobile zero-overflow discipline (360px - 640px) */
+@media (max-width: 760px) {
+  .status-kpi-grid,
+  .status-queues-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* #14 Clean @media print polish for Activity & Referrals */
+@media print {
+  .pwa-offline-banner,
+  .activity-system-pills,
+  .wallet-filter-controls,
+  .table-pagination-bar,
+  .event-compare-toggle-row {
+    display: none !important;
+  }
+}

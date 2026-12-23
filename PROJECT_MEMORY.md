@@ -484,6 +484,42 @@ Delivered all 13 Pass 13 upgrades across Packs A–D without mutating finalized 
 - Playwright E2E (`tests/e2e/*.spec.ts`, including `pass19-moderation-proofs-eventkits-analytics.spec.ts`) — **18/18 specs, 34/34 tests PASS** (0 failures, 0 console errors, strict `0px` horizontal overflow on desktop & `390×844` mobile)
 - Live French visual QA: 18 screenshots captured and visually inspected via `view_file`; 3 CSS polishes caught, fixed, and re-verified (exact Champagne Gold `#edbd89` tokens for active focus pills, range sliders & A/B split bar; crisp dark framed search inputs in `.p19-filter-toolbar`; clean vertical stacking for `.p19-offer-sim-card .panel-header` on `390px` mobile).
 
+### 6r. Pass 20: Bank-Grade Zero-Trust Security Hardening, `/status` Page, Portable Link Backup, Offline WebCrypto HMAC Sandbox, Burn-Rate Guardrail & UX/A11y Polish (`0` new SQL migrations, `0 EUR / 0 RU`)
+
+- **5 Bank-Grade Zero-Trust Security Hardening Deliverables:**
+  - **Anti-ATO 60-Min Post-Credential-Change Payout Cooldown (`src/server/payouts.ts`, `src/lib/pass20.ts`, `PayoutCooldownAlertBanner`):** Fail-closed `403 PAYOUT_SECURITY_COOLDOWN` inside the `requestPayout` `SERIALIZABLE` transaction after `PASSWORD_CHANGED`, `PASSWORD_CHANGED_OTHER_SESSIONS_REVOKED`, `PASSWORD_RESET`, or `MFA_RECOVERED_SESSIONS_REVOKED`, recording `PAYOUT_COOLDOWN_BLOCKED` in the append-only audit log and displaying a live unlock countdown banner in `/app/wallet?tab=payouts`.
+  - **Zero-Downtime AES-256-GCM Key Rotation (`SECURITY_PREVIOUS_ENCRYPTION_KEYS`) & Replay-Guarded MFA Recovery Codes Regeneration (`src/server/security/crypto.ts`, `src/server/security/mfa.ts`, `src/lib/preflight.ts`, `POST /api/security/mfa/recovery-codes/regenerate`, `MfaRecoveryRegenPanel`):** Validates up to 5 previous 32-byte base64 keys fail-closed for `openSecret()` while `sealSecret()` always encrypts under the active primary key, checked by `pnpm ops:preflight`; regenerates 10 single-use recovery codes only after verifying password + unreplayed 6-digit TOTP (advancing `lastAcceptedCounter`), revoking prior unused codes, with `.txt` download and 1-click copy.
+  - **Public Verifiable Ledger Solvency Proof (`GET /api/public/economy/solvency-proof`, `src/server/pass20.ts`, `src/lib/pass18.ts`):** Zero-PII aggregated proof (`ruvora.ledger_solvency_proof.v1`) grouped by `LedgerAccount.kind` asserting `netSumMinor === "0"`, `unbalancedTransactions === 0`, and `X-Canonical-Payload-SHA256`, verified offline as a 4th artifact type in browser WebCrypto on `/economy#sha256-verifier`.
+  - **Zero-Trust HTTP Headers & Full Anti-SSRF IPv4/IPv6 (`src/proxy.ts`, `src/server/api.ts`, `src/server/validation.ts`):** Enforces `Cross-Origin-Opener-Policy`, `Cross-Origin-Resource-Policy` (`cross-origin` only on `/embed/*` & `/share-card/*`, `same-origin` elsewhere), expanded `Permissions-Policy` (`payment=(), usb=(), interest-cohort=()`), `Cache-Control: no-store, private`, `Pragma: no-cache`, `X-Content-Type-Options: nosniff`, and blocks all RFC1918/loopback/CGNAT/metadata/TEST-NET/multicast IPv4, IPv6, dotted and hex IPv4-mapped IPv6 (`::ffff:7f00:1`, `::ffff:a9fe:a9fe`), `.home.arpa`, `.lan`, and `metadata.google.internal`.
+  - **Native FIDO2 WebAuthn Passkey Login & Live Admin 15-Min MFA Countdown (`POST /api/auth/passkey/begin`, `POST /api/auth/passkey/verify`, `src/server/security/passkeys.ts`, `PasskeyLoginButton`, `AdminMfaCountdownBanner`):** Strict ceremony purpose isolation (`expectedPurpose: "LOGIN"` vs `"STEP_UP"`), IP rate-limiting, `signCount` clone detection, SHA-256 `Session` creation + `PASSKEY_LOGIN_SUCCEEDED` audit, and live ticking `MM:SS` MFA window pill in `/admin`.
+- **5 Non-Redundant New Features (`0 EUR / 0 RU`):**
+  - **Public Zero-PII Operational Status Page (`/status` + `GET /api/public/status`, `src/app/status/page.tsx`, `src/app/sitemap.ts`):** Live PostgreSQL connectivity, forward-only migrations count, zero-sum ledger invariant, aggregate MailOutbox/WebhookEvent queue counters (zero PII), `ruvora.system_status.v1` JSON snapshot download, linked in `PublicNav` `Discover ▾`, `Footer`, and `/economy`.
+  - **Portable Ruvora Link Backup & Diff Restore (`ruvora.profile_backup.v1`, `ProfileBackupRestorePanel` in `/app/settings`):** Exports & imports `.json` configuration with strict HTTPS validation, zero secrets/PII, field-by-field `Δ` preview, and draft apply triggering the sticky unsaved bar.
+  - **Public `/events` Sponsored Events Comparator (`src/app/events/page.tsx`, `src/components/public-pages.tsx`):** Side-by-side comparison up to 3 events, `?compare=` SSR hydration & URL sync, Copy Link, and OWASP formula-safe CSV export.
+  - **Offline Browser WebCrypto HMAC-SHA256 Webhook Sandbox & cURL Generator (`OfflineWebhookHmacSandboxCard` in `/app/advertiser?tab=ops`):** Client-only `window.crypto.subtle` signer/verifier matching `src/server/security/webhook-signature.ts` (`${provider}.${timestamp}.${rawBody}`) byte-for-byte + `±300s` anti-replay diagnostic & cURL copy.
+  - **Advertiser Campaign Burn-Rate Guardrail (`CampaignBurnGuardrailBadge` in `CampaignCard`):** Exact `BigInt` utilization % (`HEALTHY / WARNING_80 / CRITICAL_95 / DEPLETED`), 7-day burn rate, estimated runway days & depletion date.
+- **5 UI Clarity, Decluttering & Accessibility Deliverables:**
+  - **Non-Destructive URL-Synced `/app/security` Focus Tabs (`?tab=all|auth|sessions|passkeys|audit`):** `"all"` default preserves 100% E2E backwards compatibility while isolating focused sections and updating breadcrumbs.
+  - **`SecurePasswordInput` Component:** Eye toggle (`aria-pressed`), live `CapsLock` indicator, and 4-tier strength bar + 5-rule checklist on `/login`, `/register`, `/reset-password`, and `/app/security`.
+  - **`/admin?tab=ops` & `/admin?tab=audit` Focus Sub-Pills & Filters:** Ops focus pills (`All / Health & Queues / Mail Outbox / Webhooks`), webhook failure filter (`All / Retrying <5 / Dead-letter 5+`), green/amber/red queue indicators, Audit focus pills (`All / Audit Log / Account Holds`) + category pills (`All / Security / Finance / Moderation`).
+  - **4-System Chromatic Activity Filters & Print Polish (`src/components/dashboard.tsx`, `src/components/growth.tsx`):** Chromatic filter pills (`All / Money EUR / RU / XP / Events`) + `Print / PDF` buttons and clean `@media print` on `/app/activity` and `/app/referrals`.
+  - **PWA Offline Banner (`navigator.onLine`) & Uniform Champagne Gold `#edbd89` `:focus-visible` Ring:** Mounted in `AppShell` and `PublicNav` (`src/components/ui.tsx`, `src/app/styles/15-pass20-zero-trust-ux.css`).
+
+### Verified checks on `feature/pass-20-zero-trust-security-status-ux` (2026-12-23)
+
+- `node scripts/verify-migrations.mjs` — **PASS** (`cleanMigrations: 20`, `upgradeMigrations: 20`, `exactEconomicHistoryPreserved: true`)
+- `pnpm format:check` — **PASS**
+- `pnpm lint` (`eslint . --max-warnings 0`) — **PASS (0 warnings, 0 errors)**
+- `pnpm typecheck` (`prisma generate && next typegen && tsc --noEmit`) — **PASS**
+- `pnpm audit --prod --audit-level=high` — **PASS (0 high/critical production vulnerabilities)**
+- `APP_URL=http://localhost:3000 pnpm test` (Vitest unit + provider contracts) — **31/31 files, 417/417 tests PASS** (including `tests/unit/pass20.test.ts` 7/7)
+- `DATABASE_URL="$TEST_DATABASE_URL" pnpm test:integration` (isolated PostgreSQL 18.4 `ruvora_test`) — **23/23 files, 150/150 tests PASS** (including `tests/integration/pass20-zero-trust-security-status.test.ts` 4/4)
+- `pnpm worker:once` — **PASS**
+- `pnpm ops:preflight` — **PASS** (`20 migrations applied`, `Ledger balanced (netSum=0, unbalanced=0)`)
+- `DATABASE_URL=postgresql://build:build@127.0.0.1:5432/build pnpm build` — **PASS**
+- Playwright E2E (`tests/e2e/*.spec.ts`, including `pass20-zero-trust-security-status-ux.spec.ts`) — **19/19 specs, 35/35 tests PASS** (0 failures, 0 console errors, strict `0px` horizontal overflow on desktop & `390×844` mobile)
+- Live French visual QA: 16 screenshots captured (`screenshots_v20/`) and visually inspected via `view_file`; 3 CSS/layout polishes caught, fixed, and re-verified (`/status` queues heading hierarchy & compact `development` pill, `/login` Passkey button bottom spacing, and full-width single-column focused Admin Ops queue grid).
+
 ---
 
 ## 7. Remaining Launch Gates (Do Not Claim Production Readiness Before Completion)

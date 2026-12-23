@@ -1,7 +1,6 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import Link from "next/link";
 import { useState } from "react";
 import { ShieldCheck, CircleDollarSign, Wallet, Activity as ActivityIcon } from "lucide-react";
 import { useLocale } from "@/i18n/provider";
@@ -10,6 +9,7 @@ import { minorMoney } from "@/lib/api";
 import { useResource } from "@/lib/hooks";
 import { PageTitle, Stat } from "./workspace-ui";
 import { Loading, Notice, Skeleton } from "./ui";
+import { AdminMfaCountdownBanner } from "./pass20-security-status-ux";
 import type { AdminData } from "./admin/types";
 
 const AdminModerationTab = dynamic(
@@ -51,7 +51,6 @@ export function AdminScreen() {
   const { t, locale } = useLocale();
   const result = useResource<AdminData>("/admin");
   const sec = useResource<AdminSecurityStatus>("/security");
-  const [renderedAt] = useState(() => Date.now());
   const [activeTab, setActiveTab] = useState<AdminTabKey>(() => {
     if (typeof window === "undefined") return "moderation";
     return parseAdminTab(new URLSearchParams(window.location.search).get("tab"));
@@ -70,10 +69,6 @@ export function AdminScreen() {
   if (result.error || !result.data) return <Notice error message={t("unavailable")} />;
   const d = result.data;
   const currentSession = sec.data?.sessions.find((s) => s.id === sec.data?.currentSessionId);
-  const mfaFresh = Boolean(
-    currentSession?.mfaVerifiedAt &&
-    renderedAt - new Date(currentSession.mfaVerifiedAt).getTime() <= 15 * 60_000,
-  );
 
   const tabMeta: { key: AdminTabKey; labelKey: MessageKey; count?: number }[] = [
     {
@@ -90,16 +85,7 @@ export function AdminScreen() {
   return (
     <>
       <PageTitle title={t("admin")} description={t("adminIntro")} />
-      {sec.data && (
-        <div className={`panel mfa-status-banner ${mfaFresh ? "mfa-fresh" : "mfa-stale"}`}>
-          <div>
-            <strong>{t(mfaFresh ? "p2MfaStatusFresh" : "p2MfaStatusRequired")}</strong>
-          </div>
-          <Link className="button button-small button-secondary" href="/app/security">
-            {t("p2StepUp")}
-          </Link>
-        </div>
-      )}
+      {sec.data && <AdminMfaCountdownBanner mfaVerifiedAt={currentSession?.mfaVerifiedAt} />}
       <div className="stats-grid">
         <Stat
           label={t("retained")}

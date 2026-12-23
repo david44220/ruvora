@@ -391,22 +391,94 @@ export async function revokeOtherSessions(user: User, token: string | undefined)
   });
 }
 
+/**
+ * Replay-guarded regeneration of 10 single-use MFA recovery codes.
+ * Requires valid account password + fresh unreplayed 6-digit TOTP code.
+ */
+export async function regenerateRecoveryCodes(
+  user: User,
+  token: string | undefined,
+  input: unknown,
+) {
+  const value = z
+    .object({ password: z.string().min(12).max(128), code: z.string().regex(/^\d{6}$/) })
+    .strict()
+    .parse(input);
+  await limitRate("mfa-recovery-regen", user.id, 5, 900);
+  const passwordHash = await checkPassword(user.id, value.password);
+  return atomic(async (tx) => {
+    const session = await liveSession(tx, user, token);
+    assert(
+      session.user.passwordHash === passwordHash,
+      "INVALID_CREDENTIALS",
+      "Credentials changed. Sign in again.",
+      401,
+    );
+    const credential = await tx.mfaCredential.findUnique({ where: { userId: user.id } });
+    assert(
+      credential && !credential.disabledAt && session.user.mfaEnabledAt,
+      "MFA_REQUIRED",
+      "Enroll an authenticator before regenerating recovery codes.",
+      403,
+    );
+    const counter = verifyTotp(
+      openSecret(credential.secretCiphertext, "mfa:" + user.id),
+      value.code,
+      credential.lastAcceptedCounter,
+    );
+    const now = new Date();
+    const recoveryCodes = Array.from({ length: 10 }, () => randomBytes(15).toString("base64url"));
+    await tx.mfaCredential.update({
+      where: { userId: user.id },
+      data: { lastAcceptedCounter: counter },
+    });
+    await tx.mfaRecoveryCode.updateMany({
+      where: { userId: user.id, consumedAt: null },
+      data: { consumedAt: now },
+    });
+    await tx.mfaRecoveryCode.createMany({
+      data: recoveryCodes.map((code) => ({
+        digest: secretDigest("recovery:" + user.id + ":" + code),
+        userId: user.id,
+      })),
+    });
+    await tx.auditLog.create({
+      data: {
+        actorId: user.id,
+        action: "MFA_RECOVERY_CODES_REGENERATED",
+        targetId: user.id,
+        details: { count: recoveryCodes.length },
+      },
+    });
+    await queueSecurityMail(tx, session.user, "ACCOUNT_SECURITY_CHANGED", {
+      action: "MFA_RECOVERY_CODES_REGENERATED",
+    });
+    return { ok: true, recoveryCodes };
+  });
+}
+
 const SAFE_PERSONAL_SECURITY_ACTIONS = [
   "USER_REGISTERED",
   "LOGIN",
+  "LOGIN_SUCCEEDED",
   "LOGOUT",
   "PASSWORD_CHANGED",
+  "PASSWORD_CHANGED_OTHER_SESSIONS_REVOKED",
   "PASSWORD_RESET",
   "EMAIL_VERIFIED",
   "MFA_ENROLLMENT_STARTED",
   "MFA_ENABLED",
   "SESSION_MFA_VERIFIED",
+  "MFA_RECOVERY_CODES_REGENERATED",
   "MFA_RECOVERED_SESSIONS_REVOKED",
   "SESSIONS_REVOKED",
   "SESSIONS_REVOKED_OTHERS",
   "PASSKEY_REGISTERED",
   "PASSKEY_AUTHENTICATED",
+  "PASSKEY_LOGIN_SUCCEEDED",
+  "PASSKEY_VERIFIED",
   "PASSKEY_DELETED",
+  "PAYOUT_COOLDOWN_BLOCKED",
   "GDPR_ACCOUNT_ANONYMIZED",
 ] as const;
 

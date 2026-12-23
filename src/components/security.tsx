@@ -11,6 +11,7 @@ import { Notice, Loading, Empty, PublicNav, Footer } from "./ui";
 import { PasskeysAndGdprPanel } from "./pass05-security-admin";
 import { SecurityActivityLogPanel, SecurityPostureCard } from "./pass14-workspace";
 import { computeSessionRemaining } from "@/lib/pass17";
+import { MfaRecoveryRegenPanel, SecurePasswordInput } from "./pass20-security-status-ux";
 interface SecurityData {
   development: boolean;
   emailVerified: boolean;
@@ -20,28 +21,33 @@ interface SecurityData {
   passkeysCount?: number;
   sessions: { id: string; createdAt: string; expiresAt: string; mfaVerifiedAt: string | null }[];
 }
+type SecurityTabKey = "all" | "auth" | "sessions" | "passkeys" | "audit";
+const SECURITY_TABS: readonly SecurityTabKey[] = ["all", "auth", "sessions", "passkeys", "audit"];
+function parseSecurityTab(raw: string | null): SecurityTabKey {
+  return raw && (SECURITY_TABS as readonly string[]).includes(raw)
+    ? (raw as SecurityTabKey)
+    : "all";
+}
 function PasswordField({
   name = "password",
   labelKey = "password",
   autoComplete = "current-password",
+  showStrength = false,
 }: {
   name?: string;
   labelKey?: "password" | "p2CurrentPassword" | "p2NewPassword";
   autoComplete?: string;
+  showStrength?: boolean;
 }) {
   const { t } = useLocale();
   return (
-    <label className="field">
-      {t(labelKey)}
-      <input
-        name={name}
-        type="password"
-        autoComplete={autoComplete}
-        minLength={12}
-        maxLength={128}
-        required
-      />
-    </label>
+    <SecurePasswordInput
+      name={name}
+      label={t(labelKey)}
+      autoComplete={autoComplete}
+      showStrength={showStrength}
+      testId={`security-pwd-${name}`}
+    />
   );
 }
 function CodeField() {
@@ -65,6 +71,21 @@ export function SecurityScreen() {
   const router = useRouter();
   const state = useResource<SecurityData>("/security");
   const action = useAction();
+  const [activeTab, setActiveTab] = useState<SecurityTabKey>(() => {
+    if (typeof window === "undefined") return "all";
+    return parseSecurityTab(new URLSearchParams(window.location.search).get("tab"));
+  });
+  function switchTab(next: SecurityTabKey) {
+    setActiveTab(next);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      if (next === "all") url.searchParams.delete("tab");
+      else url.searchParams.set("tab", next);
+      window.history.replaceState(null, "", url.pathname + url.search);
+    }
+  }
+  const showSec = (section: Exclude<SecurityTabKey, "all">) =>
+    activeTab === "all" || activeTab === section;
   const [enrollment, setEnrollment] = useState<{
     enrollmentId: string;
     secret: string;
@@ -160,202 +181,249 @@ export function SecurityScreen() {
           activeSessionsCount: state.data.sessions.length,
         }}
       />
-      <div className="security-grid">
-        <section className="panel">
-          <h3>{t("p2EmailVerification")}</h3>
-          <p className="panel-description">
-            {t(state.data.emailVerified ? "p2EmailVerified" : "p2EmailUnverified")}
-          </p>
+      <nav
+        className="promote-tabs security-tabs"
+        role="tablist"
+        aria-label={t("p2AccountSecurity")}
+        data-testid="security-focus-tabs"
+      >
+        {(
+          [
+            { key: "all", label: t("p20SecTabAll") },
+            { key: "auth", label: t("p20SecTabAuth") },
+            { key: "sessions", label: t("p20SecTabSessions") },
+            { key: "passkeys", label: t("p20SecTabPasskeys") },
+            { key: "audit", label: t("p20SecTabAudit") },
+          ] as const
+        ).map((tab) => (
           <button
-            className="button button-small"
-            disabled={state.data.emailVerified || action.busy}
-            onClick={() => action.run(() => api("/security/email/request", {}), t("p2EmailQueued"))}
+            key={tab.key}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === tab.key}
+            className={`promote-tab ${activeTab === tab.key ? "is-active" : ""}`}
+            onClick={() => switchTab(tab.key)}
+            data-testid={`security-tab-${tab.key}`}
           >
-            {t("p2SendVerification")}
+            {tab.label}
           </button>
-        </section>
-        <section className="panel">
-          <h3>{t("p2Authenticator")}</h3>
-          <p className="panel-description">
-            {t(state.data.mfaEnabled ? "p2MfaEnabled" : "p2MfaDisabled")}
-          </p>
-          {!state.data.mfaEnabled && !enrollment && (
-            <form className="form-stack" onSubmit={(e) => form(e, "/security/mfa/begin")}>
-              <PasswordField />
-              <button className="button button-small" disabled={action.busy}>
-                {t("p2BeginMfa")}
+        ))}
+      </nav>
+      <div className="security-grid">
+        {showSec("auth") && (
+          <>
+            <section className="panel">
+              <h3>{t("p2EmailVerification")}</h3>
+              <p className="panel-description">
+                {t(state.data.emailVerified ? "p2EmailVerified" : "p2EmailUnverified")}
+              </p>
+              <button
+                className="button button-small"
+                disabled={state.data.emailVerified || action.busy}
+                onClick={() =>
+                  action.run(() => api("/security/email/request", {}), t("p2EmailQueued"))
+                }
+              >
+                {t("p2SendVerification")}
               </button>
-            </form>
-          )}
-          {enrollment && (
-            <form className="form-stack" onSubmit={(e) => form(e, "/security/mfa/confirm")}>
-              <p className="panel-description">{t("p2MfaSetup")}</p>
-              {qr && (
-                <div className="mfa-qr">
-                  <p className="field-hint">{t("p2ScanQr")}</p>
-                  <svg
-                    viewBox={qr.viewBox}
-                    role="img"
-                    aria-label={t("p2QrAlt")}
-                    width={196}
-                    height={196}
-                    shapeRendering="crispEdges"
-                  >
-                    <rect width="100%" height="100%" fill="#ffffff" />
-                    <path d={qr.svgPath} fill="#11100e" />
-                  </svg>
+            </section>
+            <section className="panel">
+              <h3>{t("p2Authenticator")}</h3>
+              <p className="panel-description">
+                {t(state.data.mfaEnabled ? "p2MfaEnabled" : "p2MfaDisabled")}
+              </p>
+              {!state.data.mfaEnabled && !enrollment && (
+                <form className="form-stack" onSubmit={(e) => form(e, "/security/mfa/begin")}>
+                  <PasswordField />
+                  <button className="button button-small" disabled={action.busy}>
+                    {t("p2BeginMfa")}
+                  </button>
+                </form>
+              )}
+              {enrollment && (
+                <form className="form-stack" onSubmit={(e) => form(e, "/security/mfa/confirm")}>
+                  <p className="panel-description">{t("p2MfaSetup")}</p>
+                  {qr && (
+                    <div className="mfa-qr">
+                      <p className="field-hint">{t("p2ScanQr")}</p>
+                      <svg
+                        viewBox={qr.viewBox}
+                        role="img"
+                        aria-label={t("p2QrAlt")}
+                        width={196}
+                        height={196}
+                        shapeRendering="crispEdges"
+                      >
+                        <rect width="100%" height="100%" fill="#ffffff" />
+                        <path d={qr.svgPath} fill="#11100e" />
+                      </svg>
+                    </div>
+                  )}
+                  <label className="field">
+                    {t("p2MfaSecret")}
+                    <input readOnly value={enrollment.secret} autoComplete="off" />
+                  </label>
+                  <CodeField />
+                  <button className="button button-small" disabled={action.busy}>
+                    {t("p2ConfirmMfa")}
+                  </button>
+                </form>
+              )}
+              {recovery.length > 0 && (
+                <div className="recovery-codes">
+                  <p>{t("p2RecoveryNote")}</p>
+                  <pre>{recovery.join("\n")}</pre>
                 </div>
               )}
-              <label className="field">
-                {t("p2MfaSecret")}
-                <input readOnly value={enrollment.secret} autoComplete="off" />
-              </label>
-              <CodeField />
-              <button className="button button-small" disabled={action.busy}>
-                {t("p2ConfirmMfa")}
+            </section>
+            <section className="panel">
+              <h3>{t("p2StepUp")}</h3>
+              <p className="panel-description">{t("p2StepUpIntro")}</p>
+              <form className="form-stack" onSubmit={(e) => form(e, "/security/mfa/step-up")}>
+                <PasswordField />
+                <CodeField />
+                <button
+                  className="button button-small"
+                  disabled={action.busy || !state.data.mfaEnabled}
+                >
+                  {t("p2StepUp")}
+                </button>
+              </form>
+            </section>
+            <MfaRecoveryRegenPanel
+              mfaEnabled={state.data.mfaEnabled}
+              recoveryCodesRemaining={state.data.recoveryCodesRemaining}
+              onRegenerated={async () => {
+                setActivityRefresh((n) => n + 1);
+                await state.reload();
+              }}
+            />
+            <section className="panel">
+              <h3>{t("p2ChangePassword")}</h3>
+              <p className="panel-description">{t("p2ChangePasswordIntro")}</p>
+              <form className="form-stack" onSubmit={(e) => form(e, "/security/password/change")}>
+                <PasswordField
+                  name="currentPassword"
+                  labelKey="p2CurrentPassword"
+                  autoComplete="current-password"
+                />
+                <PasswordField
+                  name="newPassword"
+                  labelKey="p2NewPassword"
+                  autoComplete="new-password"
+                  showStrength
+                />
+                <button className="button button-small" disabled={action.busy}>
+                  {t("p2ChangePassword")}
+                </button>
+              </form>
+            </section>
+          </>
+        )}
+        {showSec("sessions") && (
+          <section className="panel" data-testid="security-sessions-panel">
+            <div className="panel-header" style={{ marginBottom: 10 }}>
+              <h3>{t("p2Sessions")}</h3>
+              <button
+                type="button"
+                className="button button-secondary button-small"
+                disabled={action.busy || otherSessionsCount === 0}
+                onClick={() => void revokeOthersQuick()}
+                data-testid="revoke-other-sessions-btn"
+              >
+                {t("p14SecRevokeOthersBtn")}
+              </button>
+            </div>
+            <div className="compact-list security-sessions-scroll">
+              {state.data.sessions.map((session) => {
+                const isCurrent = session.id === state.data!.currentSessionId;
+                const rem = computeSessionRemaining(session.expiresAt);
+                const remLabel =
+                  rem.daysLeft >= 1
+                    ? t("p17SecExpiresDays").replace("{days}", String(rem.daysLeft))
+                    : t("p17SecExpiresHours").replace("{hours}", String(rem.hoursLeft));
+                return (
+                  <div
+                    key={session.id}
+                    data-testid={isCurrent ? "security-session-current" : undefined}
+                  >
+                    <span
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 8,
+                        flexWrap: "wrap",
+                      }}
+                    >
+                      {isCurrent ? (
+                        <span
+                          className="sec-device-current-pill"
+                          data-testid="security-this-device-badge"
+                        >
+                          {t("p17SecThisDeviceBadge")}
+                        </span>
+                      ) : (
+                        t("p2OtherSession")
+                      )}
+                      {!rem.expired && (
+                        <small className="muted-copy" style={{ fontSize: "0.75rem" }}>
+                          · {remLabel}
+                        </small>
+                      )}
+                    </span>
+                    <time>{new Date(session.createdAt).toLocaleString(locale)}</time>
+                  </div>
+                );
+              })}
+            </div>
+            <form className="form-stack" onSubmit={(e) => form(e, "/security/sessions/revoke")}>
+              {state.data.sessions.length > 1 && (
+                <label className="field">
+                  {t("p2RevokeTarget")}
+                  <select
+                    name="sessionId"
+                    value={revokeTarget}
+                    onChange={(e) => setRevokeTarget(e.target.value)}
+                  >
+                    <option value="">{t("p2AllSessions")}</option>
+                    {state.data.sessions.map((session) => (
+                      <option key={session.id} value={session.id}>
+                        {session.id === state.data!.currentSessionId
+                          ? t("p2CurrentSession")
+                          : t("p2OtherSession")}{" "}
+                        · {new Date(session.createdAt).toLocaleString(locale)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <PasswordField />
+              <button className="button button-secondary button-small" disabled={action.busy}>
+                {t(revokeTarget ? "p2RevokeSelected" : "p2RevokeSessions")}
               </button>
             </form>
-          )}
-          {recovery.length > 0 && (
-            <div className="recovery-codes">
-              <p>{t("p2RecoveryNote")}</p>
-              <pre>{recovery.join("\n")}</pre>
-            </div>
-          )}
-        </section>
-        <section className="panel">
-          <h3>{t("p2StepUp")}</h3>
-          <p className="panel-description">{t("p2StepUpIntro")}</p>
-          <form className="form-stack" onSubmit={(e) => form(e, "/security/mfa/step-up")}>
-            <PasswordField />
-            <CodeField />
-            <button
-              className="button button-small"
-              disabled={action.busy || !state.data.mfaEnabled}
-            >
-              {t("p2StepUp")}
-            </button>
-          </form>
-        </section>
-        <section className="panel">
-          <div className="panel-header" style={{ marginBottom: 10 }}>
-            <h3>{t("p2Sessions")}</h3>
-            <button
-              type="button"
-              className="button button-secondary button-small"
-              disabled={action.busy || otherSessionsCount === 0}
-              onClick={() => void revokeOthersQuick()}
-              data-testid="revoke-other-sessions-btn"
-            >
-              {t("p14SecRevokeOthersBtn")}
-            </button>
-          </div>
-          <div className="compact-list security-sessions-scroll">
-            {state.data.sessions.map((session) => {
-              const isCurrent = session.id === state.data!.currentSessionId;
-              const rem = computeSessionRemaining(session.expiresAt);
-              const remLabel =
-                rem.daysLeft >= 1
-                  ? t("p17SecExpiresDays").replace("{days}", String(rem.daysLeft))
-                  : t("p17SecExpiresHours").replace("{hours}", String(rem.hoursLeft));
-              return (
-                <div
-                  key={session.id}
-                  data-testid={isCurrent ? "security-session-current" : undefined}
-                >
-                  <span
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: 8,
-                      flexWrap: "wrap",
-                    }}
-                  >
-                    {isCurrent ? (
-                      <span
-                        className="sec-device-current-pill"
-                        data-testid="security-this-device-badge"
-                      >
-                        {t("p17SecThisDeviceBadge")}
-                      </span>
-                    ) : (
-                      t("p2OtherSession")
-                    )}
-                    {!rem.expired && (
-                      <small className="muted-copy" style={{ fontSize: "0.75rem" }}>
-                        · {remLabel}
-                      </small>
-                    )}
-                  </span>
-                  <time>{new Date(session.createdAt).toLocaleString(locale)}</time>
-                </div>
-              );
-            })}
-          </div>
-          <form className="form-stack" onSubmit={(e) => form(e, "/security/sessions/revoke")}>
-            {state.data.sessions.length > 1 && (
-              <label className="field">
-                {t("p2RevokeTarget")}
-                <select
-                  name="sessionId"
-                  value={revokeTarget}
-                  onChange={(e) => setRevokeTarget(e.target.value)}
-                >
-                  <option value="">{t("p2AllSessions")}</option>
-                  {state.data.sessions.map((session) => (
-                    <option key={session.id} value={session.id}>
-                      {session.id === state.data!.currentSessionId
-                        ? t("p2CurrentSession")
-                        : t("p2OtherSession")}{" "}
-                      · {new Date(session.createdAt).toLocaleString(locale)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-            <PasswordField />
-            <button className="button button-secondary button-small" disabled={action.busy}>
-              {t(revokeTarget ? "p2RevokeSelected" : "p2RevokeSessions")}
-            </button>
-          </form>
-        </section>
-        <section className="panel">
-          <h3>{t("p2ChangePassword")}</h3>
-          <p className="panel-description">{t("p2ChangePasswordIntro")}</p>
-          <form className="form-stack" onSubmit={(e) => form(e, "/security/password/change")}>
-            <PasswordField
-              name="currentPassword"
-              labelKey="p2CurrentPassword"
-              autoComplete="current-password"
-            />
-            <PasswordField
-              name="newPassword"
-              labelKey="p2NewPassword"
-              autoComplete="new-password"
-            />
-            <button className="button button-small" disabled={action.busy}>
-              {t("p2ChangePassword")}
-            </button>
-          </form>
-        </section>
+          </section>
+        )}
       </div>
-      <details className="panel admin-section">
-        <summary>{t("p2MfaRecovery")}</summary>
-        <p className="panel-description">{t("p2RecoveryIntro")}</p>
-        <form className="form-stack" onSubmit={(e) => form(e, "/security/mfa/recover")}>
-          <PasswordField />
-          <label className="field">
-            {t("p2RecoveryCode")}
-            <input name="recoveryCode" autoComplete="off" required />
-          </label>
-          <button className="button button-secondary" disabled={action.busy}>
-            {t("p2MfaRecovery")}
-          </button>
-        </form>
-      </details>
-      <PasskeysAndGdprPanel />
-      <SecurityActivityLogPanel refreshKey={activityRefresh} />
-      {state.data.development && (
+      {showSec("auth") && (
+        <details className="panel admin-section">
+          <summary>{t("p2MfaRecovery")}</summary>
+          <p className="panel-description">{t("p2RecoveryIntro")}</p>
+          <form className="form-stack" onSubmit={(e) => form(e, "/security/mfa/recover")}>
+            <PasswordField />
+            <label className="field">
+              {t("p2RecoveryCode")}
+              <input name="recoveryCode" autoComplete="off" required />
+            </label>
+            <button className="button button-secondary" disabled={action.busy}>
+              {t("p2MfaRecovery")}
+            </button>
+          </form>
+        </details>
+      )}
+      {showSec("passkeys") && <PasskeysAndGdprPanel />}
+      {showSec("audit") && <SecurityActivityLogPanel refreshKey={activityRefresh} />}
+      {showSec("audit") && state.data.development && (
         <DevMailbox
           messages={mail}
           busy={action.busy}
@@ -476,17 +544,13 @@ export function SecurityLinkPage({ mode }: { mode: "request" | "reset" | "verify
             </label>
           )}
           {mode === "reset" && (
-            <label className="field">
-              {t("p2NewPassword")}
-              <input
-                name="password"
-                type="password"
-                minLength={12}
-                maxLength={128}
-                autoComplete="new-password"
-                required
-              />
-            </label>
+            <SecurePasswordInput
+              name="password"
+              label={t("p2NewPassword")}
+              autoComplete="new-password"
+              showStrength
+              testId="reset-password-input"
+            />
           )}
           {action.notice && <Notice message={action.notice} error={action.failed} />}
           <button className="button" disabled={action.busy || (mode !== "request" && !token)}>

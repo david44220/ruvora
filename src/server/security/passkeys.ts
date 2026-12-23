@@ -1,4 +1,10 @@
-import { createHash, createPublicKey, randomBytes, verify as cryptoVerify } from "node:crypto";
+import {
+  createHash,
+  createPublicKey,
+  randomBytes,
+  randomUUID,
+  verify as cryptoVerify,
+} from "node:crypto";
 import type { User } from "@prisma/client";
 import { z } from "zod";
 import { atomic, db, jsonValue } from "../db";
@@ -220,7 +226,11 @@ export async function beginPasskeyAuthentication(user?: User | null) {
  */
 export async function verifyPasskeyAssertion(
   input: unknown,
-  options?: { expectedUserId?: string; sessionTokenHash?: string },
+  options?: {
+    expectedUserId?: string;
+    sessionTokenHash?: string;
+    expectedPurpose?: "LOGIN" | "STEP_UP";
+  },
 ) {
   const value = verifyAssertionSchema.parse(input);
   const clientDataRaw = parseAndValidateClientData(
@@ -257,6 +267,14 @@ export async function verifyPasskeyAssertion(
       "Passkey challenge is invalid or expired.",
       400,
     );
+    if (options?.expectedPurpose) {
+      assert(
+        challengeRow.purpose === options.expectedPurpose,
+        "PASSKEY_PURPOSE_MISMATCH",
+        "Passkey challenge purpose does not match this flow.",
+        400,
+      );
+    }
 
     const cred = await tx.passkeyCredential.findUnique({
       where: { credentialId: value.credentialId },
@@ -326,6 +344,48 @@ export async function verifyPasskeyAssertion(
     });
 
     return { user: cred.user, credentialId: cred.id };
+  });
+}
+
+/**
+ * Completes passwordless WebAuthn Passkey sign-in on `/login` (`purpose: "LOGIN"`).
+ * Enforces IP rate limiting, demo-production isolation, signCount clone detection,
+ * and creates a fresh SHA-256 hashed Session (admin MFA step-up still requires TOTP).
+ */
+export async function completePasskeyLogin(input: unknown, ip: string) {
+  const { limitRate, publicUser, tokenDigest } = await import("../auth");
+  const { isDevelopment } = await import("../environment");
+  await limitRate("passkey-login", ip, 15, 900);
+  const verified = await verifyPasskeyAssertion(input, { expectedPurpose: "LOGIN" });
+  assert(
+    !verified.user.suspended && (isDevelopment() || !verified.user.isDemo),
+    "INVALID_CREDENTIALS",
+    "Account cannot sign in in this environment.",
+    401,
+  );
+  return atomic(async (tx) => {
+    const token = randomBytes(32).toString("base64url");
+    const expiresAt = new Date(Date.now() + 7 * 86_400_000);
+    await tx.session.create({
+      data: {
+        id: randomUUID(),
+        userId: verified.user.id,
+        tokenHash: tokenDigest(token),
+        expiresAt,
+      },
+    });
+    await tx.auditLog.create({
+      data: {
+        actorId: verified.user.id,
+        action: "PASSKEY_LOGIN_SUCCEEDED",
+        targetId: verified.credentialId,
+        details: { method: "WEBAUTHN_PASSKEY" },
+      },
+    });
+    return {
+      user: publicUser(verified.user),
+      session: { token, expiresAt },
+    };
   });
 }
 

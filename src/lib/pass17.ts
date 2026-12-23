@@ -321,6 +321,13 @@ const WORKSPACE_TAB_LABELS: Record<string, Record<string, string>> = {
     create: "p15EventTabCreate",
     simulator: "p15EventTabSimulator",
   },
+  "/app/security": {
+    all: "p20SecTabAll",
+    auth: "p20SecTabAuth",
+    sessions: "p20SecTabSessions",
+    passkeys: "p20SecTabPasskeys",
+    audit: "p20SecTabAudit",
+  },
 };
 
 export function resolveWorkspaceTabLabelKey(

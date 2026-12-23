@@ -380,6 +380,19 @@ export function OfflineSha256VerifierCard() {
                   <ShieldCheck size={13} /> {t("p19VerifierGdprExportOk")}
                 </span>
               )}
+              {artifactMeta?.kind === "LEDGER_SOLVENCY_PROOF_V1" && (
+                <span
+                  className={`pill-tag ${artifactMeta.zeroSumVerified ? "report-status-active" : "report-status-revoked"}`}
+                  data-testid="sha256-solvency-v1-ok"
+                >
+                  <ShieldCheck size={13} />{" "}
+                  {t(
+                    artifactMeta.zeroSumVerified
+                      ? "p20SolvencyProofVerified"
+                      : "p20SolvencyProofInvalid",
+                  )}
+                </span>
+              )}
               {hasComparison && (
                 <span
                   className={`pill-tag ${isMatch ? "report-status-active" : "report-status-revoked"}`}

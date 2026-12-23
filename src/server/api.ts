@@ -66,6 +66,7 @@ import {
   confirmMfaEnrollment,
   stepUp,
   recoverMfa,
+  regenerateRecoveryCodes,
   securityStatus,
   revokeSessions,
   revokeOtherSessions,
@@ -124,6 +125,7 @@ import { anonymizeUserAccount, exportUserGdprData } from "./gdpr";
 import {
   beginPasskeyAuthentication,
   beginPasskeyRegistration,
+  completePasskeyLogin,
   confirmPasskeyRegistration,
   deleteUserPasskey,
   listUserPasskeys,
@@ -230,6 +232,7 @@ import {
 import { exportPersonalSecurityActivity, listAdminAudienceVerifications } from "./pass17";
 import { exportVerifiableLedgerReceipt } from "./pass18";
 import { exportEventSettlementProof, exportWorkspaceAuditCsv } from "./pass19";
+import { exportPublicLedgerSolvencyProof, getPublicOperationalStatus } from "./pass20";
 export async function readJson(request: Request): Promise<unknown> {
   assert(
     request.headers.get("content-type")?.split(";")[0] === "application/json",
@@ -265,7 +268,10 @@ export function response(value: unknown, requestId: string, status = 200) {
       status,
       headers: {
         "content-type": "application/json",
-        "cache-control": "no-store",
+        "cache-control": "no-store, private",
+        pragma: "no-cache",
+        "x-content-type-options": "nosniff",
+        "cross-origin-resource-policy": "same-origin",
         "x-request-id": requestId,
       },
     },
@@ -386,6 +392,50 @@ export async function handleApi(request: NextRequest, path: string[]) {
       if (route === "public/trust-metrics") {
         await limitRate("trust-metrics-ip", ip, 120, 60);
         return response(await getPublicTrustMetrics(), requestId);
+      }
+      if (route === "public/economy/solvency-proof") {
+        await limitRate("solvency-proof-ip", ip, 90, 60);
+        const proof = await exportPublicLedgerSolvencyProof();
+        const download = request.nextUrl.searchParams.get("download") === "1";
+        return new NextResponse(JSON.stringify(proof, null, 2), {
+          status: 200,
+          headers: {
+            "content-type": "application/json; charset=utf-8",
+            "cache-control": "no-store, private",
+            pragma: "no-cache",
+            "x-content-type-options": "nosniff",
+            "cross-origin-resource-policy": "same-origin",
+            "x-canonical-payload-sha256": proof.canonicalPayloadSha256,
+            "x-request-id": requestId,
+            ...(download
+              ? {
+                  "content-disposition": `attachment; filename="ruvora-ledger-solvency-proof-${proof.payload.checkedAt.slice(0, 10)}.json"`,
+                }
+              : {}),
+          },
+        });
+      }
+      if (route === "public/status") {
+        await limitRate("public-status-ip", ip, 120, 60);
+        const statusSnap = await getPublicOperationalStatus();
+        const download = request.nextUrl.searchParams.get("download") === "1";
+        return new NextResponse(JSON.stringify(statusSnap, null, 2), {
+          status: 200,
+          headers: {
+            "content-type": "application/json; charset=utf-8",
+            "cache-control": "no-store, private",
+            pragma: "no-cache",
+            "x-content-type-options": "nosniff",
+            "cross-origin-resource-policy": "same-origin",
+            "x-canonical-payload-sha256": statusSnap.integrity.canonicalPayloadSha256,
+            "x-request-id": requestId,
+            ...(download
+              ? {
+                  "content-disposition": `attachment; filename="ruvora-system-status-${statusSnap.checkedAt.slice(0, 10)}.json"`,
+                }
+              : {}),
+          },
+        });
       }
       if (route === "public/packs") {
         await limitRate("public-packs-ip", ip, 120, 60);
@@ -923,6 +973,29 @@ export async function handleApi(request: NextRequest, path: string[]) {
         return response(await redeemEmailVerification(input), requestId);
       if (route === "security/passkeys/auth/begin")
         return response(await beginPasskeyAuthentication(await getCurrentUser()), requestId);
+      if (route === "auth/passkey/begin") {
+        await limitRate("passkey-login-begin", ip, 20, 900);
+        return response(await beginPasskeyAuthentication(null), requestId);
+      }
+      if (route === "auth/passkey/verify") {
+        const result = await completePasskeyLogin(input, ip);
+        const output = response(
+          {
+            user: result.user,
+            returnTo: safeReturnTo(request.cookies.get("ruvora_return")?.value),
+          },
+          requestId,
+          200,
+        );
+        output.cookies.set(cookieName, result.session.token, {
+          httpOnly: true,
+          secure: !isDevelopment(),
+          sameSite: "lax",
+          path: "/",
+          expires: result.session.expiresAt,
+        });
+        return output;
+      }
       if (route === "auth/register" || route === "auth/login") {
         const result = await (route === "auth/register" ? register(input, ip) : login(input, ip));
         const output = response(
@@ -1221,6 +1294,7 @@ export async function handleApi(request: NextRequest, path: string[]) {
         const verified = await verifyPasskeyAssertion(input, {
           expectedUserId: user.id,
           sessionTokenHash: tokenHash,
+          expectedPurpose: "STEP_UP",
         });
         return response({ verified: true, credentialId: verified.credentialId }, requestId);
       }
@@ -1243,6 +1317,8 @@ export async function handleApi(request: NextRequest, path: string[]) {
         return response(await stepUp(user, sessionToken, input), requestId);
       if (route === "security/mfa/recover")
         return response(await recoverMfa(user, sessionToken, input), requestId);
+      if (route === "security/mfa/recovery-codes/regenerate")
+        return response(await regenerateRecoveryCodes(user, sessionToken, input), requestId);
       if (route === "security/sessions/revoke")
         return response(await revokeSessions(user, sessionToken, input), requestId);
       if (route === "security/sessions/revoke-others")

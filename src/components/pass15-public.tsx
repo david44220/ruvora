@@ -108,6 +108,18 @@ export function PublicEconomyTrustCenter({ metrics }: { metrics: PublicTrustMetr
                   {t("development")}
                 </span>
               )}
+              <a
+                href="/api/public/economy/solvency-proof?download=1"
+                className="button button-small button-secondary"
+                download
+                data-testid="economy-solvency-proof-btn"
+              >
+                <Download size={14} aria-hidden="true" />
+                {t("p20SolvencyProofBtn")}
+              </a>
+              <Link href="/status" className="text-link">
+                {t("p20StatusNavLabel")} <ArrowUpRight size={14} aria-hidden="true" />
+              </Link>
             </div>
           </div>
           <Orb className="explore-hero-orb" size={210} priority />

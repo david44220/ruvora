@@ -65,6 +65,7 @@ import {
   togglePrivacyEyeStore,
   toggleSidebarCollapsedStore,
 } from "@/lib/pass17";
+import { matchesActivitySystemFilter, type ActivitySystemFilter } from "@/lib/pass20";
 import {
   AvatarBadge,
   Brand,
@@ -76,6 +77,7 @@ import {
   Loading,
   Skeleton,
   Empty,
+  PwaOfflineBanner,
   Status,
 } from "./ui";
 import { ProfileForm } from "./auth";
@@ -447,6 +449,7 @@ export function AppShell({
             </div>
           </header>
           <main className="app-content" id="main">
+            <PwaOfflineBanner />
             <PwaInstallBanner />
             {(development || resource.data?.isDemo) && (
               <div className="dev-banner">
@@ -1076,6 +1079,7 @@ function ActivityScreen({ data }: { data: Dashboard }) {
   const { t } = useLocale();
   const [query, setQuery] = useState("");
   const [stateFilter, setStateFilter] = useState("ALL");
+  const [systemFilter, setSystemFilter] = useState<ActivitySystemFilter>("ALL");
   const [range, setRange] = useState<TimeRangeFilter>("all");
   const [sortDir, setSortDir] = useState<"desc" | "asc">("desc");
   const [page, setPage] = useState(1);
@@ -1087,6 +1091,7 @@ function ActivityScreen({ data }: { data: Dashboard }) {
   const filtered = rangeFiltered
     .filter((item) => {
       if (stateFilter !== "ALL" && item.state !== stateFilter) return false;
+      if (!matchesActivitySystemFilter(item, systemFilter)) return false;
       if (!needle) return true;
       const hay = `${item.campaign.name} ${item.type} ${item.state}`.toLowerCase();
       return hay.includes(needle);
@@ -1103,7 +1108,16 @@ function ActivityScreen({ data }: { data: Dashboard }) {
 
   return (
     <>
-      <PageTitle title={t("activity")} description={t("activityIntro")} />
+      <PageTitle title={t("activity")} description={t("activityIntro")}>
+        <button
+          type="button"
+          className="button button-small button-secondary no-print"
+          onClick={() => window.print()}
+          data-testid="activity-print-btn"
+        >
+          <Printer size={14} aria-hidden="true" /> {t("p20PrintReportBtn")}
+        </button>
+      </PageTitle>
       <ActivityOverviewControls
         items={rangeFiltered}
         range={range}
@@ -1113,6 +1127,30 @@ function ActivityScreen({ data }: { data: Dashboard }) {
         }}
         statusFilter={stateFilter === "ALL" ? "" : stateFilter}
       />
+      <div className="activity-system-pills" data-testid="activity-system-pills">
+        {(
+          [
+            { id: "ALL", label: t("p20ActivityFilterAll"), cls: "" },
+            { id: "money", label: t("p20ActivityFilterMoney"), cls: "sys-pill-money" },
+            { id: "ru", label: t("p20ActivityFilterRu"), cls: "sys-pill-ru" },
+            { id: "xp", label: t("p20ActivityFilterXp"), cls: "sys-pill-xp" },
+            { id: "event", label: t("p20ActivityFilterEvent"), cls: "sys-pill-event" },
+          ] as const
+        ).map((pill) => (
+          <button
+            key={pill.id}
+            type="button"
+            className={`pill-btn ${pill.cls} ${systemFilter === pill.id ? "is-active" : ""}`}
+            onClick={() => {
+              setSystemFilter(pill.id);
+              setPage(1);
+            }}
+            data-testid={`activity-sys-filter-${pill.id.toLowerCase()}`}
+          >
+            {pill.label}
+          </button>
+        ))}
+      </div>
       <div className="panel">
         <div className="panel-header wallet-filter-head">
           <h3>{t("recentActivity")}</h3>
