@@ -13,6 +13,7 @@ import {
   AlertCircle,
   Check,
   Sparkles,
+  WifiOff,
 } from "lucide-react";
 import { useLocale } from "@/i18n/provider";
 import { type MessageKey } from "@/i18n/messages";
@@ -127,6 +128,15 @@ export function PublicNav() {
                 <span>{t("p15NavPacks")}</span>
                 <ArrowUpRight size={13} aria-hidden="true" />
               </Link>
+              <Link
+                className="nav-discover-item"
+                role="menuitem"
+                onClick={closeMenus}
+                href="/status"
+              >
+                <span>{t("p20StatusNavLabel")}</span>
+                <ArrowUpRight size={13} aria-hidden="true" />
+              </Link>
             </div>
           </div>
           <Link onClick={closeMenus} href="/events">
@@ -155,7 +165,36 @@ export function PublicNav() {
           </button>
         </div>
       </div>
+      <PwaOfflineBanner />
     </header>
+  );
+}
+export function PwaOfflineBanner() {
+  const { t } = useLocale();
+  const [offline, setOffline] = useState(false);
+
+  useEffect(() => {
+    const sync = () => setOffline(typeof navigator !== "undefined" && navigator.onLine === false);
+    sync();
+    window.addEventListener("offline", sync);
+    window.addEventListener("online", sync);
+    return () => {
+      window.removeEventListener("offline", sync);
+      window.removeEventListener("online", sync);
+    };
+  }, []);
+
+  if (!offline) return null;
+
+  return (
+    <div className="wrap">
+      <div className="pwa-offline-banner" role="status" data-testid="pwa-offline-banner">
+        <WifiOff size={16} aria-hidden="true" />
+        <div>
+          <strong>{t("p20OfflineBannerTitle")}</strong> — <span>{t("p20OfflineBannerBody")}</span>
+        </div>
+      </div>
+    </div>
   );
 }
 export function ButtonLink({
@@ -307,6 +346,7 @@ export function Footer() {
         <Link href="/packs">{t("p15NavPacks")}</Link>
         <Link href="/deals">{t("p12NavDeals")}</Link>
         <Link href="/economy">{t("navEconomy")}</Link>
+        <Link href="/status">{t("p20StatusNavLabel")}</Link>
         <Link href="/privacy">{t("privacy")}</Link>
         <Link href="/terms">{t("terms")}</Link>
         <LanguageSwitch />

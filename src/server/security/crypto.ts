@@ -20,6 +20,36 @@ export function validateEncryptionKey() {
   );
   return key;
 }
+
+/**
+ * Optional zero-downtime rotation keys (comma-separated 32-byte base64 keys).
+ * Used strictly as decryption fallbacks in `openSecret`; `sealSecret` always uses the active key.
+ */
+export function validatePreviousEncryptionKeys(): Buffer[] {
+  const rawList = (process.env.SECURITY_PREVIOUS_ENCRYPTION_KEYS ?? "").trim();
+  if (!rawList) return [];
+  const entries = rawList
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+  assert(
+    entries.length <= 5,
+    "SECURITY_KEY_INVALID",
+    "At most 5 previous security encryption keys may be configured.",
+    503,
+  );
+  return entries.map((raw) => {
+    const key = Buffer.from(raw, "base64");
+    assert(
+      key.length === 32 && key.toString("base64") === raw,
+      "SECURITY_KEY_INVALID",
+      "Each SECURITY_PREVIOUS_ENCRYPTION_KEYS entry must be a 32-byte base64 key.",
+      503,
+    );
+    return key;
+  });
+}
+
 /** AES-256-GCM authenticates both ciphertext and its record/purpose binding. */
 export function sealSecret(plaintext: string, context: string): string {
   const iv = randomBytes(12),
@@ -41,26 +71,27 @@ export function openSecret(box: string, context: string): string {
     "Encrypted security data is invalid.",
     503,
   );
-  try {
-    const decipher = createDecipheriv(
-      "aes-256-gcm",
-      validateEncryptionKey(),
-      Buffer.from(iv, "base64url"),
-    );
-    decipher.setAAD(Buffer.from(context));
-    decipher.setAuthTag(Buffer.from(tag, "base64url"));
-    return Buffer.concat([
-      decipher.update(Buffer.from(ciphertext, "base64url")),
-      decipher.final(),
-    ]).toString("utf8");
-  } catch (error) {
-    if (error instanceof AppError) throw error;
-    throw new AppError(
-      "INVALID_SECRET_BOX",
-      "Encrypted security data could not be authenticated.",
-      503,
-    );
+  const candidateKeys = [validateEncryptionKey(), ...validatePreviousEncryptionKeys()];
+  const ivBuf = Buffer.from(iv, "base64url");
+  const tagBuf = Buffer.from(tag, "base64url");
+  const cipherBuf = Buffer.from(ciphertext, "base64url");
+  const aadBuf = Buffer.from(context);
+
+  for (const key of candidateKeys) {
+    try {
+      const decipher = createDecipheriv("aes-256-gcm", key, ivBuf);
+      decipher.setAAD(aadBuf);
+      decipher.setAuthTag(tagBuf);
+      return Buffer.concat([decipher.update(cipherBuf), decipher.final()]).toString("utf8");
+    } catch {
+      // Try next rotation key
+    }
   }
+  throw new AppError(
+    "INVALID_SECRET_BOX",
+    "Encrypted security data could not be authenticated.",
+    503,
+  );
 }
 export function equalSecret(a: string, b: string) {
   const left = Buffer.from(a),

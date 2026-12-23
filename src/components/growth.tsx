@@ -10,6 +10,7 @@ import {
   MousePointer2,
   CheckCircle2,
   Layers3,
+  Printer,
   Wallet,
 } from "lucide-react";
 import { useLocale } from "@/i18n/provider";
@@ -656,7 +657,16 @@ export function ReferralsScreen() {
       .reduce((sum, r) => sum + BigInt(r._sum.amountMicros || 0), 0n) ?? 0n;
   return (
     <>
-      <PageTitle title={t("p2Referrals")} description={t("p2ReferralIntro")} />
+      <PageTitle title={t("p2Referrals")} description={t("p2ReferralIntro")}>
+        <button
+          type="button"
+          className="button button-small button-secondary no-print"
+          onClick={() => window.print()}
+          data-testid="referrals-print-btn"
+        >
+          <Printer size={14} aria-hidden="true" /> {t("p20PrintReportBtn")}
+        </button>
+      </PageTitle>
       <div className="stats-grid">
         <Stat label={t("p2ReferralCount")} value={data?.summary.referrals ?? 0} icon={<Users />} />
         <Stat

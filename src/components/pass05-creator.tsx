@@ -12,6 +12,8 @@ import { UgcPreflightChecklistCard } from "./pass17-visual-ux";
 import { InteractiveProfileEmbedConfigurator } from "./pass18-clarity-crypto";
 import { DisputeFourEyesTimeline } from "./pass19-ops-proofs-analytics";
 import { filterDisputes, type DisputeStateFilter } from "@/lib/pass19";
+import type { PayoutCooldownState } from "@/lib/pass20";
+import { PayoutCooldownAlertBanner } from "./pass20-security-status-ux";
 
 interface PayoutItem {
   id: string;
@@ -37,14 +39,17 @@ export function WalletPayoutsAndStatementPanel({
   onPayoutCreated?: () => void;
 }) {
   const { t, locale } = useLocale();
-  const { data, reload } = useResource<{ items: PayoutItem[]; nextCursor: string | null }>(
-    "/payouts",
-  );
+  const { data, reload } = useResource<{
+    items: PayoutItem[];
+    nextCursor: string | null;
+    securityCooldown?: PayoutCooldownState;
+  }>("/payouts");
   const action = useAction();
   const [period, setPeriod] = useState(() => new Date().toISOString().slice(0, 7));
   const [amountEur, setAmountEur] = useState("5.00");
   const [destLabel, setDestLabel] = useState("SEPA");
   const [destAccount, setDestAccount] = useState("");
+  const cooldownActive = Boolean(data?.securityCooldown?.active);
 
   async function submitPayout(e: FormEvent) {
     e.preventDefault();
@@ -82,6 +87,7 @@ export function WalletPayoutsAndStatementPanel({
         </div>
 
         <p className="field-hint">{t("p5PayoutDevNote")}</p>
+        <PayoutCooldownAlertBanner cooldown={data?.securityCooldown} />
 
         <form className="form-grid" onSubmit={submitPayout} style={{ marginTop: 14 }}>
           <label className="field">
@@ -120,7 +126,7 @@ export function WalletPayoutsAndStatementPanel({
             <button
               className="button button-small"
               type="submit"
-              disabled={action.busy || BigInt(availableMinor || "0") < 500n}
+              disabled={action.busy || cooldownActive || BigInt(availableMinor || "0") < 500n}
             >
               {t("p5PayoutSubmit")}
             </button>

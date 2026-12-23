@@ -7,6 +7,7 @@ import { AdvertiserIntegrationsHub, WorkspaceTeamPanel } from "../pass04-adverti
 import { WorkspaceAuditLogPanel } from "../pass10-advertiser-pro";
 import { CampaignShareReportsPanel } from "../pass14-workspace";
 import { MonthlyAccountingZipCard } from "../pass17-visual-ux";
+import { OfflineWebhookHmacSandboxCard } from "../pass20-security-status-ux";
 
 type OpsFocusKey = "all" | "reports" | "webhooks" | "team";
 
@@ -51,6 +52,7 @@ export function AdvertiserOpsTab({
 
       <div className={`adv-ops-focus-group ${show("webhooks") ? "" : "is-hidden-focus"}`}>
         <AdvertiserIntegrationsHub campaigns={campaigns} workspaceId={workspaceId} />
+        <OfflineWebhookHmacSandboxCard />
       </div>
 
       <div className={`adv-ops-focus-group ${show("team") ? "" : "is-hidden-focus"}`}>

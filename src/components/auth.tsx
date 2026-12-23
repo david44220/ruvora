@@ -9,6 +9,7 @@ import { useAction, useResource } from "@/lib/hooks";
 import { type Role, type User } from "@/lib/types";
 import { Brand, LanguageSwitch, Orb, Eyebrow, Notice, Loading } from "./ui";
 import { ProfileForm } from "./profile-editor";
+import { PasskeyLoginButton, SecurePasswordInput } from "./pass20-security-status-ux";
 export { ProfileForm } from "./profile-editor";
 export function AuthPage({
   mode,
@@ -85,18 +86,14 @@ export function AuthPage({
               {t("email")}
               <input name="email" type="email" autoComplete="email" required maxLength={254} />
             </label>
-            <label className="field">
-              {t("password")}
-              <input
-                name="password"
-                type="password"
-                autoComplete={mode === "login" ? "current-password" : "new-password"}
-                minLength={12}
-                maxLength={128}
-                required
-              />
-              {mode === "register" && <span className="field-hint">{t("passwordHint")}</span>}
-            </label>
+            <SecurePasswordInput
+              name="password"
+              label={t("password")}
+              autoComplete={mode === "login" ? "current-password" : "new-password"}
+              showStrength={mode === "register"}
+              hint={mode === "register" ? t("passwordHint") : undefined}
+              testId={mode === "login" ? "login-password-input" : "register-password-input"}
+            />
             {mode === "register" && (
               <fieldset className="role-options">
                 <legend>{t("roleQuestion")}</legend>
@@ -134,6 +131,7 @@ export function AuthPage({
               </p>
             )}
           </form>
+          {mode === "login" && <PasskeyLoginButton />}
           {mode === "login" && (
             <Link className="text-link" href="/forgot-password">
               {t("p2ForgotPassword")}

@@ -49,6 +49,7 @@ import {
 import type { CreatorServiceOffer, SpotlightBanner } from "@/lib/pass13";
 import type { PartnershipAvailability } from "@/lib/pass18";
 import { matchesProfileSearch, shouldShowPublicProfileFilter } from "@/lib/pass19";
+import { buildEventCompareCsv } from "@/lib/pass20";
 import { useToast } from "./toast";
 export interface PublicProfileData {
   entry?: { slug: string; url: string } | null;
@@ -646,11 +647,17 @@ export function PublicProfile({
     </>
   );
 }
-export function EventsPage() {
-  const { t } = useLocale();
+export function EventsPage({
+  initialCompareSlugs = [],
+}: {
+  initialCompareSlugs?: string[];
+} = {}) {
+  const { t, locale } = useLocale();
+  const { showToast } = useToast();
   const result = useResource<{ events: RuvoraEvent[] }>("/events");
   const [filter, setFilter] = useState<EventLifecycleFilter>("ALL");
   const [query, setQuery] = useState("");
+  const [compareSlugs, setCompareSlugs] = useState<string[]>(initialCompareSlugs);
   const allEvents = result.data?.events ?? [];
   const counts: Record<EventLifecycleFilter, number> = {
     ALL: allEvents.length,
@@ -659,6 +666,55 @@ export function EventsPage() {
     ENDED: allEvents.filter((ev) => classifyEventLifecycle(ev) === "ENDED").length,
   };
   const visible = filterEventsByLifecycle(allEvents, filter, query);
+  const comparedEvents = allEvents.filter((ev) => compareSlugs.includes(ev.slug));
+
+  function syncCompareUrl(next: string[]) {
+    if (typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    if (next.length > 0) url.searchParams.set("compare", next.join(","));
+    else url.searchParams.delete("compare");
+    window.history.replaceState(null, "", url.pathname + url.search);
+  }
+
+  function toggleCompare(slug: string) {
+    const next = compareSlugs.includes(slug)
+      ? compareSlugs.filter((s) => s !== slug)
+      : compareSlugs.length >= 3
+        ? compareSlugs
+        : [...compareSlugs, slug];
+    setCompareSlugs(next);
+    syncCompareUrl(next);
+  }
+
+  function clearCompare() {
+    setCompareSlugs([]);
+    syncCompareUrl([]);
+  }
+
+  async function copyCompareLink() {
+    if (typeof window === "undefined" || compareSlugs.length === 0) return;
+    const url = new URL(window.location.href);
+    url.searchParams.set("compare", compareSlugs.join(","));
+    try {
+      await navigator.clipboard.writeText(url.toString());
+      showToast(t("p20EventCompareLinkCopied"), "success");
+    } catch {
+      // Clipboard fallback
+    }
+  }
+
+  function exportCompareCsv() {
+    if (comparedEvents.length === 0) return;
+    const csv = buildEventCompareCsv(comparedEvents, locale === "fr" ? "fr" : "en");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `ruvora-events-compare-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
   return (
     <>
       <PublicNav />
@@ -676,15 +732,112 @@ export function EventsPage() {
               counts={counts}
             />
           )}
+          {comparedEvents.length > 0 && (
+            <section
+              className="panel events-comparator-panel"
+              data-testid="events-comparator-panel"
+            >
+              <div className="panel-header" style={{ flexWrap: "wrap", gap: 10 }}>
+                <h3>
+                  {t("p20EventCompareTitle")} ({comparedEvents.length}/3)
+                </h3>
+                <div className="button-row">
+                  <button
+                    type="button"
+                    className="button button-small button-secondary"
+                    onClick={() => void copyCompareLink()}
+                    data-testid="events-compare-copy-link"
+                  >
+                    <Copy size={13} aria-hidden="true" /> {t("p20EventCompareCopyLink")}
+                  </button>
+                  <button
+                    type="button"
+                    className="button button-small button-secondary"
+                    onClick={exportCompareCsv}
+                    data-testid="events-compare-export-csv"
+                  >
+                    <FileText size={13} aria-hidden="true" /> {t("p20EventCompareExportCsv")}
+                  </button>
+                  <button
+                    type="button"
+                    className="button button-small button-secondary"
+                    onClick={clearCompare}
+                    data-testid="events-compare-clear"
+                  >
+                    <X size={13} aria-hidden="true" /> {t("p20EventCompareClear")}
+                  </button>
+                </div>
+              </div>
+              <div className="table-scroll" style={{ marginTop: 12 }}>
+                <table>
+                  <thead>
+                    <tr>
+                      <th>{t("navEvents")}</th>
+                      <th>{t("p20EventCompareColStatus")}</th>
+                      <th>{t("p20EventCompareColPrize")}</th>
+                      <th>{t("p20EventCompareColParticipants")}</th>
+                      <th>{t("p20EventCompareColTiers")}</th>
+                      <th>{t("p20EventCompareColEnds")}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {comparedEvents.map((ev) => {
+                      const title = ev.localizedContent?.[locale]?.title || ev.title;
+                      const tiers = (ev.configuration?.rewardTiers ?? [])
+                        .map(
+                          (tier) =>
+                            `#${tier.fromRank}-${tier.toRank}: ${(tier.shareBps / 100).toFixed(0)}%`,
+                        )
+                        .join(" · ");
+                      return (
+                        <tr key={ev.id} data-testid={`events-compare-row-${ev.slug}`}>
+                          <td>
+                            <Link className="text-link" href={`/events/${ev.slug}`}>
+                              <strong>{title}</strong>
+                            </Link>
+                          </td>
+                          <td>
+                            <span className="tag">{ev.state}</span>
+                          </td>
+                          <td className="number">
+                            {minorMoney(ev.prizeBudgetMinor || "0", locale)}
+                          </td>
+                          <td className="number">{ev._count?.memberships ?? 0}</td>
+                          <td>{tiers || "—"}</td>
+                          <td>{new Date(ev.endAt).toLocaleDateString(locale)}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
           {result.loading ? (
             <Loading />
           ) : result.error ? (
             <Notice error message={t("unavailable")} />
           ) : visible.length ? (
             <div className="events-grid">
-              {visible.map((e, idx) => (
-                <EventCard key={e.id} event={e} priority={idx === 0} />
-              ))}
+              {visible.map((e, idx) => {
+                const selected = compareSlugs.includes(e.slug);
+                return (
+                  <div key={e.id} className="event-card-compare-wrap">
+                    <EventCard event={e} priority={idx === 0} />
+                    <div className="event-compare-toggle-row">
+                      <button
+                        type="button"
+                        className={`pill-btn ${selected ? "is-active" : ""}`}
+                        onClick={() => toggleCompare(e.slug)}
+                        disabled={!selected && compareSlugs.length >= 3}
+                        data-testid={`event-compare-toggle-${e.slug}`}
+                      >
+                        {t(selected ? "p20EventCompareSelected" : "p20EventCompareAdd")}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           ) : (
             <Empty>{t("noEvents")}</Empty>

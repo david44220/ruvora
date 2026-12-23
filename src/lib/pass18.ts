@@ -170,6 +170,7 @@ export function normalizeSha256Hex(raw: string): string | null {
 export interface ParsedVerifiableArtifact {
   kind:
     | "LEDGER_RECEIPT_V1"
+    | "LEDGER_SOLVENCY_PROOF_V1"
     | "CAMPAIGN_KIT_MANIFEST_V1"
     | "EVENT_SETTLEMENT_PROOF_V1"
     | "EVENT_KIT_MANIFEST_V1"
@@ -221,6 +222,47 @@ export function inspectVerifiableJsonArtifact(rawText: string): ParsedVerifiable
         zeroSumVerified: validEntries && sum === 0n && payload.netSumMinor === "0",
         environmentLabel: payload.environment ?? null,
         summaryLabel: `${payload.kind} · ${payload.transactionId}`,
+      };
+    }
+
+    if (
+      parsed &&
+      typeof parsed === "object" &&
+      parsed.payload &&
+      typeof parsed.payload === "object" &&
+      (parsed.payload as Record<string, unknown>).schema === "ruvora.ledger_solvency_proof.v1"
+    ) {
+      const payload = parsed.payload as Record<string, unknown>;
+      const embedded =
+        typeof parsed.canonicalPayloadSha256 === "string"
+          ? normalizeSha256Hex(parsed.canonicalPayloadSha256)
+          : null;
+      let sum = 0n;
+      let validClasses = false;
+      try {
+        const classes = Array.isArray(payload.accountClasses)
+          ? (payload.accountClasses as { netMinor?: string }[])
+          : [];
+        validClasses = true;
+        for (const cls of classes) {
+          sum += BigInt(String(cls.netMinor ?? "0"));
+        }
+      } catch {
+        validClasses = false;
+      }
+      const zeroSumOk =
+        validClasses &&
+        sum === 0n &&
+        payload.netSumMinor === "0" &&
+        payload.unbalancedTransactions === 0 &&
+        payload.balanced === true;
+      return {
+        kind: "LEDGER_SOLVENCY_PROOF_V1",
+        canonicalTextToHash: canonicalizeJson(payload),
+        embeddedSha256: embedded,
+        zeroSumVerified: zeroSumOk,
+        environmentLabel: typeof payload.environment === "string" ? payload.environment : null,
+        summaryLabel: `Ledger Solvency · ${String(payload.transactionCount ?? 0)} tx`,
       };
     }
 

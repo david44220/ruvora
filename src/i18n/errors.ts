@@ -1,5 +1,13 @@
 import type { Locale } from "./messages";
 const errors: Record<string, [string, string]> = {
+  PAYOUT_SECURITY_COOLDOWN: [
+    "Payouts are temporarily locked for 60 minutes following a recent password change, password reset, or MFA recovery.",
+    "Les retraits sont temporairement verrouillés pendant 60 minutes suite à un changement/réinitialisation de mot de passe ou une récupération MFA récente.",
+  ],
+  PASSKEY_PURPOSE_MISMATCH: [
+    "This passkey challenge cannot be used for this authentication flow. Start again.",
+    "Ce défi Passkey ne correspond pas à ce flux d'authentification. Veuillez réessayer.",
+  ],
   REPORT_NOT_FOUND: [
     "This client campaign report is unavailable, expired, or has been revoked.",
     "Ce rapport de campagne client est indisponible, expiré ou a été révoqué.",

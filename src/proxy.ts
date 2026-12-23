@@ -10,6 +10,7 @@ export function proxy(request: NextRequest) {
   const nonce = btoa(String.fromCharCode(...nonceBytes));
   const isDev = process.env.NODE_ENV !== "production";
   const isEmbed = request.nextUrl.pathname.startsWith("/embed/");
+  const isCrossOriginMedia = isEmbed || request.nextUrl.pathname.startsWith("/share-card/");
 
   const scriptSrc = isDev
     ? `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' 'unsafe-eval'`
@@ -41,7 +42,15 @@ export function proxy(request: NextRequest) {
   response.headers.set("Content-Security-Policy", cspHeader);
   response.headers.set("X-Content-Type-Options", "nosniff");
   response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
-  response.headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  response.headers.set(
+    "Permissions-Policy",
+    "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()",
+  );
+  response.headers.set("Cross-Origin-Opener-Policy", isEmbed ? "unsafe-none" : "same-origin");
+  response.headers.set(
+    "Cross-Origin-Resource-Policy",
+    isCrossOriginMedia ? "cross-origin" : "same-origin",
+  );
   if (!isEmbed) {
     response.headers.set("X-Frame-Options", "DENY");
   }

@@ -11,6 +11,11 @@ import { consumeApproval } from "./security/approvals";
 import { activeRules } from "./rules";
 import { isDevelopment, validateRuntimeEnvironment } from "./environment";
 import { notifyUser } from "./notifications";
+import {
+  CREDENTIAL_CHANGE_AUDIT_ACTIONS,
+  PAYOUT_COOLDOWN_MS,
+  computePayoutCooldownState,
+} from "../lib/pass20";
 
 export const PAYOUT_MIN_MINOR = 500n; // €5.00
 export const PAYOUT_DUAL_APPROVAL_THRESHOLD_MINOR = 10_000n; // €100.00
@@ -46,6 +51,18 @@ export function maskDestination(raw: string): string {
   return `${compact.slice(0, 4)}••••${compact.slice(-4)}`;
 }
 
+async function latestCredentialChangeAudit(userId: string) {
+  return db.auditLog.findFirst({
+    where: {
+      targetId: userId,
+      action: { in: [...CREDENTIAL_CHANGE_AUDIT_ACTIONS] },
+      createdAt: { gt: new Date(Date.now() - PAYOUT_COOLDOWN_MS) },
+    },
+    orderBy: { createdAt: "desc" },
+    select: { action: true, createdAt: true },
+  });
+}
+
 export async function requestPayout(user: User, input: unknown) {
   validateRuntimeEnvironment();
   assert(
@@ -75,7 +92,49 @@ export async function requestPayout(user: User, input: unknown) {
       ? "stripe_connect"
       : "development";
 
+  // Fail-closed Anti-ATO 60-minute payout cooldown after credential change or MFA recovery
+  const recentCredChange = await latestCredentialChangeAudit(user.id);
+  const cooldown = computePayoutCooldownState(recentCredChange);
+  if (cooldown.active) {
+    await db.auditLog.create({
+      data: {
+        actorId: user.id,
+        action: "PAYOUT_COOLDOWN_BLOCKED",
+        targetId: user.id,
+        details: jsonValue({
+          triggerAction: cooldown.triggerAction,
+          remainingMinutes: cooldown.remainingMinutes,
+          endsAtIso: cooldown.endsAtIso,
+        }),
+      },
+    });
+    assert(
+      false,
+      "PAYOUT_SECURITY_COOLDOWN",
+      `Payouts are locked for ${cooldown.remainingMinutes} more minute(s) following a recent security credential change.`,
+      403,
+    );
+  }
+
   return atomic(async (tx) => {
+    // Re-check inside SERIALIZABLE transaction to close any race with concurrent password change
+    const txRecentCred = await tx.auditLog.findFirst({
+      where: {
+        targetId: user.id,
+        action: { in: [...CREDENTIAL_CHANGE_AUDIT_ACTIONS] },
+        createdAt: { gt: new Date(Date.now() - PAYOUT_COOLDOWN_MS) },
+      },
+      orderBy: { createdAt: "desc" },
+      select: { action: true, createdAt: true },
+    });
+    const txCooldown = computePayoutCooldownState(txRecentCred);
+    assert(
+      !txCooldown.active,
+      "PAYOUT_SECURITY_COOLDOWN",
+      "Payouts are temporarily locked following a recent security credential change.",
+      403,
+    );
+
     const existing = await tx.payoutRequest.findUnique({ where: { idempotencyKey: idem } });
     if (existing) {
       assert(
@@ -334,12 +393,16 @@ export async function listPayoutRequests(
   });
   const hasMore = rows.length > limit;
   const page = hasMore ? rows.slice(0, limit) : rows;
+  const securityCooldown = !isAdminScope
+    ? computePayoutCooldownState(await latestCredentialChangeAudit(user.id))
+    : null;
   return {
     items: page.map((item) => ({
       ...serializePayout(item),
       user: item.user,
     })),
     nextCursor: hasMore ? page[page.length - 1]!.id : null,
+    securityCooldown,
   };
 }
 
