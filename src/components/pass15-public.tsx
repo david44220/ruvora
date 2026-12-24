@@ -38,6 +38,7 @@ import {
   FourSystemsSeparationExplorerCard,
   OfflineSha256VerifierCard,
 } from "./pass18-clarity-crypto";
+import { PublicGovernanceChangelogCard } from "./pass21-security-trust-ux";
 import { useToast } from "./toast";
 
 // ============================================================================
@@ -284,7 +285,12 @@ export function PublicEconomyTrustCenter({ metrics }: { metrics: PublicTrustMetr
         {/* Interactive 4-System Separation Explorer (Pass 18) */}
         <FourSystemsSeparationExplorerCard />
 
-        {/* Browser-Only WebCrypto Offline SHA-256 Receipt & Archive Verifier (Pass 18) */}
+        {/* Versioned Public Economic Governance Changelog (Pass 21) */}
+        <section className="wrap" style={{ marginBottom: 28 }}>
+          <PublicGovernanceChangelogCard />
+        </section>
+
+        {/* Browser-Only WebCrypto Offline SHA-256 + Ed25519 Receipt & Archive Verifier */}
         <OfflineSha256VerifierCard />
 
         {/* Structured FAQ */}

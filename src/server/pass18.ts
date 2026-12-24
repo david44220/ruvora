@@ -7,6 +7,7 @@ import { AppError, assert } from "./errors";
 import { getCreatorCampaignEntry } from "./attribution";
 import { generateCampaignBriefPdf } from "./pdf";
 import { resolveAdvertiserWorkspace } from "./workspaces";
+import { signCanonicalPayload } from "./security/ed25519";
 import {
   canonicalizeJson,
   type CanonicalLedgerReceiptPayload,
@@ -36,6 +37,7 @@ export async function exportVerifiableLedgerReceipt(
   body: string;
   filename: string;
   canonicalPayloadSha256: string;
+  ed25519Signature: string;
   rawBodySha256: string;
 }> {
   const entryId = entryIdSchema.parse(rawEntryId);
@@ -132,12 +134,15 @@ export async function exportVerifiableLedgerReceipt(
     entriesSummary,
   };
 
-  const canonicalPayloadSha256 = sha256Hex(canonicalizeJson(payload));
+  const canonical = canonicalizeJson(payload);
+  const canonicalPayloadSha256 = sha256Hex(canonical);
+  const signature = signCanonicalPayload(canonical);
   const envelope: SignedLedgerReceiptEnvelope = {
     payload,
     canonicalPayloadSha256,
+    signature,
     rawFileNotice:
-      "Verify offline at /economy using WebCrypto SHA-256 over canonicalizeJson(payload) and SUM(entriesSummary.signedAmountMinor) == 0.",
+      "Verify offline at /economy using WebCrypto SHA-256 + Ed25519 over canonicalizeJson(payload) and SUM(entriesSummary.signedAmountMinor) == 0.",
   };
 
   const body = JSON.stringify(envelope, null, 2);
@@ -149,6 +154,7 @@ export async function exportVerifiableLedgerReceipt(
     body,
     filename: `ruvora-ledger-receipt-${safeTxSlug}.json`,
     canonicalPayloadSha256,
+    ed25519Signature: signature.signatureBase64Url,
     rawBodySha256,
   };
 }

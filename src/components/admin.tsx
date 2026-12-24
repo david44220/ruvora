@@ -10,6 +10,7 @@ import { useResource } from "@/lib/hooks";
 import { PageTitle, Stat } from "./workspace-ui";
 import { Loading, Notice, Skeleton } from "./ui";
 import { AdminMfaCountdownBanner } from "./pass20-security-status-ux";
+import { StickyContextMiniBar } from "./pass21-security-trust-ux";
 import type { AdminData } from "./admin/types";
 
 const AdminModerationTab = dynamic(
@@ -84,8 +85,17 @@ export function AdminScreen() {
 
   return (
     <>
+      <StickyContextMiniBar
+        title={t("admin")}
+        subtitle={t(tabMeta.find((tab) => tab.key === activeTab)?.labelKey ?? "admin")}
+      />
       <PageTitle title={t("admin")} description={t("adminIntro")} />
-      {sec.data && <AdminMfaCountdownBanner mfaVerifiedAt={currentSession?.mfaVerifiedAt} />}
+      {sec.data && (
+        <AdminMfaCountdownBanner
+          mfaVerifiedAt={currentSession?.mfaVerifiedAt}
+          onLocked={() => void sec.reload()}
+        />
+      )}
       <div className="stats-grid">
         <Stat
           label={t("retained")}

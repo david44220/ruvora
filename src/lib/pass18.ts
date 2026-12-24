@@ -2,6 +2,7 @@ import { z } from "zod";
 import { hasLegalDisclosure } from "./pass16";
 import { computeXpLevelProgress } from "./pass17";
 import { slugifyCollectionTitle } from "./collections";
+import { extractEd25519Signature, type Ed25519SignatureBlock } from "./pass21";
 
 // ============================================================================
 // 1. Creator Partnership Availability Status (Zero-PII Public Editorial Badge)
@@ -141,6 +142,7 @@ export interface CanonicalLedgerReceiptPayload {
 export interface SignedLedgerReceiptEnvelope {
   payload: CanonicalLedgerReceiptPayload;
   canonicalPayloadSha256: string;
+  signature?: Ed25519SignatureBlock;
   rawFileNotice: string;
 }
 
@@ -171,6 +173,9 @@ export interface ParsedVerifiableArtifact {
   kind:
     | "LEDGER_RECEIPT_V1"
     | "LEDGER_SOLVENCY_PROOF_V1"
+    | "BALANCE_ATTESTATION_V1"
+    | "RECEIPTS_BUNDLE_V1"
+    | "GOVERNANCE_CHANGELOG_V1"
     | "CAMPAIGN_KIT_MANIFEST_V1"
     | "EVENT_SETTLEMENT_PROOF_V1"
     | "EVENT_KIT_MANIFEST_V1"
@@ -178,6 +183,7 @@ export interface ParsedVerifiableArtifact {
     | "RAW_BYTES";
   canonicalTextToHash: string | null;
   embeddedSha256: string | null;
+  ed25519Signature?: Ed25519SignatureBlock | null;
   zeroSumVerified: boolean | null;
   reserveConservedVerified?: boolean | null;
   environmentLabel: string | null;
@@ -185,12 +191,15 @@ export interface ParsedVerifiableArtifact {
 }
 
 /**
- * Inspects an uploaded/pasted JSON receipt, settlement proof, GDPR export, or kit manifest so the
- * browser WebCrypto verifier can validate both the cryptographic SHA-256 digest AND accounting invariants.
+ * Inspects an uploaded/pasted JSON receipt, solvency proof, balance attestation, receipts bundle,
+ * governance changelog, settlement proof, GDPR export, or kit manifest so the browser WebCrypto
+ * verifier can validate SHA-256, Ed25519 detached signature AND accounting invariants offline.
  */
 export function inspectVerifiableJsonArtifact(rawText: string): ParsedVerifiableArtifact {
   try {
     const parsed = JSON.parse(rawText) as Record<string, unknown>;
+    const ed25519Signature = extractEd25519Signature(parsed);
+
     if (
       parsed &&
       typeof parsed === "object" &&
@@ -219,6 +228,7 @@ export function inspectVerifiableJsonArtifact(rawText: string): ParsedVerifiable
         kind: "LEDGER_RECEIPT_V1",
         canonicalTextToHash: canonicalizeJson(payload),
         embeddedSha256: embedded,
+        ed25519Signature,
         zeroSumVerified: validEntries && sum === 0n && payload.netSumMinor === "0",
         environmentLabel: payload.environment ?? null,
         summaryLabel: `${payload.kind} · ${payload.transactionId}`,
@@ -260,9 +270,107 @@ export function inspectVerifiableJsonArtifact(rawText: string): ParsedVerifiable
         kind: "LEDGER_SOLVENCY_PROOF_V1",
         canonicalTextToHash: canonicalizeJson(payload),
         embeddedSha256: embedded,
+        ed25519Signature,
         zeroSumVerified: zeroSumOk,
         environmentLabel: typeof payload.environment === "string" ? payload.environment : null,
         summaryLabel: `Ledger Solvency · ${String(payload.transactionCount ?? 0)} tx`,
+      };
+    }
+
+    if (
+      parsed &&
+      typeof parsed === "object" &&
+      parsed.payload &&
+      typeof parsed.payload === "object" &&
+      (parsed.payload as Record<string, unknown>).schema === "ruvora.balance_attestation.v1"
+    ) {
+      const payload = parsed.payload as Record<string, unknown>;
+      const embedded =
+        typeof parsed.canonicalPayloadSha256 === "string"
+          ? normalizeSha256Hex(parsed.canonicalPayloadSha256)
+          : null;
+      const handle =
+        typeof payload.holderHandle === "string" && payload.holderHandle
+          ? `@${payload.holderHandle}`
+          : "holder";
+      return {
+        kind: "BALANCE_ATTESTATION_V1",
+        canonicalTextToHash: canonicalizeJson(payload),
+        embeddedSha256: embedded,
+        ed25519Signature,
+        zeroSumVerified: null,
+        environmentLabel: typeof payload.environment === "string" ? payload.environment : null,
+        summaryLabel: `Balance Attestation · ${handle} (${String(payload.ledgerEntriesCount ?? 0)} entries)`,
+      };
+    }
+
+    if (
+      parsed &&
+      typeof parsed === "object" &&
+      parsed.payload &&
+      typeof parsed.payload === "object" &&
+      (parsed.payload as Record<string, unknown>).schema === "ruvora.receipts_bundle.v1"
+    ) {
+      const payload = parsed.payload as Record<string, unknown>;
+      const embedded =
+        typeof parsed.canonicalPayloadSha256 === "string"
+          ? normalizeSha256Hex(parsed.canonicalPayloadSha256)
+          : null;
+      let allZero = false;
+      try {
+        const receipts = Array.isArray(payload.receipts)
+          ? (payload.receipts as {
+              netSumMinor?: string;
+              actorSignedAmountMinor?: string;
+              entriesCount?: number;
+            }[])
+          : [];
+        let signedSum = 0n;
+        allZero =
+          payload.allTransactionsZeroSum === true && receipts.length === payload.receiptCount;
+        for (const r of receipts) {
+          if (r.netSumMinor !== "0" || Number(r.entriesCount ?? 0) < 2) {
+            allZero = false;
+          }
+          signedSum += BigInt(String(r.actorSignedAmountMinor ?? "0"));
+        }
+        if (signedSum.toString() !== String(payload.netSignedMinor ?? "")) {
+          allZero = false;
+        }
+      } catch {
+        allZero = false;
+      }
+      return {
+        kind: "RECEIPTS_BUNDLE_V1",
+        canonicalTextToHash: canonicalizeJson(payload),
+        embeddedSha256: embedded,
+        ed25519Signature,
+        zeroSumVerified: allZero,
+        environmentLabel: typeof payload.environment === "string" ? payload.environment : null,
+        summaryLabel: `Receipts Bundle · ${String(payload.receiptCount ?? 0)} receipts`,
+      };
+    }
+
+    if (
+      parsed &&
+      typeof parsed === "object" &&
+      parsed.payload &&
+      typeof parsed.payload === "object" &&
+      (parsed.payload as Record<string, unknown>).schema === "ruvora.governance_changelog.v1"
+    ) {
+      const payload = parsed.payload as Record<string, unknown>;
+      const embedded =
+        typeof parsed.canonicalPayloadSha256 === "string"
+          ? normalizeSha256Hex(parsed.canonicalPayloadSha256)
+          : null;
+      return {
+        kind: "GOVERNANCE_CHANGELOG_V1",
+        canonicalTextToHash: canonicalizeJson(payload),
+        embeddedSha256: embedded,
+        ed25519Signature,
+        zeroSumVerified: null,
+        environmentLabel: typeof payload.environment === "string" ? payload.environment : null,
+        summaryLabel: `Governance Changelog · ${String(payload.rulesCount ?? 0)} versions`,
       };
     }
 
@@ -300,6 +408,7 @@ export function inspectVerifiableJsonArtifact(rawText: string): ParsedVerifiable
         kind: "EVENT_SETTLEMENT_PROOF_V1",
         canonicalTextToHash: canonicalizeJson(payload),
         embeddedSha256: embedded,
+        ed25519Signature,
         zeroSumVerified: null,
         reserveConservedVerified: conserved,
         environmentLabel: typeof payload.environment === "string" ? payload.environment : null,
@@ -328,6 +437,7 @@ export function inspectVerifiableJsonArtifact(rawText: string): ParsedVerifiable
         kind: isEventKit ? "EVENT_KIT_MANIFEST_V1" : "CAMPAIGN_KIT_MANIFEST_V1",
         canonicalTextToHash: canonicalizeJson(manifest),
         embeddedSha256: embedded,
+        ed25519Signature,
         zeroSumVerified: null,
         environmentLabel: typeof manifest.environment === "string" ? manifest.environment : null,
         summaryLabel: isEventKit
@@ -368,6 +478,7 @@ export function inspectVerifiableJsonArtifact(rawText: string): ParsedVerifiable
         kind: "GDPR_EXPORT_V2",
         canonicalTextToHash: canonicalizeJson(bodyWithoutIntegrity),
         embeddedSha256: embedded,
+        ed25519Signature,
         zeroSumVerified: null,
         environmentLabel: null,
         summaryLabel:
@@ -382,6 +493,7 @@ export function inspectVerifiableJsonArtifact(rawText: string): ParsedVerifiable
     kind: "RAW_BYTES",
     canonicalTextToHash: null,
     embeddedSha256: null,
+    ed25519Signature: null,
     zeroSumVerified: null,
     environmentLabel: null,
     summaryLabel: null,

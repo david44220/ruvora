@@ -349,6 +349,9 @@ export function Footer() {
         <Link href="/status">{t("p20StatusNavLabel")}</Link>
         <Link href="/privacy">{t("privacy")}</Link>
         <Link href="/terms">{t("terms")}</Link>
+        <a href="/.well-known/security.txt" target="_blank" rel="noreferrer">
+          security.txt
+        </a>
         <LanguageSwitch />
       </div>
       <div className="footer-bottom">

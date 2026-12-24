@@ -1,0 +1,431 @@
+/* ============================================================================
+   Pass 21 — Zero-Trust Security, Ed25519 Seals, Threat Radar, Sticky Mini-Bar,
+   Smart Table Toolbars, Legal Center & Mobile Stacked Table Cards (<= 640px)
+   ============================================================================ */
+
+.inline-flex-gap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.p21-panic-panel {
+  border-color: rgba(235, 98, 98, 0.42);
+  background: linear-gradient(155deg, rgba(235, 98, 98, 0.08), rgba(14, 12, 10, 0.94));
+}
+
+.p21-breaker-banner {
+  border-color: rgba(235, 98, 98, 0.5);
+  background: rgba(235, 98, 98, 0.11);
+}
+
+.p21-radar-stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.p21-segmented {
+  display: inline-flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.p21-radar-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.p21-radar-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(237, 189, 137, 0.16);
+  background: rgba(255, 255, 255, 0.025);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 140ms ease,
+    background 140ms ease,
+    transform 140ms ease;
+}
+
+.p21-radar-tile:hover {
+  border-color: rgba(237, 189, 137, 0.45);
+  background: rgba(237, 189, 137, 0.07);
+}
+
+.p21-radar-tile-alert {
+  border-color: rgba(235, 98, 98, 0.48);
+  background: rgba(235, 98, 98, 0.09);
+}
+
+.p21-radar-label {
+  font-size: 0.78rem;
+  color: var(--muted, #b8afa3);
+  line-height: 1.3;
+}
+
+.p21-radar-value {
+  font-size: 1.4rem;
+  font-weight: 700;
+  color: var(--ink, #f4f0e8);
+}
+
+.p21-panic-user-row {
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(235, 98, 98, 0.3);
+  background: rgba(235, 98, 98, 0.05);
+}
+
+.p21-bundle-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+
+.p21-governance-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+.p21-governance-item {
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(237, 189, 137, 0.16);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+/* Clickable Cryptographic Seal Pill & Modal */
+.p21-seal-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  border: 1px solid rgba(93, 211, 158, 0.42);
+  background: rgba(93, 211, 158, 0.12);
+  color: #8ee8be;
+  font-weight: 600;
+  transition:
+    border-color 140ms ease,
+    background 140ms ease;
+}
+
+.p21-seal-pill:hover {
+  border-color: rgba(237, 189, 137, 0.65);
+  background: rgba(93, 211, 158, 0.2);
+}
+
+.p21-seal-modal {
+  max-width: 560px;
+  width: min(94vw, 560px);
+}
+
+.p21-seal-dl {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+
+.p21-seal-dl dt {
+  font-size: 0.76rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted, #b8afa3);
+}
+
+.p21-seal-dl dd {
+  margin: 4px 0 0;
+  font-size: 0.88rem;
+  color: var(--ink, #f4f0e8);
+}
+
+.p21-wrap-anywhere {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+/* Enriched Legal Center (/privacy & /terms) */
+.p21-legal-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  padding-top: 20px;
+  padding-bottom: 40px;
+}
+
+.p21-legal-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.p21-legal-layout {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.p21-legal-toc {
+  position: sticky;
+  top: 84px;
+  display: grid;
+  gap: 10px;
+}
+
+.p21-legal-toc-list,
+.p21-legal-shortcuts {
+  display: grid;
+  gap: 6px;
+}
+
+.p21-legal-toc-link {
+  font-size: 0.86rem;
+  color: var(--muted, #b8afa3);
+  text-decoration: none;
+  padding: 4px 6px;
+  border-radius: 8px;
+  transition:
+    color 140ms ease,
+    background 140ms ease;
+}
+
+.p21-legal-toc-link:hover {
+  color: var(--accent, #edbd89);
+  background: rgba(237, 189, 137, 0.08);
+}
+
+.p21-divider {
+  border: 0;
+  border-top: 1px solid rgba(237, 189, 137, 0.14);
+  margin: 4px 0;
+}
+
+.p21-legal-article {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.p21-legal-section h2 {
+  font-size: 1.15rem;
+  margin-bottom: 8px;
+}
+
+.p21-legal-section p {
+  line-height: 1.65;
+  color: var(--ink-soft, #d8d0c4);
+}
+
+.p21-legal-section .table-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.p21-legal-section table td,
+.p21-legal-section table th {
+  white-space: normal;
+  vertical-align: top;
+}
+
+/* Sticky Scroll Context Mini-Bar */
+.p21-sticky-minibar {
+  position: sticky;
+  top: 10px;
+  z-index: 35;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 14px;
+  margin-bottom: 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(237, 189, 137, 0.28);
+  background: rgba(14, 12, 10, 0.88);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.36);
+}
+
+.p21-sticky-minibar-left {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+
+.p21-sticky-minibar-left strong {
+  font-size: 0.9rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.p21-sticky-minibar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* Smart Table Toolbar */
+.p21-smart-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+  margin-bottom: 10px;
+}
+
+.p21-smart-search {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 220px;
+  max-width: 360px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(237, 189, 137, 0.2);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.p21-smart-search input {
+  border: 0;
+  background: transparent;
+  padding: 8px 2px;
+  width: 100%;
+  min-width: 0;
+  box-shadow: none;
+}
+
+.p21-smart-search input:focus {
+  outline: none;
+}
+
+.p21-smart-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Passkey inline rename */
+.p21-passkey-rename-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.p21-passkey-rename-row input {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
+/* Harmonized Empty State Polish */
+.empty {
+  border: 1px dashed rgba(237, 189, 137, 0.22);
+  border-radius: 14px;
+  padding: 18px 16px;
+  background: rgba(237, 189, 137, 0.025);
+}
+
+/* Mobile Responsive Stacked Cards (<= 640px) & Legal Layout */
+@media (max-width: 860px) {
+  .p21-legal-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .p21-legal-toc {
+    position: static;
+  }
+}
+
+@media (max-width: 640px) {
+  .panel-header {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .p21-seal-pill {
+    max-width: 100%;
+    white-space: normal;
+  }
+  .p21-sticky-sub {
+    display: none;
+  }
+  .p21-sticky-minibar {
+    padding: 7px 10px;
+    gap: 8px;
+  }
+  .p21-stacked-table thead {
+    display: none;
+  }
+  .p21-stacked-table,
+  .p21-stacked-table tbody,
+  .p21-stacked-table tr,
+  .p21-stacked-table td {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    white-space: normal;
+  }
+  .p21-stacked-table tr {
+    margin-bottom: 10px;
+    padding: 10px 12px;
+    border: 1px solid rgba(237, 189, 137, 0.16);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.02);
+  }
+  .p21-stacked-table td {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 6px 0;
+    border-bottom: 1px solid rgba(237, 189, 137, 0.08);
+    text-align: right;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+  .p21-stacked-table td:last-child {
+    border-bottom: 0;
+  }
+  .p21-stacked-table td::before {
+    content: attr(data-label);
+    font-size: 0.74rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted, #b8afa3);
+    text-align: left;
+    flex-shrink: 0;
+    max-width: 44%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .p21-radar-tile,
+  .p21-seal-pill,
+  .p21-legal-toc-link {
+    transition: none;
+  }
+}

@@ -4,9 +4,15 @@ import { Role, type User } from "@prisma/client";
 import { z } from "zod";
 import { atomic, db, type Tx } from "./db";
 import { AppError, assert } from "./errors";
-import { hashPassword, passwordNeedsRehash, verifyPassword } from "./security/password";
+import {
+  assertPasswordNotCompromised,
+  hashPassword,
+  passwordNeedsRehash,
+  verifyPassword,
+} from "./security/password";
 import { isDevelopment } from "./environment";
 import { userAvatarUrl } from "./avatars";
+import { notifyUser } from "./notifications";
 import { normalizePartnershipAvailability } from "../lib/pass18";
 export const sessionCookieName = () =>
   !isDevelopment() ? "__Host-ruvora_session" : "ruvora_session";
@@ -111,6 +117,7 @@ export async function register(input: unknown, ip?: string) {
   const value = registration.parse(input);
   if (ip) await limitRate("register-ip", ip, 20, 900);
   await limitRate("register", value.email, 5);
+  assertPasswordNotCompromised(value.password, value.email);
   const passwordHash = await hashPassword(value.password);
   return atomic(async (tx) => {
     assert(
@@ -144,9 +151,56 @@ export async function login(input: unknown, ip?: string) {
     user?.passwordHash ?? "scrypt2$32768$8$1$" + "0".repeat(32) + "$" + "0".repeat(128),
   );
   if (!user || !valid || user.suspended || (!isDevelopment() && user.isDemo)) {
+    const emailTargetDigest = tokenDigest(value.email);
     await db.auditLog.create({
-      data: { action: "LOGIN_REJECTED", targetId: tokenDigest(value.email), details: {} },
+      data: { action: "LOGIN_REJECTED", targetId: emailTargetDigest, details: {} },
     });
+    if (user && !user.suspended && (isDevelopment() || !user.isDemo)) {
+      const windowStart = new Date(Date.now() - 15 * 60_000);
+      const recentFailures = await db.auditLog.count({
+        where: {
+          action: "LOGIN_REJECTED",
+          targetId: emailTargetDigest,
+          createdAt: { gte: windowStart },
+        },
+      });
+      if (recentFailures >= 5) {
+        const existingBurst = await db.riskEvent.findFirst({
+          where: {
+            userId: user.id,
+            kind: "LOGIN_BRUTE_FORCE_BURST",
+            createdAt: { gte: windowStart },
+          },
+          select: { id: true },
+        });
+        if (!existingBurst) {
+          await atomic(async (tx) => {
+            await tx.riskEvent.create({
+              data: {
+                userId: user.id,
+                kind: "LOGIN_BRUTE_FORCE_BURST",
+                detail: `${recentFailures} failed login attempts in 15m`,
+              },
+            });
+            await tx.auditLog.create({
+              data: {
+                actorId: user.id,
+                action: "LOGIN_BRUTE_FORCE_BURST",
+                targetId: user.id,
+                details: { failedAttempts15m: recentFailures, windowMinutes: 15 },
+              },
+            });
+            await notifyUser(tx, {
+              userId: user.id,
+              kind: "SECURITY",
+              titleKey: "notifLoginBruteForceBurst",
+              bodyParams: { count: String(recentFailures) },
+              href: "/app/security",
+            });
+          });
+        }
+      }
+    }
     throw new AppError("INVALID_CREDENTIALS", "Email or password is incorrect.", 401);
   }
   const upgradedHash = passwordNeedsRehash(user.passwordHash)
@@ -192,6 +246,7 @@ export async function changePassword(user: User, token: string | undefined, inpu
   );
   await limitRate("password-change", user.id, 6, 900);
   const loaded = await db.user.findUniqueOrThrow({ where: { id: user.id } });
+  assertPasswordNotCompromised(value.newPassword, loaded.email);
   assert(
     await verifyPassword(value.currentPassword, loaded.passwordHash),
     "INVALID_CREDENTIALS",

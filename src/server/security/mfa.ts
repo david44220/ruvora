@@ -477,10 +477,43 @@ const SAFE_PERSONAL_SECURITY_ACTIONS = [
   "PASSKEY_AUTHENTICATED",
   "PASSKEY_LOGIN_SUCCEEDED",
   "PASSKEY_VERIFIED",
+  "PASSKEY_RENAMED",
   "PASSKEY_DELETED",
   "PAYOUT_COOLDOWN_BLOCKED",
+  "PAYOUT_CIRCUIT_BREAKER_BLOCKED",
+  "LOGIN_BRUTE_FORCE_BURST",
+  "MFA_SUDO_LOCKED",
+  "ACCOUNT_PANIC_LOCKED",
+  "ACCOUNT_PANIC_UNLOCKED",
   "GDPR_ACCOUNT_ANONYMIZED",
 ] as const;
+
+/**
+ * Voluntary 1-click Admin/Member Sudo MFA lock: immediately clears `Session.mfaVerifiedAt`
+ * without terminating the underlying login session (principle of least privilege).
+ */
+export async function lockAdminMfaSession(user: User, token: string | undefined) {
+  await limitRate("mfa-sudo-lock", user.id, 20, 900);
+  return atomic(async (tx) => {
+    const session = await liveSession(tx, user, token);
+    const wasElevated = Boolean(session.mfaVerifiedAt);
+    if (wasElevated) {
+      await tx.session.update({
+        where: { id: session.id },
+        data: { mfaVerifiedAt: null },
+      });
+    }
+    await tx.auditLog.create({
+      data: {
+        actorId: user.id,
+        action: "MFA_SUDO_LOCKED",
+        targetId: user.id,
+        details: { sessionId: session.id, wasElevated },
+      },
+    });
+    return { locked: true, wasElevated };
+  });
+}
 
 /**
  * Scoped, sanitized personal security activity log for the currently authenticated user.

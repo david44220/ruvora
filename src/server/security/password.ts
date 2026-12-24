@@ -4,6 +4,8 @@ import {
   timingSafeEqual,
   type ScryptOptions,
 } from "node:crypto";
+import { assert } from "../errors";
+import { checkPasswordDenylist } from "../../lib/pass21";
 
 const SCRYPT_N = 32768;
 const SCRYPT_R = 8;
@@ -78,4 +80,14 @@ export async function verifyPassword(password: string, encoded: string): Promise
     return false;
   const candidate = await deriveScrypt(password, salt);
   return timingSafeEqual(candidate, Buffer.from(hash, "hex"));
+}
+
+export function assertPasswordNotCompromised(password: string, email?: string) {
+  const result = checkPasswordDenylist(password, email);
+  assert(
+    !result.compromised,
+    "WEAK_OR_COMPROMISED_PASSWORD",
+    "This password appears on the compromised or weak password denylist. Choose a stronger unique passphrase.",
+    400,
+  );
 }

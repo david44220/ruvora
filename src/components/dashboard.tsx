@@ -95,6 +95,7 @@ import { ReliabilityAndQuests, WalletCyclePanel } from "./pass04-creator";
 import { EventsFilterStrip } from "./pass14-public";
 import { ActivityOverviewControls, OnboardingChecklistCard } from "./pass15-workspace";
 import { MonthlyAccountingZipCard, XpLevelAvatarRing, usePrivacyEye } from "./pass17-visual-ux";
+import { StickyContextMiniBar, WalletCryptoProofsPanel } from "./pass21-security-trust-ux";
 
 const CreatorInquiriesTab = dynamic(
   () => import("./creator/CreatorInquiriesTab").then((m) => m.CreatorInquiriesTab),
@@ -977,7 +978,7 @@ function WalletScreen({ data, reload }: { data: Dashboard; reload: () => Promise
           <Empty />
         ) : (
           <div className="table-scroll">
-            <table>
+            <table className="p21-stacked-table">
               <thead>
                 <tr>
                   <th>{t("type")}</th>
@@ -988,11 +989,13 @@ function WalletScreen({ data, reload }: { data: Dashboard; reload: () => Promise
               <tbody>
                 {filteredRu.map((ru, i) => (
                   <tr key={`${ru.category}-${ru.state}-${i}`}>
-                    <td>{t(`cat${ru.category}` as MessageKey) || ru.category}</td>
-                    <td>
+                    <td data-label={t("type")}>
+                      {t(`cat${ru.category}` as MessageKey) || ru.category}
+                    </td>
+                    <td data-label={t("status")}>
                       <Status value={ru.state} />
                     </td>
-                    <td>
+                    <td data-label={t("amount")}>
                       {privacyHidden
                         ? "••• RU"
                         : `${ruNumber(ru._sum.amountMicros, locale)} ${t("ruUnit")}`}
@@ -1009,6 +1012,10 @@ function WalletScreen({ data, reload }: { data: Dashboard; reload: () => Promise
 
   return (
     <>
+      <StickyContextMiniBar
+        title={t("rewards")}
+        subtitle={privacyHidden ? "•••,•• €" : minorMoney(data.summary.moneyMinor, locale)}
+      />
       <PageTitle title={t("rewards")} description={t("walletIntro")}>
         <button
           type="button"
@@ -1052,11 +1059,17 @@ function WalletScreen({ data, reload }: { data: Dashboard; reload: () => Promise
       {activeTab === "overview" && (
         <>
           <WalletBreakdownCharts transactions={data.transactions} rewardUnits={data.rewardUnits} />
+          <WalletCryptoProofsPanel />
           {renderLedgerAndRu()}
         </>
       )}
 
-      {activeTab === "ledger" && renderLedgerAndRu()}
+      {activeTab === "ledger" && (
+        <>
+          <WalletCryptoProofsPanel />
+          {renderLedgerAndRu()}
+        </>
+      )}
 
       {activeTab === "payouts" && (
         <>

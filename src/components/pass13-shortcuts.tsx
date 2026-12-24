@@ -82,6 +82,10 @@ export function KeyboardShortcutsController({
           e: "/events",
           v: "/economy#sha256-verifier",
           k: "/app/event-studio",
+          t: "/status",
+          l: "/app/security",
+          y: "/economy",
+          r: "/app/referrals",
         };
         const dest = map[lower];
         if (dest) {
@@ -118,6 +122,10 @@ export function KeyboardShortcutsController({
     { keys: ["G", "E"], label: t("p13ShortcutGoEvents") },
     { keys: ["G", "V"], label: t("p19ShortcutGoVerifier") },
     { keys: ["G", "K"], label: t("p19ShortcutGoEventStudio") },
+    { keys: ["G", "T"], label: t("p21ShortcutGoStatus") },
+    { keys: ["G", "L"], label: t("p21ShortcutGoSecurity") },
+    { keys: ["G", "Y"], label: t("p21ShortcutGoEconomy") },
+    { keys: ["G", "R"], label: t("p21ShortcutGoReferrals") },
   ];
 
   return (

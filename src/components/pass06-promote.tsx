@@ -26,6 +26,7 @@ import {
 } from "@/lib/social-channels";
 import { Empty, Eyebrow, Loading, Notice, Skeleton } from "./ui";
 import { PageTitle, Stat } from "./workspace-ui";
+import { StickyContextMiniBar } from "./pass21-security-trust-ux";
 import type { PromoteHubData, PromoteTab, ReferralFunnelData } from "./promote/types";
 
 export type { ReferralFunnelData };
@@ -339,6 +340,7 @@ export function PromoteHubScreen({ onProfileUpdated }: { onProfileUpdated?: () =
 
   return (
     <div className="promote-stack">
+      <StickyContextMiniBar title={t("p6PromoteTitle")} subtitle={activeTab} />
       <PageTitle title={t("p6PromoteTitle")} description={t("p6PromoteIntro")}>
         <div className="form-actions">
           <button

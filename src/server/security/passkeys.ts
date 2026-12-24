@@ -9,6 +9,7 @@ import type { User } from "@prisma/client";
 import { z } from "zod";
 import { atomic, db, jsonValue } from "../db";
 import { assert } from "../errors";
+import { passkeyRenameSchema } from "../../lib/pass21";
 
 const CHALLENGE_TTL_MS = 5 * 60 * 1000;
 
@@ -398,14 +399,60 @@ export async function listUserPasskeys(user: User) {
     id: r.id,
     label: r.label,
     algorithm: r.algorithm,
+    signCount: Number(r.signCount),
     createdAt: r.createdAt.toISOString(),
     lastUsedAt: r.lastUsedAt?.toISOString() ?? null,
   }));
 }
 
+export async function renameUserPasskey(user: User, passkeyId: string, input: unknown) {
+  const { limitRate } = await import("../auth");
+  const value = passkeyRenameSchema.parse(input);
+  await limitRate("passkey-rename", user.id, 20, 900);
+  const existing = await db.passkeyCredential.findUnique({ where: { id: passkeyId } });
+  assert(existing && existing.userId === user.id, "PASSKEY_NOT_FOUND", "Passkey not found.", 404);
+  const updated = await atomic(async (tx) => {
+    const fresh = await tx.passkeyCredential.findUnique({ where: { id: passkeyId } });
+    assert(fresh && fresh.userId === user.id, "PASSKEY_NOT_FOUND", "Passkey not found.", 404);
+    const saved = await tx.passkeyCredential.update({
+      where: { id: passkeyId },
+      data: { label: value.label },
+    });
+    await tx.auditLog.create({
+      data: {
+        actorId: user.id,
+        action: "PASSKEY_RENAMED",
+        targetId: saved.id,
+        details: { previousLabel: fresh.label, label: saved.label },
+      },
+    });
+    return saved;
+  });
+  return {
+    id: updated.id,
+    label: updated.label,
+    algorithm: updated.algorithm,
+    signCount: Number(updated.signCount),
+    createdAt: updated.createdAt.toISOString(),
+    lastUsedAt: updated.lastUsedAt?.toISOString() ?? null,
+  };
+}
+
 export async function deleteUserPasskey(user: User, passkeyId: string) {
   const existing = await db.passkeyCredential.findUnique({ where: { id: passkeyId } });
   assert(existing && existing.userId === user.id, "PASSKEY_NOT_FOUND", "Passkey not found.", 404);
-  await db.passkeyCredential.delete({ where: { id: passkeyId } });
+  await atomic(async (tx) => {
+    const fresh = await tx.passkeyCredential.findUnique({ where: { id: passkeyId } });
+    assert(fresh && fresh.userId === user.id, "PASSKEY_NOT_FOUND", "Passkey not found.", 404);
+    await tx.passkeyCredential.delete({ where: { id: passkeyId } });
+    await tx.auditLog.create({
+      data: {
+        actorId: user.id,
+        action: "PASSKEY_DELETED",
+        targetId: passkeyId,
+        details: { label: fresh.label },
+      },
+    });
+  });
   return { deleted: true };
 }

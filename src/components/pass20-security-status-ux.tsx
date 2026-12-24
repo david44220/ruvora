@@ -189,6 +189,11 @@ export function SecurePasswordInput({
             </div>
             <strong className="pwd-strength-label">{tierLabel}</strong>
           </div>
+          {strength.denylistFlag && (
+            <p className="pwd-capslock-warning" role="alert" data-testid={`${testId}-denylist`}>
+              <AlertTriangle size={13} aria-hidden="true" /> {t("p21PasswordDenylistWarning")}
+            </p>
+          )}
           <ul className="pwd-rules-list" aria-label={label}>
             <li className={strength.checks.length12 ? "is-ok" : ""}>
               {strength.checks.length12 ? <Check size={11} /> : "•"} {t("p20PwdRule12")}
@@ -295,16 +300,22 @@ export function PasskeyLoginButton() {
 
 export function AdminMfaCountdownBanner({
   mfaVerifiedAt,
+  onLocked,
 }: {
   mfaVerifiedAt: string | null | undefined;
+  onLocked?: () => Promise<void> | void;
 }) {
   const { t } = useLocale();
+  const { showToast } = useToast();
+  const lockAction = useAction();
+  const [locallyLocked, setLocallyLocked] = useState(false);
+
   const freshUntilIso = useMemo(() => {
-    if (!mfaVerifiedAt) return null;
+    if (!mfaVerifiedAt || locallyLocked) return null;
     const ms = new Date(mfaVerifiedAt).getTime();
     if (!Number.isFinite(ms)) return null;
     return new Date(ms + 15 * 60_000).toISOString();
-  }, [mfaVerifiedAt]);
+  }, [mfaVerifiedAt, locallyLocked]);
 
   const [nowMs, setNowMs] = useState(() => Date.now());
   useEffect(() => {
@@ -314,6 +325,15 @@ export function AdminMfaCountdownBanner({
   }, [freshUntilIso]);
 
   const rem = computeMfaWindowRemaining(freshUntilIso, nowMs);
+
+  async function lockSudoNow() {
+    const ok = await lockAction.run(() => api<{ locked: boolean }>("/security/mfa/lock", {}));
+    if (ok?.locked) {
+      setLocallyLocked(true);
+      showToast(t("p21AdminSudoLockedNotice"), "info");
+      await onLocked?.();
+    }
+  }
 
   return (
     <div
@@ -332,9 +352,23 @@ export function AdminMfaCountdownBanner({
             : t("p20AdminMfaExpiredBadge")}
         </span>
       </div>
-      <Link className="button button-small button-secondary" href="/app/security?tab=auth">
-        {t("p2StepUp")}
-      </Link>
+      <div className="form-actions">
+        {rem.active && (
+          <button
+            type="button"
+            className="button button-small button-danger"
+            disabled={lockAction.busy}
+            onClick={() => void lockSudoNow()}
+            data-testid="admin-mfa-sudo-lock-btn"
+          >
+            <Lock size={13} aria-hidden="true" />
+            {t("p21AdminSudoLockBtn")}
+          </button>
+        )}
+        <Link className="button button-small button-secondary" href="/app/security?tab=auth">
+          {t("p2StepUp")}
+        </Link>
+      </div>
     </div>
   );
 }
@@ -522,6 +556,8 @@ export function PublicOperationalStatusPage({ initial }: { initial: PublicOperat
   const { t, locale } = useLocale();
   const [status, setStatus] = useState<PublicOperationalStatus>(initial);
   const [busy, setBusy] = useState(false);
+  const [sealOpen, setSealOpen] = useState(false);
+  const [sealCopied, setSealCopied] = useState(false);
 
   async function refresh() {
     setBusy(true);
@@ -532,6 +568,25 @@ export function PublicOperationalStatusPage({ initial }: { initial: PublicOperat
       // Keep last known snapshot on transient error
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function copyStatusSeal() {
+    const summary = [
+      `Artifact: ${status.schema}`,
+      `SHA-256: ${status.integrity.canonicalPayloadSha256}`,
+      status.integrity.ed25519KeyId ? `Ed25519 Key ID: ${status.integrity.ed25519KeyId}` : null,
+      `Timestamp: ${status.checkedAt}`,
+      "Verify: /economy#sha256-verifier",
+    ]
+      .filter(Boolean)
+      .join("\n");
+    try {
+      await navigator.clipboard.writeText(summary);
+      setSealCopied(true);
+      setTimeout(() => setSealCopied(false), 2400);
+    } catch {
+      // Clipboard blocked
     }
   }
 
@@ -558,6 +613,17 @@ export function PublicOperationalStatusPage({ initial }: { initial: PublicOperat
                 {isOp ? <CheckCircle2 size={14} /> : <AlertTriangle size={14} />}
                 {t(isOp ? "p20StatusOperational" : "p20StatusDegraded")}
               </span>
+              {status.integrity.canonicalPayloadSha256 && (
+                <button
+                  type="button"
+                  className="pill-tag p21-seal-pill"
+                  onClick={() => setSealOpen(true)}
+                  data-testid="status-crypto-seal-btn"
+                >
+                  <CheckCircle2 size={13} aria-hidden="true" />
+                  {t("p21SealPillLabel")}
+                </button>
+              )}
               {status.isDevelopment && (
                 <span className="dev-banner compact">
                   <FlaskConical size={14} /> {t("development")}
@@ -618,6 +684,23 @@ export function PublicOperationalStatusPage({ initial }: { initial: PublicOperat
                 {status.ledger.unbalancedTransactions} err
               </span>
             </article>
+
+            <article className="panel status-kpi-card" data-testid="status-circuit-breaker-card">
+              <div className="status-kpi-head">
+                <Lock size={17} aria-hidden="true" />
+                <span>{t("p21StatusWithdrawalsLabel")}</span>
+              </div>
+              <strong>
+                {t(
+                  status.withdrawalsPaused
+                    ? "p21StatusWithdrawalsPaused"
+                    : "p21StatusWithdrawalsOpen",
+                )}
+              </strong>
+              <span className={`queue-dot ${status.withdrawalsPaused ? "is-crit" : "is-ok"}`}>
+                {status.withdrawalsPaused ? "CIRCUIT BREAKER" : "FAIL-CLOSED"}
+              </span>
+            </article>
           </div>
         </section>
 
@@ -663,7 +746,10 @@ export function PublicOperationalStatusPage({ initial }: { initial: PublicOperat
             </div>
 
             <div className="verifier-digest-row" style={{ marginTop: 18 }}>
-              <span className="field-hint">SHA-256 ({status.schema})</span>
+              <span className="field-hint">
+                SHA-256 ({status.schema})
+                {status.integrity.ed25519KeyId ? ` · Ed25519 ${status.integrity.ed25519KeyId}` : ""}
+              </span>
               <code className="verifier-hash-code" data-testid="status-sha256">
                 {status.integrity.canonicalPayloadSha256}
               </code>
@@ -686,12 +772,104 @@ export function PublicOperationalStatusPage({ initial }: { initial: PublicOperat
               >
                 <ShieldCheck size={14} aria-hidden="true" /> {t("p20StatusSolvencyLink")}
               </a>
+              <a
+                href="/.well-known/ruvora-signing-key.json"
+                className="button button-small button-ghost"
+                target="_blank"
+                rel="noreferrer"
+                data-testid="status-ed25519-key-link"
+              >
+                <KeyRound size={14} aria-hidden="true" /> {t("p21Ed25519PublicKeyLink")}
+              </a>
+              <a
+                href="/.well-known/security.txt"
+                className="button button-small button-ghost"
+                target="_blank"
+                rel="noreferrer"
+                data-testid="status-security-txt-link"
+              >
+                <ShieldAlert size={14} aria-hidden="true" /> {t("p21SecurityTxtLink")}
+              </a>
               <Link href="/economy#sha256-verifier" className="text-link">
                 {t("p20StatusOpenVerifier")} <ArrowUpRight size={14} aria-hidden="true" />
               </Link>
             </div>
           </div>
         </section>
+
+        {sealOpen && (
+          <div
+            className="modal-backdrop"
+            role="presentation"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setSealOpen(false);
+            }}
+          >
+            <div
+              className="modal-card p21-seal-modal"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="status-seal-title"
+              data-testid="crypto-seal-modal"
+            >
+              <div className="panel-header">
+                <h3 id="status-seal-title" className="inline-flex-gap">
+                  <ShieldCheck size={18} aria-hidden="true" /> {t("p21SealModalTitle")}
+                </h3>
+                <button
+                  type="button"
+                  className="button button-ghost button-small"
+                  onClick={() => setSealOpen(false)}
+                  aria-label={t("close")}
+                  data-testid="crypto-seal-modal-close"
+                >
+                  <XCircle size={15} aria-hidden="true" />
+                </button>
+              </div>
+              <p className="panel-description" style={{ marginTop: 8 }}>
+                {t("p21SealModalDesc")}
+              </p>
+              <dl className="p21-seal-dl" style={{ marginTop: 14 }}>
+                <div>
+                  <dt>{t("p21SealSha256Label")}</dt>
+                  <dd className="mono p21-wrap-anywhere">
+                    {status.integrity.canonicalPayloadSha256}
+                  </dd>
+                </div>
+                {status.integrity.ed25519KeyId && (
+                  <div>
+                    <dt>{t("p21Ed25519KeyIdLabel")}</dt>
+                    <dd className="mono">{status.integrity.ed25519KeyId}</dd>
+                  </div>
+                )}
+                <div>
+                  <dt>{t("p21SealCheckedAtLabel")}</dt>
+                  <dd>
+                    {new Date(status.checkedAt).toLocaleString(locale === "fr" ? "fr-FR" : "en-US")}
+                  </dd>
+                </div>
+              </dl>
+              {sealCopied && <Notice message={t("p21SealCopiedNotice")} />}
+              <div className="form-actions" style={{ marginTop: 14 }}>
+                <button
+                  type="button"
+                  className="button button-secondary button-small"
+                  onClick={() => void copyStatusSeal()}
+                  data-testid="crypto-seal-copy-btn"
+                >
+                  {sealCopied ? <Check size={14} /> : <Copy size={14} />} {t("p21SealCopyBtn")}
+                </button>
+                <Link
+                  href="/economy#sha256-verifier"
+                  className="button button-small"
+                  onClick={() => setSealOpen(false)}
+                >
+                  <ShieldCheck size={14} aria-hidden="true" /> {t("p21SealOpenVerifierBtn")}
+                </Link>
+              </div>
+            </div>
+          </div>
+        )}
       </main>
       <Footer />
     </>

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { csvSafeCell, partnershipAvailabilitySchema, type PartnershipAvailability } from "./pass18";
+import { checkPasswordDenylist } from "./pass21";
 import type { CreatorServiceOffer, SpotlightBanner } from "./pass13";
 import type { Activity, RuvoraEvent } from "./types";
 
@@ -14,6 +15,7 @@ export const CREDENTIAL_CHANGE_AUDIT_ACTIONS = [
   "PASSWORD_CHANGED",
   "PASSWORD_CHANGED_OTHER_SESSIONS_REVOKED",
   "PASSWORD_RESET",
+  "PASSWORD_RESET_SESSIONS_REVOKED",
   "MFA_RECOVERED_SESSIONS_REVOKED",
 ] as const;
 
@@ -115,6 +117,7 @@ export type PasswordStrengthTier = "EMPTY" | "WEAK" | "FAIR" | "GOOD" | "STRONG"
 export interface PasswordStrengthReport {
   score: 0 | 1 | 2 | 3 | 4;
   tier: PasswordStrengthTier;
+  denylistFlag: boolean;
   checks: {
     length12: boolean;
     lower: boolean;
@@ -124,7 +127,7 @@ export interface PasswordStrengthReport {
   };
 }
 
-export function evaluatePasswordStrength(raw: string): PasswordStrengthReport {
+export function evaluatePasswordStrength(raw: string, email?: string): PasswordStrengthReport {
   const password = typeof raw === "string" ? raw : "";
   const checks = {
     length12: password.length >= 12,
@@ -134,7 +137,11 @@ export function evaluatePasswordStrength(raw: string): PasswordStrengthReport {
     symbol: /[^A-Za-z0-9]/.test(password),
   };
   if (password.length === 0) {
-    return { score: 0, tier: "EMPTY", checks };
+    return { score: 0, tier: "EMPTY", denylistFlag: false, checks };
+  }
+  const denylist = checkPasswordDenylist(password, email);
+  if (denylist.compromised) {
+    return { score: 1, tier: "WEAK", denylistFlag: true, checks };
   }
   const classes =
     Number(checks.lower) + Number(checks.upper) + Number(checks.digit) + Number(checks.symbol);
@@ -147,7 +154,7 @@ export function evaluatePasswordStrength(raw: string): PasswordStrengthReport {
   const score = rawScore as 1 | 2 | 3 | 4;
   const tier: PasswordStrengthTier =
     score === 4 ? "STRONG" : score === 3 ? "GOOD" : score === 2 ? "FAIR" : "WEAK";
-  return { score, tier, checks };
+  return { score, tier, denylistFlag: false, checks };
 }
 
 // ============================================================================

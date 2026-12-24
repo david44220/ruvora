@@ -16,6 +16,8 @@ import { db } from "./db";
 import { appOrigin, isDevelopment } from "./environment";
 import { assert } from "./errors";
 import { listWorkspaceAuditLogs, resolveAdvertiserWorkspace } from "./workspaces";
+import { signCanonicalPayload } from "./security/ed25519";
+import type { Ed25519SignatureBlock } from "../lib/pass21";
 
 const slugSchema = z
   .string()
@@ -61,9 +63,11 @@ export async function exportEventSettlementProof(
   envelope: {
     payload: CanonicalEventSettlementProofPayload;
     canonicalPayloadSha256: string;
+    signature: Ed25519SignatureBlock;
     verificationTarget: string;
   };
   canonicalPayloadSha256: string;
+  ed25519Signature: string;
   filename: string;
 }> {
   const slug = slugSchema.parse(rawSlug);
@@ -161,14 +165,18 @@ export async function exportEventSettlementProof(
       "Event Points apply strictly to event ranking and never convert to Money, Reward Units, or XP. Development values are simulated.",
   };
 
-  const canonicalPayloadSha256 = sha256Hex(canonicalizeJson(payload));
+  const canonical = canonicalizeJson(payload);
+  const canonicalPayloadSha256 = sha256Hex(canonical);
+  const signature = signCanonicalPayload(canonical);
   return {
     envelope: {
       payload,
       canonicalPayloadSha256,
+      signature,
       verificationTarget: `${appOrigin()}/economy#sha256-verifier`,
     },
     canonicalPayloadSha256,
+    ed25519Signature: signature.signatureBase64Url,
     filename: `ruvora-event-settlement-proof-${event.slug}.json`,
   };
 }

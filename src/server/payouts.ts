@@ -16,6 +16,8 @@ import {
   PAYOUT_COOLDOWN_MS,
   computePayoutCooldownState,
 } from "../lib/pass20";
+import { CIRCUIT_BREAKER_BLOCKED_ACTION } from "../lib/pass21";
+import { getWithdrawalsCircuitBreakerState } from "./pass21";
 
 export const PAYOUT_MIN_MINOR = 500n; // €5.00
 export const PAYOUT_DUAL_APPROVAL_THRESHOLD_MINOR = 10_000n; // €100.00
@@ -92,6 +94,28 @@ export async function requestPayout(user: User, input: unknown) {
       ? "stripe_connect"
       : "development";
 
+  // Fail-closed Global Withdrawals Circuit Breaker
+  const circuitBreaker = await getWithdrawalsCircuitBreakerState();
+  if (circuitBreaker.active) {
+    await db.auditLog.create({
+      data: {
+        actorId: user.id,
+        action: CIRCUIT_BREAKER_BLOCKED_ACTION,
+        targetId: user.id,
+        details: jsonValue({
+          reason: circuitBreaker.reason ?? "Global withdrawals circuit breaker active",
+          updatedAt: circuitBreaker.updatedAt,
+        }),
+      },
+    });
+    assert(
+      false,
+      "PAYOUT_CIRCUIT_BREAKER_ACTIVE",
+      "Withdrawals are temporarily paused by a platform security circuit breaker.",
+      503,
+    );
+  }
+
   // Fail-closed Anti-ATO 60-minute payout cooldown after credential change or MFA recovery
   const recentCredChange = await latestCredentialChangeAudit(user.id);
   const cooldown = computePayoutCooldownState(recentCredChange);
@@ -117,6 +141,15 @@ export async function requestPayout(user: User, input: unknown) {
   }
 
   return atomic(async (tx) => {
+    // Re-check circuit breaker inside SERIALIZABLE transaction
+    const txBreaker = await getWithdrawalsCircuitBreakerState(tx);
+    assert(
+      !txBreaker.active,
+      "PAYOUT_CIRCUIT_BREAKER_ACTIVE",
+      "Withdrawals are temporarily paused by a platform security circuit breaker.",
+      503,
+    );
+
     // Re-check inside SERIALIZABLE transaction to close any race with concurrent password change
     const txRecentCred = await tx.auditLog.findFirst({
       where: {
@@ -396,6 +429,7 @@ export async function listPayoutRequests(
   const securityCooldown = !isAdminScope
     ? computePayoutCooldownState(await latestCredentialChangeAudit(user.id))
     : null;
+  const circuitBreaker = await getWithdrawalsCircuitBreakerState();
   return {
     items: page.map((item) => ({
       ...serializePayout(item),
@@ -403,6 +437,7 @@ export async function listPayoutRequests(
     })),
     nextCursor: hasMore ? page[page.length - 1]!.id : null,
     securityCooldown,
+    circuitBreaker,
   };
 }
 

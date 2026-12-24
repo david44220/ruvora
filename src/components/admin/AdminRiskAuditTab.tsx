@@ -8,6 +8,7 @@ import { useAction } from "@/lib/hooks";
 import { classifyAdminAuditCategory, type AdminAuditCategoryFilter } from "@/lib/pass20";
 import type { User } from "@/lib/types";
 import { Empty, Notice } from "../ui";
+import { AdminZeroTrustThreatRadarCard } from "../pass21-security-trust-ux";
 import type { AdminData } from "./types";
 
 function HoldControl({ user, reload }: { user: User; reload: () => Promise<void> }) {
@@ -116,6 +117,13 @@ export function AdminRiskAuditTab({
 
   return (
     <div className="admin-tab-panel" data-testid="admin-tab-panel-audit">
+      <AdminZeroTrustThreatRadarCard
+        onFilterAuditAction={(actionQuery) => {
+          setAuditQuery(actionQuery);
+          setCategoryFilter("ALL");
+          setFocus("logs");
+        }}
+      />
       <div className="studio-focus-bar" data-testid="admin-audit-focus-bar">
         {(
           [
@@ -211,7 +219,7 @@ export function AdminRiskAuditTab({
             <Empty />
           ) : (
             <div className="table-scroll">
-              <table>
+              <table className="p21-stacked-table">
                 <thead>
                   <tr>
                     <th>{t("activity")}</th>
@@ -221,11 +229,13 @@ export function AdminRiskAuditTab({
                 <tbody>
                   {filteredLogs.slice(0, 40).map((log) => (
                     <tr key={log.id}>
-                      <td>
+                      <td data-label={t("activity")}>
                         <strong>{log.action}</strong>
                         <small>{log.targetId}</small>
                       </td>
-                      <td>{new Date(log.createdAt).toLocaleString(locale)}</td>
+                      <td data-label={t("date")}>
+                        {new Date(log.createdAt).toLocaleString(locale)}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

@@ -6,7 +6,7 @@ import { AppError, assert } from "../errors";
 import { limitRate } from "../auth";
 import { assertDevelopment, isDevelopment } from "../environment";
 import { configuredEmailProvider, type EmailMessage, type EmailProvider } from "../providers/email";
-import { hashPassword } from "./password";
+import { assertPasswordNotCompromised, hashPassword } from "./password";
 import { openSecret, randomToken, sealSecret, secretDigest, validateEncryptionKey } from "./crypto";
 function appUrl(path: string, token?: string) {
   const origin = new URL(process.env.APP_URL ?? "http://localhost:3000");
@@ -152,6 +152,7 @@ export async function redeemPasswordReset(input: unknown) {
     .strict()
     .parse(input);
   await limitRate("password-reset-redeem", secretDigest(value.token), 10);
+  assertPasswordNotCompromised(value.password);
   const passwordHash = await hashPassword(value.password);
   return atomic(async (tx) => {
     const record = await tx.emailSecurityToken.findUnique({
@@ -173,6 +174,7 @@ export async function redeemPasswordReset(input: unknown) {
       "The link is invalid, expired or already used.",
       400,
     );
+    assertPasswordNotCompromised(value.password, user.email);
     const now = new Date();
     await tx.emailSecurityToken.updateMany({
       where: { userId: user.id, purpose: "RESET_PASSWORD", consumedAt: null },
