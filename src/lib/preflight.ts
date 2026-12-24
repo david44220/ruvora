@@ -157,6 +157,21 @@ export function evaluatePreflightChecks(
     });
   }
 
+  const ed25519Raw = (env.SECURITY_ED25519_PRIVATE_KEY ?? "").trim();
+  if (ed25519Raw) {
+    const normalized = ed25519Raw.replace(/\\n/g, "\n");
+    const looksPem =
+      normalized.includes("-----BEGIN PRIVATE KEY-----") &&
+      normalized.includes("-----END PRIVATE KEY-----");
+    checks.push({
+      id: "ed25519_signing_key",
+      status: looksPem ? "PASS" : "FAIL",
+      message: looksPem
+        ? "SECURITY_ED25519_PRIVATE_KEY PEM envelope detected."
+        : "SECURITY_ED25519_PRIVATE_KEY must be a PKCS#8 Ed25519 PEM private key.",
+    });
+  }
+
   // 5. Forbidden development flags & demo secrets outside development
   const devFlagsPresent = [
     env.ALLOW_DEV_SEED === "true" ? "ALLOW_DEV_SEED" : null,

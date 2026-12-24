@@ -3,13 +3,16 @@ import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
+  Check,
   Download,
   Fingerprint,
+  Pencil,
   Scale,
   ShieldAlert,
   ShieldCheck,
   Trash2,
   Wallet,
+  X,
 } from "lucide-react";
 import { api, minorMoney } from "@/lib/api";
 import { useAction, useResource } from "@/lib/hooks";
@@ -22,6 +25,7 @@ interface PasskeyItem {
   id: string;
   label: string;
   algorithm: number;
+  signCount?: number;
   createdAt: string;
   lastUsedAt: string | null;
 }
@@ -47,6 +51,8 @@ export function PasskeysAndGdprPanel() {
   const { data, reload } = useResource<{ items: PasskeyItem[] }>("/security/passkeys");
   const action = useAction();
   const [label, setLabel] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingLabel, setEditingLabel] = useState("");
   const [showAnon, setShowAnon] = useState(false);
   const [password, setPassword] = useState("");
   const [confirmText, setConfirmText] = useState("");
@@ -98,6 +104,20 @@ export function PasskeysAndGdprPanel() {
       });
     }, t("p5PasskeyRegistered"));
     if (ok) void reload();
+  }
+
+  async function savePasskeyRename(id: string) {
+    const clean = editingLabel.trim();
+    if (!clean) return;
+    const ok = await action.run(
+      () => api(`/security/passkeys/${id}`, { label: clean }, "PATCH"),
+      t("p21PasskeyRenamedNotice"),
+    );
+    if (ok) {
+      setEditingId(null);
+      setEditingLabel("");
+      void reload();
+    }
   }
 
   async function removePasskey(id: string) {
@@ -155,21 +175,76 @@ export function PasskeysAndGdprPanel() {
             <Empty>{t("p5PasskeysEmpty")}</Empty>
           ) : (
             <div className="list-stack" style={{ marginTop: 12 }}>
-              {data.items.map((pk) => (
-                <div className="passkey-row" key={pk.id}>
-                  <div className="panel-header">
-                    <strong>{pk.label}</strong>
-                    <button
-                      type="button"
-                      className="button button-secondary button-small"
-                      onClick={() => removePasskey(pk.id)}
-                    >
-                      <Trash2 size={14} aria-hidden="true" /> {t("p5PasskeyDelete")}
-                    </button>
+              {data.items.map((pk) => {
+                const isEditing = editingId === pk.id;
+                const algLabel =
+                  pk.algorithm === -7
+                    ? t("p21PasskeyAlgEs256")
+                    : pk.algorithm === -257
+                      ? t("p21PasskeyAlgRs256")
+                      : `COSE ${pk.algorithm}`;
+                return (
+                  <div className="passkey-row" key={pk.id} data-testid={`passkey-row-${pk.id}`}>
+                    <div className="panel-header">
+                      <strong>{pk.label}</strong>
+                      <div className="form-actions">
+                        <button
+                          type="button"
+                          className="button button-ghost button-small"
+                          onClick={() => {
+                            setEditingId(pk.id);
+                            setEditingLabel(pk.label);
+                          }}
+                          data-testid={`passkey-rename-open-${pk.id}`}
+                        >
+                          <Pencil size={13} aria-hidden="true" /> {t("p21PasskeyRenameBtn")}
+                        </button>
+                        <button
+                          type="button"
+                          className="button button-secondary button-small"
+                          onClick={() => removePasskey(pk.id)}
+                        >
+                          <Trash2 size={14} aria-hidden="true" /> {t("p5PasskeyDelete")}
+                        </button>
+                      </div>
+                    </div>
+                    {isEditing && (
+                      <div className="p21-passkey-rename-row">
+                        <input
+                          value={editingLabel}
+                          onChange={(e) => setEditingLabel(e.target.value)}
+                          maxLength={80}
+                          aria-label={t("p5PasskeyLabel")}
+                          data-testid={`passkey-rename-input-${pk.id}`}
+                        />
+                        <button
+                          type="button"
+                          className="button button-small"
+                          disabled={action.busy || !editingLabel.trim()}
+                          onClick={() => void savePasskeyRename(pk.id)}
+                          data-testid={`passkey-rename-save-${pk.id}`}
+                        >
+                          <Check size={13} aria-hidden="true" /> {t("p21PasskeyRenameSave")}
+                        </button>
+                        <button
+                          type="button"
+                          className="button button-ghost button-small"
+                          onClick={() => {
+                            setEditingId(null);
+                            setEditingLabel("");
+                          }}
+                        >
+                          <X size={13} aria-hidden="true" /> {t("p21PasskeyRenameCancel")}
+                        </button>
+                      </div>
+                    )}
+                    <p className="field-hint">
+                      {algLabel} ·{" "}
+                      {t("p21PasskeySignCount").replace("{count}", String(pk.signCount ?? 0))}
+                    </p>
                   </div>
-                  <p className="field-hint">alg {pk.algorithm}</p>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </section>

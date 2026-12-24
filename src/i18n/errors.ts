@@ -1,5 +1,25 @@
 import type { Locale } from "./messages";
 const errors: Record<string, [string, string]> = {
+  WEAK_OR_COMPROMISED_PASSWORD: [
+    "This password appears on the local compromised or weak password denylist. Choose a stronger unique passphrase.",
+    "Ce mot de passe figure dans la liste noire locale des mots de passe faibles ou compromis. Choisissez une phrase secrète unique et robuste.",
+  ],
+  PAYOUT_CIRCUIT_BREAKER_ACTIVE: [
+    "Withdrawals are temporarily paused by a platform security circuit breaker. Your balances remain safe and intact.",
+    "Les retraits sont temporairement suspendus par un disjoncteur de sécurité global. Vos soldes restent intacts et protégés.",
+  ],
+  ACCOUNT_NOT_LOCKED: [
+    "This account is not currently under an active security lock.",
+    "Ce compte n'est pas actuellement verrouillé.",
+  ],
+  SELF_MODERATION_FORBIDDEN: [
+    "Administrators cannot unlock or moderate their own account.",
+    "Un administrateur ne peut pas déverrouiller ou modérer son propre compte.",
+  ],
+  SECURITY_SIGNING_KEY_INVALID: [
+    "The configured Ed25519 signing key is invalid. Contact the operator.",
+    "La clé de signature Ed25519 configurée est invalide. Contactez l'opérateur.",
+  ],
   PAYOUT_SECURITY_COOLDOWN: [
     "Payouts are temporarily locked for 60 minutes following a recent password change, password reset, or MFA recovery.",
     "Les retraits sont temporairement verrouillés pendant 60 minutes suite à un changement/réinitialisation de mot de passe ou une récupération MFA récente.",

@@ -23,6 +23,7 @@ import {
 import { useLocale } from "@/i18n/provider";
 import type { MessageKey } from "@/i18n/messages";
 import { minorMoney, ruNumber } from "@/lib/api";
+import { verifyEd25519SignatureWebCrypto, type Ed25519VerifyStatus } from "@/lib/pass21";
 import {
   buildProfileEmbedConfig,
   computeEconomicRulesDiff,
@@ -248,6 +249,10 @@ export function OfflineSha256VerifierCard() {
   const [fileName, setFileName] = useState<string | null>(null);
   const [computedSha256, setComputedSha256] = useState<string | null>(null);
   const [expectedInput, setExpectedInput] = useState("");
+  const [ed25519Result, setEd25519Result] = useState<{
+    status: Ed25519VerifyStatus;
+    keyId: string;
+  } | null>(null);
   const [artifactMeta, setArtifactMeta] = useState<{
     kind: string;
     zeroSumVerified: boolean | null;
@@ -260,6 +265,7 @@ export function OfflineSha256VerifierCard() {
     const file = e.target.files?.[0];
     if (!file) return;
     setFileName(file.name);
+    setEd25519Result(null);
     const rawBuffer = await file.arrayBuffer();
     const rawBytes = new Uint8Array(rawBuffer);
 
@@ -273,6 +279,13 @@ export function OfflineSha256VerifierCard() {
         setComputedSha256(hash);
         if (inspected.embeddedSha256) {
           setExpectedInput(inspected.embeddedSha256);
+        }
+        if (inspected.ed25519Signature) {
+          const verified = await verifyEd25519SignatureWebCrypto(
+            inspected.canonicalTextToHash,
+            inspected.ed25519Signature,
+          );
+          setEd25519Result(verified);
         }
         setArtifactMeta({
           kind: inspected.kind,
@@ -300,6 +313,7 @@ export function OfflineSha256VerifierCard() {
     setFileName(null);
     setComputedSha256(null);
     setExpectedInput("");
+    setEd25519Result(null);
     setArtifactMeta(null);
     if (inputRef.current) inputRef.current.value = "";
   }
@@ -393,6 +407,30 @@ export function OfflineSha256VerifierCard() {
                   )}
                 </span>
               )}
+              {artifactMeta?.kind === "BALANCE_ATTESTATION_V1" && (
+                <span
+                  className="pill-tag report-status-active"
+                  data-testid="sha256-balance-attestation-ok"
+                >
+                  <ShieldCheck size={13} /> {t("p21VerifierKindBalanceAttestation")}
+                </span>
+              )}
+              {artifactMeta?.kind === "RECEIPTS_BUNDLE_V1" && (
+                <span
+                  className={`pill-tag ${artifactMeta.zeroSumVerified ? "report-status-active" : "report-status-revoked"}`}
+                  data-testid="sha256-receipts-bundle-ok"
+                >
+                  <ShieldCheck size={13} /> {t("p21VerifierKindReceiptsBundle")}
+                </span>
+              )}
+              {artifactMeta?.kind === "GOVERNANCE_CHANGELOG_V1" && (
+                <span
+                  className="pill-tag report-status-active"
+                  data-testid="sha256-governance-changelog-ok"
+                >
+                  <ShieldCheck size={13} /> {t("p21VerifierKindGovernanceChangelog")}
+                </span>
+              )}
               {hasComparison && (
                 <span
                   className={`pill-tag ${isMatch ? "report-status-active" : "report-status-revoked"}`}
@@ -400,6 +438,33 @@ export function OfflineSha256VerifierCard() {
                 >
                   {isMatch ? <CheckCircle2 size={14} /> : <XCircle size={14} />}
                   {t(isMatch ? "p18VerifierMatchValid" : "p18VerifierMatchInvalid")}
+                </span>
+              )}
+              {ed25519Result && (
+                <span
+                  className={`pill-tag ${
+                    ed25519Result.status === "VERIFIED"
+                      ? "report-status-active"
+                      : ed25519Result.status === "INVALID"
+                        ? "report-status-revoked"
+                        : ""
+                  }`}
+                  data-testid="ed25519-verify-badge"
+                  data-status={ed25519Result.status}
+                >
+                  {ed25519Result.status === "VERIFIED" ? (
+                    <CheckCircle2 size={14} />
+                  ) : (
+                    <XCircle size={14} />
+                  )}
+                  {t(
+                    ed25519Result.status === "VERIFIED"
+                      ? "p21Ed25519VerifiedBadge"
+                      : ed25519Result.status === "INVALID"
+                        ? "p21Ed25519InvalidBadge"
+                        : "p21Ed25519UnsupportedBadge",
+                  )}{" "}
+                  · <span className="mono">{ed25519Result.keyId}</span>
                 </span>
               )}
               <button

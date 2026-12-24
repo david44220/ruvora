@@ -2,6 +2,9 @@ import { createHash } from "node:crypto";
 import { db } from "./db";
 import { appEnvironment, isDevelopment } from "./environment";
 import { canonicalizeJson } from "../lib/pass18";
+import type { Ed25519SignatureBlock } from "../lib/pass21";
+import { signCanonicalPayload } from "./security/ed25519";
+import { getWithdrawalsCircuitBreakerState } from "./pass21";
 
 export interface LedgerAccountClassSummary {
   accountType: string;
@@ -24,13 +27,14 @@ export interface VerifiableLedgerSolvencyProof {
     disclaimer: string;
   };
   canonicalPayloadSha256: string;
+  signature: Ed25519SignatureBlock;
   verificationTarget: string;
 }
 
 /**
  * Exports a public, zero-PII, cryptographically verifiable proof of global
  * zero-sum ledger solvency (`SUM(entries) = 0`, 0 unbalanced transactions)
- * aggregated strictly by `LedgerAccountType`. Generates 0 EUR / 0 RU.
+ * aggregated strictly by `LedgerAccountType`, signed with SHA-256 + Ed25519. Generates 0 EUR / 0 RU.
  */
 export async function exportPublicLedgerSolvencyProof(): Promise<VerifiableLedgerSolvencyProof> {
   const [summaryRows, classRows] = await Promise.all([
@@ -95,10 +99,12 @@ export async function exportPublicLedgerSolvencyProof(): Promise<VerifiableLedge
 
   const canonical = canonicalizeJson(payload);
   const canonicalPayloadSha256 = createHash("sha256").update(canonical, "utf8").digest("hex");
+  const signature = signCanonicalPayload(canonical);
 
   return {
     payload,
     canonicalPayloadSha256,
+    signature,
     verificationTarget: "/economy#sha256-verifier",
   };
 }
@@ -109,6 +115,7 @@ export interface PublicOperationalStatus {
   environment: string;
   isDevelopment: boolean;
   checkedAt: string;
+  withdrawalsPaused: boolean;
   database: {
     connected: boolean;
     migrationsApplied: number;
@@ -128,7 +135,9 @@ export interface PublicOperationalStatus {
   integrity: {
     algorithm: "SHA-256";
     canonicalPayloadSha256: string;
+    ed25519KeyId: string;
   };
+  signature?: Ed25519SignatureBlock;
 }
 
 /**
@@ -140,35 +149,37 @@ export async function getPublicOperationalStatus(): Promise<PublicOperationalSta
   const environment = appEnvironment();
   const devMode = isDevelopment();
 
-  const [ledgerRows, migrationRows, mailGrouped, webhookGrouped] = await Promise.all([
-    db.$queryRaw<[{ net_sum: bigint; tx_count: bigint; unbalanced: bigint }]>`
-      SELECT
-        COALESCE(SUM(e."amountMinor"), 0)::bigint AS net_sum,
-        (SELECT COUNT(*)::bigint FROM "LedgerTransaction") AS tx_count,
-        (
-          SELECT COUNT(*)::bigint FROM (
-            SELECT "transactionId"
-            FROM "LedgerEntry"
-            GROUP BY "transactionId"
-            HAVING SUM("amountMinor") <> 0
-          ) AS bad
-        ) AS unbalanced
-      FROM "LedgerEntry" e
-    `,
-    db.$queryRaw<[{ count: bigint }]>`
-      SELECT COUNT(*)::bigint AS count
-      FROM "_prisma_migrations"
-      WHERE "finished_at" IS NOT NULL AND "rolled_back_at" IS NULL
-    `,
-    db.mailOutbox.groupBy({
-      by: ["status"],
-      _count: { _all: true },
-    }),
-    db.webhookEvent.groupBy({
-      by: ["status"],
-      _count: { _all: true },
-    }),
-  ]);
+  const [ledgerRows, migrationRows, mailGrouped, webhookGrouped, circuitBreaker] =
+    await Promise.all([
+      db.$queryRaw<[{ net_sum: bigint; tx_count: bigint; unbalanced: bigint }]>`
+        SELECT
+          COALESCE(SUM(e."amountMinor"), 0)::bigint AS net_sum,
+          (SELECT COUNT(*)::bigint FROM "LedgerTransaction") AS tx_count,
+          (
+            SELECT COUNT(*)::bigint FROM (
+              SELECT "transactionId"
+              FROM "LedgerEntry"
+              GROUP BY "transactionId"
+              HAVING SUM("amountMinor") <> 0
+            ) AS bad
+          ) AS unbalanced
+        FROM "LedgerEntry" e
+      `,
+      db.$queryRaw<[{ count: bigint }]>`
+        SELECT COUNT(*)::bigint AS count
+        FROM "_prisma_migrations"
+        WHERE "finished_at" IS NOT NULL AND "rolled_back_at" IS NULL
+      `,
+      db.mailOutbox.groupBy({
+        by: ["status"],
+        _count: { _all: true },
+      }),
+      db.webhookEvent.groupBy({
+        by: ["status"],
+        _count: { _all: true },
+      }),
+      getWithdrawalsCircuitBreakerState(),
+    ]);
 
   const ledger = ledgerRows[0] ?? { net_sum: 0n, tx_count: 0n, unbalanced: 0n };
   const migrationsApplied = Number(migrationRows[0]?.count ?? 0n);
@@ -184,7 +195,7 @@ export async function getPublicOperationalStatus(): Promise<PublicOperationalSta
 
   const balanced = ledger.net_sum === 0n && ledger.unbalanced === 0n;
   const status: "OPERATIONAL" | "DEGRADED" =
-    balanced && migrationsApplied > 0 ? "OPERATIONAL" : "DEGRADED";
+    balanced && migrationsApplied > 0 && !circuitBreaker.active ? "OPERATIONAL" : "DEGRADED";
 
   const body = {
     schema: "ruvora.system_status.v1" as const,
@@ -192,6 +203,7 @@ export async function getPublicOperationalStatus(): Promise<PublicOperationalSta
     environment,
     isDevelopment: devMode,
     checkedAt,
+    withdrawalsPaused: circuitBreaker.active,
     database: {
       connected: true,
       migrationsApplied,
@@ -210,15 +222,17 @@ export async function getPublicOperationalStatus(): Promise<PublicOperationalSta
     },
   };
 
-  const canonicalPayloadSha256 = createHash("sha256")
-    .update(canonicalizeJson(body), "utf8")
-    .digest("hex");
+  const canonical = canonicalizeJson(body);
+  const canonicalPayloadSha256 = createHash("sha256").update(canonical, "utf8").digest("hex");
+  const signature = signCanonicalPayload(canonical);
 
   return {
     ...body,
     integrity: {
       algorithm: "SHA-256",
       canonicalPayloadSha256,
+      ed25519KeyId: signature.keyId,
     },
+    signature,
   };
 }

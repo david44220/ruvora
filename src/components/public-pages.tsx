@@ -41,6 +41,7 @@ import { EventMilestoneProgressCard, EventsFilterStrip } from "./pass14-public";
 import { PublicNativeShareButton } from "./pass15-public";
 import { XpLevelAvatarRing } from "./pass17-visual-ux";
 import { PartnershipAvailabilityPill } from "./pass18-clarity-crypto";
+import { EnrichedLegalDocumentPage } from "./pass21-security-trust-ux";
 import {
   classifyEventLifecycle,
   filterEventsByLifecycle,
@@ -1073,21 +1074,7 @@ export function EventPage({ slug, entryUrl }: { slug: string; entryUrl?: string 
   );
 }
 export function LegalPage({ kind }: { kind: "privacy" | "terms" }) {
-  const { t } = useLocale();
-  return (
-    <>
-      <PublicNav />
-      <main className="public-page" id="main">
-        <article className="wrap legal-page">
-          <Eyebrow>{t("brand")}</Eyebrow>
-          <h1>{t(kind === "privacy" ? "privacyTitle" : "termsTitle")}</h1>
-          <p>{t(kind === "privacy" ? "privacyBody" : "termsBody")}</p>
-          <ButtonLink href="/">{t("backHome")}</ButtonLink>
-        </article>
-      </main>
-      <Footer />
-    </>
-  );
+  return <EnrichedLegalDocumentPage kind={kind} />;
 }
 export function NotFoundPage() {
   const { t } = useLocale();

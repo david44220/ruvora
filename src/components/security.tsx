@@ -11,7 +11,13 @@ import { Notice, Loading, Empty, PublicNav, Footer } from "./ui";
 import { PasskeysAndGdprPanel } from "./pass05-security-admin";
 import { SecurityActivityLogPanel, SecurityPostureCard } from "./pass14-workspace";
 import { computeSessionRemaining } from "@/lib/pass17";
+import { filterTableRows } from "@/lib/pass21";
 import { MfaRecoveryRegenPanel, SecurePasswordInput } from "./pass20-security-status-ux";
+import {
+  EmergencyPanicLockPanel,
+  SmartTableToolbar,
+  StickyContextMiniBar,
+} from "./pass21-security-trust-ux";
 interface SecurityData {
   development: boolean;
   emailVerified: boolean;
@@ -93,6 +99,7 @@ export function SecurityScreen() {
   } | null>(null);
   const [recovery, setRecovery] = useState<string[]>([]);
   const [revokeTarget, setRevokeTarget] = useState("");
+  const [sessionsQuery, setSessionsQuery] = useState("");
   const [mail, setMail] = useState<
     | {
         id: string;
@@ -168,8 +175,16 @@ export function SecurityScreen() {
 
   if (state.loading) return <Loading />;
   if (!state.data) return <Notice error message={t("unavailable")} />;
+  const filteredSessions = filterTableRows(state.data.sessions, sessionsQuery, (s) => {
+    const isCur = s.id === state.data!.currentSessionId;
+    return `${isCur ? t("p17SecThisDeviceBadge") : t("p2OtherSession")} ${s.id} ${new Date(s.createdAt).toLocaleString(locale)}`;
+  });
   return (
     <>
+      <StickyContextMiniBar
+        title={t("p2AccountSecurity")}
+        subtitle={`${state.data.sessions.length} · ${state.data.mfaEnabled ? "MFA" : "TOTP"}`}
+      />
       <PageTitle title={t("p2AccountSecurity")} description={t("p2SecurityIntro")} />
       {action.notice && <Notice message={action.notice} error={action.failed} />}
       <SecurityPostureCard
@@ -334,8 +349,17 @@ export function SecurityScreen() {
                 {t("p14SecRevokeOthersBtn")}
               </button>
             </div>
+            {state.data.sessions.length > 0 && (
+              <SmartTableToolbar
+                query={sessionsQuery}
+                onQueryChange={setSessionsQuery}
+                visibleCount={filteredSessions.visible}
+                totalCount={filteredSessions.total}
+                testId="security-sessions-toolbar"
+              />
+            )}
             <div className="compact-list security-sessions-scroll">
-              {state.data.sessions.map((session) => {
+              {filteredSessions.items.map((session) => {
                 const isCurrent = session.id === state.data!.currentSessionId;
                 const rem = computeSessionRemaining(session.expiresAt);
                 const remLabel =
@@ -406,20 +430,23 @@ export function SecurityScreen() {
         )}
       </div>
       {showSec("auth") && (
-        <details className="panel admin-section">
-          <summary>{t("p2MfaRecovery")}</summary>
-          <p className="panel-description">{t("p2RecoveryIntro")}</p>
-          <form className="form-stack" onSubmit={(e) => form(e, "/security/mfa/recover")}>
-            <PasswordField />
-            <label className="field">
-              {t("p2RecoveryCode")}
-              <input name="recoveryCode" autoComplete="off" required />
-            </label>
-            <button className="button button-secondary" disabled={action.busy}>
-              {t("p2MfaRecovery")}
-            </button>
-          </form>
-        </details>
+        <>
+          <details className="panel admin-section">
+            <summary>{t("p2MfaRecovery")}</summary>
+            <p className="panel-description">{t("p2RecoveryIntro")}</p>
+            <form className="form-stack" onSubmit={(e) => form(e, "/security/mfa/recover")}>
+              <PasswordField />
+              <label className="field">
+                {t("p2RecoveryCode")}
+                <input name="recoveryCode" autoComplete="off" required />
+              </label>
+              <button className="button button-secondary" disabled={action.busy}>
+                {t("p2MfaRecovery")}
+              </button>
+            </form>
+          </details>
+          <EmergencyPanicLockPanel />
+        </>
       )}
       {showSec("passkeys") && <PasskeysAndGdprPanel />}
       {showSec("audit") && <SecurityActivityLogPanel refreshKey={activityRefresh} />}

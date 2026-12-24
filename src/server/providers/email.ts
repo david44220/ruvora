@@ -85,6 +85,15 @@ export class ResendEmailProvider implements EmailProvider {
       text = isFr
         ? `${creatorName} (@${creatorHandle}) partage une nouvelle sélection :\n\n${customMessage}${promoLine}\n\nDécouvrir l'offre : ${targetUrl}\n\n${disclosure}\nSe désinscrire en 1 clic : ${unsubscribeUrl}`
         : `${creatorName} (@${creatorHandle}) shared a new pick with you:\n\n${customMessage}${promoLine}\n\nExplore the offer: ${targetUrl}\n\n${disclosure}\nUnsubscribe in 1 click: ${unsubscribeUrl}`;
+    } else if (message.template === "ACCOUNT_PANIC_LOCKED") {
+      subject = isFr
+        ? "ALERTE SÉCURITÉ : Verrouillage d'urgence activé sur votre compte Ruvora"
+        : "SECURITY ALERT: Emergency panic lock activated on your Ruvora account";
+      const statusUrl = message.variables.url ?? "";
+      const lockedAt = message.variables.lockedAt ?? "";
+      text = isFr
+        ? `Bonjour,\n\nUn verrouillage d'urgence (Panic Lock) vient d'être déclenché sur votre compte Ruvora (${lockedAt}).\nToutes vos sessions ont été révoquées et les retraits sont immédiatement gelés.\n\nPour lever ce verrouillage après vérification, contactez l'équipe sécurité ou consultez l'état du service : ${statusUrl}`
+        : `Hello,\n\nAn emergency panic lock was triggered on your Ruvora account (${lockedAt}).\nAll active sessions have been revoked and payouts are immediately frozen.\n\nTo clear this lock after identity verification, contact the security team or view service status: ${statusUrl}`;
     } else {
       subject =
         message.template === "password_reset" || message.template === "RESET_PASSWORD"

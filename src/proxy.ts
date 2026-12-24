@@ -29,6 +29,7 @@ export function proxy(request: NextRequest) {
     "base-uri 'self'",
     "form-action 'self'",
     frameAncestors,
+    "report-to csp-endpoint",
     ...(!isDev ? ["upgrade-insecure-requests"] : []),
   ].join("; ");
 
@@ -40,6 +41,7 @@ export function proxy(request: NextRequest) {
     request: { headers: requestHeaders },
   });
   response.headers.set("Content-Security-Policy", cspHeader);
+  response.headers.set("Reporting-Endpoints", 'csp-endpoint="/api/security/csp-report"');
   response.headers.set("X-Content-Type-Options", "nosniff");
   response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   response.headers.set(

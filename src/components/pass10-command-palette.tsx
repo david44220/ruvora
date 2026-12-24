@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
 import { usePathname, useRouter } from "next/navigation";
 import { ArrowUpRight, Copy, Search, X } from "lucide-react";
 import { useLocale } from "@/i18n/provider";
+import { api } from "@/lib/api";
 import { filterPaletteCommands, type PaletteCommand } from "@/lib/command-palette";
 import { normalizeDensity } from "@/lib/pass14";
 import { pushRecentPaletteId, readRecentPaletteIds } from "@/lib/pass16";
@@ -273,8 +274,52 @@ export function CommandPalette({
           href: "/admin?tab=economy",
           keywords: ["economy", "economie", "rules", "regles", "distribution", "diff"],
         },
+        {
+          id: "action-admin-lock-sudo",
+          section: "action",
+          label: t("p21CmdLockSudoTitle"),
+          subtitle: t("p21CmdLockSudoSubtitle"),
+          href: "/admin",
+          actionId: "LOCK_ADMIN_SUDO",
+          keywords: ["sudo", "mfa", "lock", "verrouiller", "admin", "security"],
+        },
       );
     }
+    list.push(
+      {
+        id: "nav-public-status",
+        section: "nav",
+        label: t("p21CmdStatusTitle"),
+        subtitle: t("p21CmdStatusSubtitle"),
+        href: "/status",
+        keywords: ["status", "statut", "health", "uptime", "circuit breaker", "ledger"],
+      },
+      {
+        id: "nav-legal-privacy",
+        section: "nav",
+        label: t("p21CmdPrivacyTitle"),
+        subtitle: t("p21CmdPrivacySubtitle"),
+        href: "/privacy",
+        keywords: ["privacy", "confidentialite", "gdpr", "rgpd", "retention", "aes"],
+      },
+      {
+        id: "nav-legal-terms",
+        section: "nav",
+        label: t("p21CmdTermsTitle"),
+        subtitle: t("p21CmdTermsSubtitle"),
+        href: "/terms",
+        keywords: ["terms", "conditions", "cgu", "4 systems", "money", "ru", "xp"],
+      },
+      {
+        id: "nav-security-txt",
+        section: "nav",
+        label: t("p21CmdSecurityTxtTitle"),
+        subtitle: t("p21CmdSecurityTxtSubtitle"),
+        href: "/.well-known/security.txt",
+        external: true,
+        keywords: ["security.txt", "rfc9116", "ed25519", "disclosure", "pgp", "signing"],
+      },
+    );
     if (user.handle) {
       list.push(
         {
@@ -576,6 +621,17 @@ export function CommandPalette({
     if (cmd.actionId === "TOGGLE_SIDEBAR") {
       toggleSidebarCollapsedStore();
       showToast(t("p18CmdExecutedToast"), "info");
+      return;
+    }
+    if (cmd.actionId === "LOCK_ADMIN_SUDO") {
+      void api("/security/mfa/lock", {})
+        .then(() => {
+          showToast(t("p21AdminSudoLockedNotice"), "info");
+          router.refresh();
+        })
+        .catch(() => {
+          showToast(t("p18CmdExecutedToast"), "error");
+        });
       return;
     }
     if (cmd.actionId === "DOWNLOAD_MONTHLY_ZIP") {

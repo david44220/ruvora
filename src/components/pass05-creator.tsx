@@ -13,7 +13,9 @@ import { InteractiveProfileEmbedConfigurator } from "./pass18-clarity-crypto";
 import { DisputeFourEyesTimeline } from "./pass19-ops-proofs-analytics";
 import { filterDisputes, type DisputeStateFilter } from "@/lib/pass19";
 import type { PayoutCooldownState } from "@/lib/pass20";
+import { filterTableRows, type WithdrawalsCircuitBreakerState } from "@/lib/pass21";
 import { PayoutCooldownAlertBanner } from "./pass20-security-status-ux";
+import { SmartTableToolbar, WalletCircuitBreakerBanner } from "./pass21-security-trust-ux";
 
 interface PayoutItem {
   id: string;
@@ -43,13 +45,22 @@ export function WalletPayoutsAndStatementPanel({
     items: PayoutItem[];
     nextCursor: string | null;
     securityCooldown?: PayoutCooldownState;
+    circuitBreaker?: WithdrawalsCircuitBreakerState;
   }>("/payouts");
   const action = useAction();
   const [period, setPeriod] = useState(() => new Date().toISOString().slice(0, 7));
   const [amountEur, setAmountEur] = useState("5.00");
   const [destLabel, setDestLabel] = useState("SEPA");
   const [destAccount, setDestAccount] = useState("");
+  const [historyQuery, setHistoryQuery] = useState("");
   const cooldownActive = Boolean(data?.securityCooldown?.active);
+  const breakerActive = Boolean(data?.circuitBreaker?.active);
+  const filteredHistory = filterTableRows(
+    data?.items ?? [],
+    historyQuery,
+    (item) =>
+      `${item.state} ${item.destinationSummary} ${item.provider} ${item.externalReference ?? ""} ${item.reviewReason ?? ""}`,
+  );
 
   async function submitPayout(e: FormEvent) {
     e.preventDefault();
@@ -87,6 +98,7 @@ export function WalletPayoutsAndStatementPanel({
         </div>
 
         <p className="field-hint">{t("p5PayoutDevNote")}</p>
+        <WalletCircuitBreakerBanner breaker={data?.circuitBreaker} />
         <PayoutCooldownAlertBanner cooldown={data?.securityCooldown} />
 
         <form className="form-grid" onSubmit={submitPayout} style={{ marginTop: 14 }}>
@@ -126,7 +138,12 @@ export function WalletPayoutsAndStatementPanel({
             <button
               className="button button-small"
               type="submit"
-              disabled={action.busy || cooldownActive || BigInt(availableMinor || "0") < 500n}
+              disabled={
+                action.busy ||
+                cooldownActive ||
+                breakerActive ||
+                BigInt(availableMinor || "0") < 500n
+              }
             >
               {t("p5PayoutSubmit")}
             </button>
@@ -136,11 +153,20 @@ export function WalletPayoutsAndStatementPanel({
 
         <div style={{ marginTop: 20 }}>
           <h4>{t("p5PayoutHistory")}</h4>
-          {!data?.items?.length ? (
+          {(data?.items?.length ?? 0) > 0 && (
+            <SmartTableToolbar
+              query={historyQuery}
+              onQueryChange={setHistoryQuery}
+              visibleCount={filteredHistory.visible}
+              totalCount={filteredHistory.total}
+              testId="wallet-payout-history-toolbar"
+            />
+          )}
+          {!filteredHistory.items.length ? (
             <Empty>{t("p5PayoutEmpty")}</Empty>
           ) : (
             <div className="list-stack">
-              {data.items.map((item) => (
+              {filteredHistory.items.map((item) => (
                 <div className="payout-row" key={item.id}>
                   <div className="panel-header">
                     <strong>{minorMoney(item.amountMinor, locale)}</strong>

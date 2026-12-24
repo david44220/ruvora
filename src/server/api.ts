@@ -67,6 +67,7 @@ import {
   stepUp,
   recoverMfa,
   regenerateRecoveryCodes,
+  lockAdminMfaSession,
   securityStatus,
   revokeSessions,
   revokeOtherSessions,
@@ -129,6 +130,7 @@ import {
   confirmPasskeyRegistration,
   deleteUserPasskey,
   listUserPasskeys,
+  renameUserPasskey,
   verifyPasskeyAssertion,
 } from "./security/passkeys";
 import { logError, logWarn } from "./logger";
@@ -233,6 +235,15 @@ import { exportPersonalSecurityActivity, listAdminAudienceVerifications } from "
 import { exportVerifiableLedgerReceipt } from "./pass18";
 import { exportEventSettlementProof, exportWorkspaceAuditCsv } from "./pass19";
 import { exportPublicLedgerSolvencyProof, getPublicOperationalStatus } from "./pass20";
+import {
+  adminClearPanicLock,
+  exportPersonalBalanceAttestation,
+  exportPublicGovernanceChangelog,
+  exportWalletReceiptsBundle,
+  getAdminThreatRadar,
+  toggleWithdrawalsCircuitBreaker,
+  triggerAccountPanicLock,
+} from "./pass21";
 export async function readJson(request: Request): Promise<unknown> {
   assert(
     request.headers.get("content-type")?.split(";")[0] === "application/json",
@@ -406,10 +417,34 @@ export async function handleApi(request: NextRequest, path: string[]) {
             "x-content-type-options": "nosniff",
             "cross-origin-resource-policy": "same-origin",
             "x-canonical-payload-sha256": proof.canonicalPayloadSha256,
+            "x-ruvora-signature-ed25519": proof.signature.signatureBase64Url,
             "x-request-id": requestId,
             ...(download
               ? {
                   "content-disposition": `attachment; filename="ruvora-ledger-solvency-proof-${proof.payload.checkedAt.slice(0, 10)}.json"`,
+                }
+              : {}),
+          },
+        });
+      }
+      if (route === "public/economy/governance-changelog") {
+        await limitRate("governance-changelog-ip", ip, 90, 60);
+        const changelog = await exportPublicGovernanceChangelog();
+        const download = request.nextUrl.searchParams.get("download") === "1";
+        return new NextResponse(changelog.body, {
+          status: 200,
+          headers: {
+            "content-type": "application/json; charset=utf-8",
+            "cache-control": "no-store, private",
+            pragma: "no-cache",
+            "x-content-type-options": "nosniff",
+            "cross-origin-resource-policy": "same-origin",
+            "x-canonical-payload-sha256": changelog.canonicalPayloadSha256,
+            "x-ruvora-signature-ed25519": changelog.ed25519Signature,
+            "x-request-id": requestId,
+            ...(download
+              ? {
+                  "content-disposition": `attachment; filename="${changelog.filename}"`,
                 }
               : {}),
           },
@@ -428,6 +463,9 @@ export async function handleApi(request: NextRequest, path: string[]) {
             "x-content-type-options": "nosniff",
             "cross-origin-resource-policy": "same-origin",
             "x-canonical-payload-sha256": statusSnap.integrity.canonicalPayloadSha256,
+            ...(statusSnap.signature?.signatureBase64Url
+              ? { "x-ruvora-signature-ed25519": statusSnap.signature.signatureBase64Url }
+              : {}),
             "x-request-id": requestId,
             ...(download
               ? {
@@ -592,12 +630,69 @@ export async function handleApi(request: NextRequest, path: string[]) {
             "content-type": "application/json; charset=utf-8",
             "content-disposition": `attachment; filename="${receipt.filename}"`,
             "cache-control": "private, no-store",
+            pragma: "no-cache",
             "x-content-type-options": "nosniff",
             "x-content-sha256": receipt.rawBodySha256,
             "x-canonical-payload-sha256": receipt.canonicalPayloadSha256,
+            "x-ruvora-signature-ed25519": receipt.ed25519Signature,
             "x-request-id": requestId,
           },
         });
+      }
+      if (route === "wallet/balance-attestation") {
+        await limitRate("wallet-attestation-ip", ip, 30, 60);
+        const att = await exportPersonalBalanceAttestation(await requireUser());
+        const download = request.nextUrl.searchParams.get("download") === "1";
+        return new NextResponse(att.body, {
+          status: 200,
+          headers: {
+            "content-type": "application/json; charset=utf-8",
+            "cache-control": "private, no-store",
+            pragma: "no-cache",
+            "x-content-type-options": "nosniff",
+            "x-canonical-payload-sha256": att.canonicalPayloadSha256,
+            "x-ruvora-signature-ed25519": att.ed25519Signature,
+            "x-request-id": requestId,
+            ...(download
+              ? { "content-disposition": `attachment; filename="${att.filename}"` }
+              : {}),
+          },
+        });
+      }
+      if (route === "wallet/receipts-bundle") {
+        await limitRate("wallet-receipts-bundle-ip", ip, 20, 60);
+        const sp = request.nextUrl.searchParams;
+        const bundle = await exportWalletReceiptsBundle(await requireUser(), {
+          from: sp.get("from") || undefined,
+          to: sp.get("to") || undefined,
+        });
+        const download = sp.get("download") === "1";
+        return new NextResponse(bundle.body, {
+          status: 200,
+          headers: {
+            "content-type": "application/json; charset=utf-8",
+            "cache-control": "private, no-store",
+            pragma: "no-cache",
+            "x-content-type-options": "nosniff",
+            "x-canonical-payload-sha256": bundle.canonicalPayloadSha256,
+            "x-ruvora-signature-ed25519": bundle.ed25519Signature,
+            "x-request-id": requestId,
+            ...(download
+              ? { "content-disposition": `attachment; filename="${bundle.filename}"` }
+              : {}),
+          },
+        });
+      }
+      if (route === "admin/threat-radar") {
+        const adminUser = await requireUser();
+        if (!isDevelopment()) await requireAdminMfaSession(adminUser, sessionToken);
+        return response(
+          await getAdminThreatRadar(
+            adminUser,
+            request.nextUrl.searchParams.get("window") || undefined,
+          ),
+          requestId,
+        );
       }
       if (route === "admin/audience-verifications") {
         const adminUser = await requireUser();
@@ -893,6 +988,7 @@ export async function handleApi(request: NextRequest, path: string[]) {
             "cache-control": "no-store",
             "x-content-type-options": "nosniff",
             "x-canonical-payload-sha256": proof.canonicalPayloadSha256,
+            "x-ruvora-signature-ed25519": proof.ed25519Signature,
             "x-request-id": requestId,
           },
         });
@@ -1305,6 +1401,25 @@ export async function handleApi(request: NextRequest, path: string[]) {
         path[3] === "delete"
       )
         return response(await deleteUserPasskey(user, path[2]!), requestId);
+      if (
+        path[0] === "security" &&
+        path[1] === "passkeys" &&
+        path.length === 4 &&
+        path[3] === "rename"
+      )
+        return response(await renameUserPasskey(user, path[2]!, input), requestId);
+      if (route === "security/panic-lock") {
+        const result = await triggerAccountPanicLock(user, sessionToken, input);
+        const output = response(result, requestId);
+        output.cookies.set(cookieName, "", {
+          httpOnly: true,
+          secure: !isDevelopment(),
+          sameSite: "lax",
+          path: "/",
+          maxAge: 0,
+        });
+        return output;
+      }
       if (route === "security/email/request")
         return response(await requestEmailVerification(user), requestId);
       if (route === "security/password/change")
@@ -1315,6 +1430,8 @@ export async function handleApi(request: NextRequest, path: string[]) {
         return response(await confirmMfaEnrollment(user, sessionToken, input), requestId);
       if (route === "security/mfa/step-up")
         return response(await stepUp(user, sessionToken, input), requestId);
+      if (route === "security/mfa/lock")
+        return response(await lockAdminMfaSession(user, sessionToken), requestId);
       if (route === "security/mfa/recover")
         return response(await recoverMfa(user, sessionToken, input), requestId);
       if (route === "security/mfa/recovery-codes/regenerate")
@@ -1323,6 +1440,18 @@ export async function handleApi(request: NextRequest, path: string[]) {
         return response(await revokeSessions(user, sessionToken, input), requestId);
       if (route === "security/sessions/revoke-others")
         return response(await revokeOtherSessions(user, sessionToken), requestId);
+      if (route === "admin/circuit-breaker/withdrawals")
+        return response(
+          await toggleWithdrawalsCircuitBreaker(user, sessionToken, input),
+          requestId,
+        );
+      if (
+        path[0] === "admin" &&
+        path[1] === "users" &&
+        path.length === 4 &&
+        path[3] === "clear-panic-lock"
+      )
+        return response(await adminClearPanicLock(user, sessionToken, path[2]!, input), requestId);
       if (route === "admin/approvals")
         return response(await requestApproval(user, sessionToken, input), requestId, 201);
       if (
@@ -1415,6 +1544,13 @@ export async function handleApi(request: NextRequest, path: string[]) {
         return response(await createDistributionPreview(user, input), requestId);
       if (route === "admin/distributions/finalize")
         return response(await commitDistribution(user, input), requestId);
+    }
+    if (request.method === "PATCH") {
+      assertOrigin(request);
+      const input = await readJson(request);
+      const user = await requireUser();
+      if (path[0] === "security" && path[1] === "passkeys" && path.length === 3)
+        return response(await renameUserPasskey(user, path[2]!, input), requestId);
     }
     return response(
       { error: { code: "NOT_FOUND", message: "Endpoint not found." }, requestId },

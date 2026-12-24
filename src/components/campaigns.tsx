@@ -29,6 +29,7 @@ import { CAMPAIGN_TEMPLATES, type CampaignTemplatePreset } from "@/lib/campaign-
 import { filterAndSortOpportunities, type OpportunitySortKey } from "@/lib/pass14";
 import { Notice, Status, Empty, Loading, Skeleton } from "./ui";
 import { PageTitle, Stat } from "./workspace-ui";
+import { StickyContextMiniBar } from "./pass21-security-trust-ux";
 import { TrackedShare } from "./growth";
 import type { ManagedEvent } from "./event-studio";
 import { useDashboard } from "./app-context";
@@ -1173,6 +1174,7 @@ export function AdvertiserScreen({
 
   return (
     <>
+      <StickyContextMiniBar title={t("campaignManager")} subtitle={activeTab} />
       <PageTitle title={t("campaignManager")} description={t("advertiserIntro")}>
         <button
           className="button button-small"

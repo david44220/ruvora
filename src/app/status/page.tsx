@@ -33,6 +33,7 @@ export default async function StatusPage() {
       environment: process.env.RUVORA_ENV || process.env.NODE_ENV || "development",
       isDevelopment: process.env.NODE_ENV !== "production",
       checkedAt: new Date().toISOString(),
+      withdrawalsPaused: false,
       database: { connected: false, migrationsApplied: 0 },
       ledger: {
         balanced: false,
@@ -41,7 +42,7 @@ export default async function StatusPage() {
         unbalancedTransactions: 0,
       },
       queues: { mailPending: 0, mailFailed: 0, webhooksPending: 0, webhooksFailed: 0 },
-      integrity: { algorithm: "SHA-256", canonicalPayloadSha256: "" },
+      integrity: { algorithm: "SHA-256", canonicalPayloadSha256: "", ed25519KeyId: "" },
     };
   }
   return <PublicOperationalStatusPage initial={initial} />;
