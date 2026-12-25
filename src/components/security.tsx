@@ -18,6 +18,7 @@ import {
   SmartTableToolbar,
   StickyContextMiniBar,
 } from "./pass21-security-trust-ux";
+import { Pass22SecurityZeroTrustPanels } from "./pass22-security-merkle-ux";
 interface SecurityData {
   development: boolean;
   emailVerified: boolean;
@@ -333,100 +334,107 @@ export function SecurityScreen() {
                 </button>
               </form>
             </section>
+            <Pass22SecurityZeroTrustPanels section="auth" />
           </>
         )}
         {showSec("sessions") && (
-          <section className="panel" data-testid="security-sessions-panel">
-            <div className="panel-header" style={{ marginBottom: 10 }}>
-              <h3>{t("p2Sessions")}</h3>
-              <button
-                type="button"
-                className="button button-secondary button-small"
-                disabled={action.busy || otherSessionsCount === 0}
-                onClick={() => void revokeOthersQuick()}
-                data-testid="revoke-other-sessions-btn"
-              >
-                {t("p14SecRevokeOthersBtn")}
-              </button>
-            </div>
-            {state.data.sessions.length > 0 && (
-              <SmartTableToolbar
-                query={sessionsQuery}
-                onQueryChange={setSessionsQuery}
-                visibleCount={filteredSessions.visible}
-                totalCount={filteredSessions.total}
-                testId="security-sessions-toolbar"
-              />
-            )}
-            <div className="compact-list security-sessions-scroll">
-              {filteredSessions.items.map((session) => {
-                const isCurrent = session.id === state.data!.currentSessionId;
-                const rem = computeSessionRemaining(session.expiresAt);
-                const remLabel =
-                  rem.daysLeft >= 1
-                    ? t("p17SecExpiresDays").replace("{days}", String(rem.daysLeft))
-                    : t("p17SecExpiresHours").replace("{hours}", String(rem.hoursLeft));
-                return (
-                  <div
-                    key={session.id}
-                    data-testid={isCurrent ? "security-session-current" : undefined}
-                  >
-                    <span
-                      style={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: 8,
-                        flexWrap: "wrap",
-                      }}
-                    >
-                      {isCurrent ? (
-                        <span
-                          className="sec-device-current-pill"
-                          data-testid="security-this-device-badge"
-                        >
-                          {t("p17SecThisDeviceBadge")}
-                        </span>
-                      ) : (
-                        t("p2OtherSession")
-                      )}
-                      {!rem.expired && (
-                        <small className="muted-copy" style={{ fontSize: "0.75rem" }}>
-                          · {remLabel}
-                        </small>
-                      )}
-                    </span>
-                    <time>{new Date(session.createdAt).toLocaleString(locale)}</time>
-                  </div>
-                );
-              })}
-            </div>
-            <form className="form-stack" onSubmit={(e) => form(e, "/security/sessions/revoke")}>
-              {state.data.sessions.length > 1 && (
-                <label className="field">
-                  {t("p2RevokeTarget")}
-                  <select
-                    name="sessionId"
-                    value={revokeTarget}
-                    onChange={(e) => setRevokeTarget(e.target.value)}
-                  >
-                    <option value="">{t("p2AllSessions")}</option>
-                    {state.data.sessions.map((session) => (
-                      <option key={session.id} value={session.id}>
-                        {session.id === state.data!.currentSessionId
-                          ? t("p2CurrentSession")
-                          : t("p2OtherSession")}{" "}
-                        · {new Date(session.createdAt).toLocaleString(locale)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+          <>
+            <section className="panel" data-testid="security-sessions-panel">
+              <div className="panel-header" style={{ marginBottom: 10 }}>
+                <h3>{t("p2Sessions")}</h3>
+                <button
+                  type="button"
+                  className="button button-secondary button-small"
+                  disabled={action.busy || otherSessionsCount === 0}
+                  onClick={() => void revokeOthersQuick()}
+                  data-testid="revoke-other-sessions-btn"
+                >
+                  {t("p14SecRevokeOthersBtn")}
+                </button>
+              </div>
+              {state.data.sessions.length > 0 && (
+                <SmartTableToolbar
+                  query={sessionsQuery}
+                  onQueryChange={setSessionsQuery}
+                  visibleCount={filteredSessions.visible}
+                  totalCount={filteredSessions.total}
+                  testId="security-sessions-toolbar"
+                />
               )}
-              <PasswordField />
-              <button className="button button-secondary button-small" disabled={action.busy}>
-                {t(revokeTarget ? "p2RevokeSelected" : "p2RevokeSessions")}
-              </button>
-            </form>
-          </section>
+              <div className="compact-list security-sessions-scroll">
+                {filteredSessions.items.map((session) => {
+                  const isCurrent = session.id === state.data!.currentSessionId;
+                  const rem = computeSessionRemaining(session.expiresAt);
+                  const remLabel =
+                    rem.daysLeft >= 1
+                      ? t("p17SecExpiresDays").replace("{days}", String(rem.daysLeft))
+                      : t("p17SecExpiresHours").replace("{hours}", String(rem.hoursLeft));
+                  return (
+                    <div
+                      key={session.id}
+                      data-testid={isCurrent ? "security-session-current" : undefined}
+                    >
+                      <span
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: 8,
+                          flexWrap: "wrap",
+                        }}
+                      >
+                        {isCurrent ? (
+                          <span
+                            className="sec-device-current-pill"
+                            data-testid="security-this-device-badge"
+                          >
+                            {t("p17SecThisDeviceBadge")}
+                          </span>
+                        ) : (
+                          t("p2OtherSession")
+                        )}
+                        {!rem.expired && (
+                          <small className="muted-copy" style={{ fontSize: "0.75rem" }}>
+                            · {remLabel}
+                          </small>
+                        )}
+                      </span>
+                      <time>{new Date(session.createdAt).toLocaleString(locale)}</time>
+                    </div>
+                  );
+                })}
+              </div>
+              <form className="form-stack" onSubmit={(e) => form(e, "/security/sessions/revoke")}>
+                {state.data.sessions.length > 1 && (
+                  <label className="field">
+                    {t("p2RevokeTarget")}
+                    <select
+                      name="sessionId"
+                      value={revokeTarget}
+                      onChange={(e) => setRevokeTarget(e.target.value)}
+                    >
+                      <option value="">{t("p2AllSessions")}</option>
+                      {state.data.sessions.map((session) => (
+                        <option key={session.id} value={session.id}>
+                          {session.id === state.data!.currentSessionId
+                            ? t("p2CurrentSession")
+                            : t("p2OtherSession")}{" "}
+                          · {new Date(session.createdAt).toLocaleString(locale)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                <PasswordField />
+                <button className="button button-secondary button-small" disabled={action.busy}>
+                  {t(revokeTarget ? "p2RevokeSelected" : "p2RevokeSessions")}
+                </button>
+              </form>
+            </section>
+            <Pass22SecurityZeroTrustPanels
+              section="sessions"
+              onSessionsChanged={() => void state.reload()}
+            />
+          </>
         )}
       </div>
       {showSec("auth") && (
@@ -449,7 +457,12 @@ export function SecurityScreen() {
         </>
       )}
       {showSec("passkeys") && <PasskeysAndGdprPanel />}
-      {showSec("audit") && <SecurityActivityLogPanel refreshKey={activityRefresh} />}
+      {showSec("audit") && (
+        <>
+          <Pass22SecurityZeroTrustPanels section="audit" />
+          <SecurityActivityLogPanel refreshKey={activityRefresh} />
+        </>
+      )}
       {showSec("audit") && state.data.development && (
         <DevMailbox
           messages={mail}

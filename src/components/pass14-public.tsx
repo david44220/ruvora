@@ -43,6 +43,7 @@ import { AvatarBadge, Empty, Eyebrow, Footer, Orb, PublicNav, Status } from "./u
 import { PublicBrandInquiryBox } from "./pass12-visibility";
 import { PublicRateCardSection, PublicSpotlightBanner } from "./pass13-creator";
 import { CreatorCompareBarAndModal, type ComparableCreatorItem } from "./pass15-public";
+import { ArchivalPrintCartouche, ReadingProgressBar } from "./pass22-a11y-chrome";
 import { XpLevelAvatarRing } from "./pass17-visual-ux";
 import { PartnershipAvailabilityPill } from "./pass18-clarity-crypto";
 import { useToast } from "./toast";
@@ -617,11 +618,13 @@ export function PublicWebMediaKit({
 
   return (
     <>
+      <ReadingProgressBar />
       <div className="no-print">
         <PublicNav />
       </div>
       <main id="main" className="public-page web-mediakit-page" data-testid="web-mediakit-page">
         <article className="wrap web-mediakit-shell">
+          <ArchivalPrintCartouche documentTitle={`${p.displayName} (@${p.handle}) · Media Kit`} />
           <header className="panel web-mediakit-hero">
             <div className="web-mediakit-identity">
               <XpLevelAvatarRing avatarUrl={p.avatarUrl} name={p.displayName} xp={p.xp} size={84} />

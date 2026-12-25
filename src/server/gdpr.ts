@@ -48,6 +48,9 @@ export async function exportUserGdprData(user: User) {
     advertiserTemplates,
     campaignShareReports,
     savedOpportunityFilters,
+    withdrawalGuard,
+    savedPayoutDestinations,
+    watchOnlyViewKeys,
   ] = await Promise.all([
     db.user.findUniqueOrThrow({
       where: { id: user.id },
@@ -83,6 +86,8 @@ export async function exportUserGdprData(user: User) {
         kycStatus: true,
         billingEntityName: true,
         vatNumber: true,
+        maxConcurrentSessions: true,
+        strictUserAgentBinding: true,
         createdAt: true,
       },
     }),
@@ -331,6 +336,45 @@ export async function exportUserGdprData(user: User) {
       orderBy: { createdAt: "desc" },
       take: 20,
     }),
+    db.withdrawalGuard.findUnique({
+      where: { userId: user.id },
+      select: {
+        paused: true,
+        dailyLimitMinor: true,
+        blockedStartHourUtc: true,
+        blockedEndHourUtc: true,
+        allowlistOnly: true,
+        pendingEffectiveAt: true,
+        updatedAt: true,
+      },
+    }),
+    db.savedPayoutDestination.findMany({
+      where: { userId: user.id },
+      select: {
+        id: true,
+        label: true,
+        accountMask: true,
+        quarantineEndsAt: true,
+        revokedAt: true,
+        createdAt: true,
+      },
+      orderBy: { createdAt: "desc" },
+      take: 20,
+    }),
+    db.watchOnlyViewKey.findMany({
+      where: { userId: user.id },
+      select: {
+        id: true,
+        label: true,
+        keyPrefix: true,
+        expiresAt: true,
+        lastUsedAt: true,
+        revokedAt: true,
+        createdAt: true,
+      },
+      orderBy: { createdAt: "desc" },
+      take: 25,
+    }),
   ]);
 
   const rawBody = jsonValue({
@@ -371,6 +415,14 @@ export async function exportUserGdprData(user: User) {
     advertiserTemplates,
     campaignShareReports,
     savedOpportunityFilters,
+    withdrawalGuard: withdrawalGuard
+      ? {
+          ...withdrawalGuard,
+          dailyLimitMinor: withdrawalGuard.dailyLimitMinor?.toString() ?? null,
+        }
+      : null,
+    savedPayoutDestinations,
+    watchOnlyViewKeys,
   }) as Record<string, unknown>;
 
   const canonicalPayloadSha256 = createHash("sha256")
@@ -405,6 +457,8 @@ export async function exportUserGdprData(user: User) {
     advertiserTemplates: advertiserTemplates.length,
     campaignShareReports: campaignShareReports.length,
     savedOpportunityFilters: savedOpportunityFilters.length,
+    savedPayoutDestinations: savedPayoutDestinations.length,
+    watchOnlyViewKeys: watchOnlyViewKeys.length,
   };
 
   return jsonValue({
@@ -479,6 +533,10 @@ export async function anonymizeUserAccount(
     const lockedPasswordHash = await hashPassword(randomBytes(32).toString("hex"));
 
     await tx.session.deleteMany({ where: { userId: user.id } });
+    await tx.passwordHistory.deleteMany({ where: { userId: user.id } });
+    await tx.withdrawalGuard.deleteMany({ where: { userId: user.id } });
+    await tx.savedPayoutDestination.deleteMany({ where: { userId: user.id } });
+    await tx.watchOnlyViewKey.deleteMany({ where: { userId: user.id } });
     await tx.passkeyCredential.deleteMany({ where: { userId: user.id } });
     await tx.passkeyChallenge.deleteMany({ where: { userId: user.id } });
     await tx.creatorShowcaseItem.deleteMany({ where: { creatorId: user.id } });
@@ -533,6 +591,9 @@ export async function anonymizeUserAccount(
         lastWeeklyDigestAt: null,
         autoMonetize: false,
         audienceVerifyCode: null,
+        antiPhishingCiphertext: null,
+        maxConcurrentSessions: null,
+        strictUserAgentBinding: false,
         suspended: true,
         anonymizedAt: new Date(),
       },

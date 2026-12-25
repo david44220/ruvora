@@ -13,7 +13,9 @@ export interface PaletteCommand {
     | "TOGGLE_DENSITY"
     | "TOGGLE_SIDEBAR"
     | "DOWNLOAD_MONTHLY_ZIP"
-    | "LOCK_ADMIN_SUDO";
+    | "LOCK_ADMIN_SUDO"
+    | "TOGGLE_HIGH_CONTRAST"
+    | "TOGGLE_FONT_SCALE";
   copyValue?: string;
   external?: boolean;
 }

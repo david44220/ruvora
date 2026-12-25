@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { useLocale } from "@/i18n/provider";
 import { type MessageKey } from "@/i18n/messages";
+import { AccessibilityToggles } from "./pass22-a11y-chrome";
 export function Brand({ compact = false }: { compact?: boolean }) {
   const { t } = useLocale();
   return (
@@ -137,6 +138,33 @@ export function PublicNav() {
                 <span>{t("p20StatusNavLabel")}</span>
                 <ArrowUpRight size={13} aria-hidden="true" />
               </Link>
+              <Link
+                className="nav-discover-item"
+                role="menuitem"
+                onClick={closeMenus}
+                href="/guide"
+              >
+                <span>{t("p22GuideNavLabel")}</span>
+                <ArrowUpRight size={13} aria-hidden="true" />
+              </Link>
+              <Link
+                className="nav-discover-item"
+                role="menuitem"
+                onClick={closeMenus}
+                href="/verify-receipt"
+              >
+                <span>{t("p22VerifyNavLabel")}</span>
+                <ArrowUpRight size={13} aria-hidden="true" />
+              </Link>
+              <Link
+                className="nav-discover-item"
+                role="menuitem"
+                onClick={closeMenus}
+                href="/audit-view"
+              >
+                <span>{t("p22NavAuditView")}</span>
+                <ArrowUpRight size={13} aria-hidden="true" />
+              </Link>
             </div>
           </div>
           <Link onClick={closeMenus} href="/events">
@@ -145,8 +173,12 @@ export function PublicNav() {
           <Link onClick={closeMenus} href="/economy">
             {t("navEconomy")}
           </Link>
+          <div className="p22-mobile-nav-a11y">
+            <AccessibilityToggles />
+          </div>
         </nav>
         <div className="nav-actions">
+          <AccessibilityToggles compact />
           <LanguageSwitch />
           <Link className="login-link" href="/login">
             {t("login")}
@@ -346,6 +378,9 @@ export function Footer() {
         <Link href="/packs">{t("p15NavPacks")}</Link>
         <Link href="/deals">{t("p12NavDeals")}</Link>
         <Link href="/economy">{t("navEconomy")}</Link>
+        <Link href="/guide">{t("p22GuideNavLabel")}</Link>
+        <Link href="/verify-receipt">{t("p22VerifyNavLabel")}</Link>
+        <Link href="/audit-view">{t("p22NavAuditView")}</Link>
         <Link href="/status">{t("p20StatusNavLabel")}</Link>
         <Link href="/privacy">{t("privacy")}</Link>
         <Link href="/terms">{t("terms")}</Link>

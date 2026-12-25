@@ -18,6 +18,7 @@ import {
 } from "../lib/pass20";
 import { CIRCUIT_BREAKER_BLOCKED_ACTION } from "../lib/pass21";
 import { getWithdrawalsCircuitBreakerState } from "./pass21";
+import { checkWithdrawalGuardForPayout } from "./pass22";
 
 export const PAYOUT_MIN_MINOR = 500n; // €5.00
 export const PAYOUT_DUAL_APPROVAL_THRESHOLD_MINOR = 10_000n; // €100.00
@@ -140,6 +141,32 @@ export async function requestPayout(user: User, input: unknown) {
     );
   }
 
+  // Fail-closed Personal Withdrawal Guard & Destination Allowlist + 24h Quarantine
+  const preGuard = await checkWithdrawalGuardForPayout(
+    db,
+    user.id,
+    value.amountMinor,
+    value.destinationAccount,
+  );
+  if (!preGuard.allowed) {
+    await db.auditLog.create({
+      data: {
+        actorId: user.id,
+        action: "PAYOUT_PERSONAL_GUARD_BLOCKED",
+        targetId: user.id,
+        details: jsonValue({
+          reason: preGuard.reason,
+          amountMinor: value.amountMinor.toString(),
+        }),
+      },
+    });
+    const code =
+      preGuard.reason === "DESTINATION_QUARANTINED"
+        ? "PAYOUT_DESTINATION_QUARANTINED"
+        : "PAYOUT_PERSONAL_GUARD_BLOCKED";
+    assert(false, code, preGuard.detail, 403);
+  }
+
   return atomic(async (tx) => {
     // Re-check circuit breaker inside SERIALIZABLE transaction
     const txBreaker = await getWithdrawalsCircuitBreakerState(tx);
@@ -167,6 +194,21 @@ export async function requestPayout(user: User, input: unknown) {
       "Payouts are temporarily locked following a recent security credential change.",
       403,
     );
+
+    // Re-check personal withdrawal guard + daily limit + destination quarantine inside SERIALIZABLE tx
+    const txGuard = await checkWithdrawalGuardForPayout(
+      tx,
+      user.id,
+      value.amountMinor,
+      value.destinationAccount,
+    );
+    if (!txGuard.allowed) {
+      const code =
+        txGuard.reason === "DESTINATION_QUARANTINED"
+          ? "PAYOUT_DESTINATION_QUARANTINED"
+          : "PAYOUT_PERSONAL_GUARD_BLOCKED";
+      assert(false, code, txGuard.detail, 403);
+    }
 
     const existing = await tx.payoutRequest.findUnique({ where: { idempotencyKey: idem } });
     if (existing) {

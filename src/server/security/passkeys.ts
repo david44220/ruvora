@@ -353,9 +353,10 @@ export async function verifyPasskeyAssertion(
  * Enforces IP rate limiting, demo-production isolation, signCount clone detection,
  * and creates a fresh SHA-256 hashed Session (admin MFA step-up still requires TOTP).
  */
-export async function completePasskeyLogin(input: unknown, ip: string) {
+export async function completePasskeyLogin(input: unknown, ip: string, userAgent?: string | null) {
   const { limitRate, publicUser, tokenDigest } = await import("../auth");
   const { isDevelopment } = await import("../environment");
+  const { enforceSessionConcurrencyFifo, userAgentDigest } = await import("./pass22-primitives");
   await limitRate("passkey-login", ip, 15, 900);
   const verified = await verifyPasskeyAssertion(input, { expectedPurpose: "LOGIN" });
   assert(
@@ -367,14 +368,22 @@ export async function completePasskeyLogin(input: unknown, ip: string) {
   return atomic(async (tx) => {
     const token = randomBytes(32).toString("base64url");
     const expiresAt = new Date(Date.now() + 7 * 86_400_000);
+    const sessionId = randomUUID();
     await tx.session.create({
       data: {
-        id: randomUUID(),
+        id: sessionId,
         userId: verified.user.id,
         tokenHash: tokenDigest(token),
         expiresAt,
+        userAgentHash: userAgentDigest(userAgent),
       },
     });
+    await enforceSessionConcurrencyFifo(
+      tx,
+      verified.user.id,
+      verified.user.maxConcurrentSessions,
+      sessionId,
+    );
     await tx.auditLog.create({
       data: {
         actorId: verified.user.id,

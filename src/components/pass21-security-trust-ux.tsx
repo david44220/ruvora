@@ -32,6 +32,7 @@ import type {
   WithdrawalsCircuitBreakerState,
 } from "@/lib/pass21";
 import { SecurePasswordInput } from "./pass20-security-status-ux";
+import { ArchivalPrintCartouche, ReadingProgressBar } from "./pass22-a11y-chrome";
 import { ButtonLink, Empty, Eyebrow, Footer, Notice, PublicNav } from "./ui";
 
 // ============================================================================
@@ -874,9 +875,11 @@ export function EnrichedLegalDocumentPage({ kind }: { kind: "privacy" | "terms" 
 
   return (
     <>
+      <ReadingProgressBar />
       <PublicNav />
       <main className="public-page" id="main" data-testid={`legal-page-${kind}`}>
         <div className="wrap p21-legal-shell">
+          <ArchivalPrintCartouche documentTitle={t(isPrivacy ? "privacyTitle" : "termsTitle")} />
           <header className="p21-legal-header">
             <div>
               <Eyebrow>{t("brand")}</Eyebrow>

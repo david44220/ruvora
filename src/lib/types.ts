@@ -221,6 +221,16 @@ export interface CreatorGoalProgress {
   canClaimMilestone: boolean;
 }
 export interface CockpitSummary {
+  healthStrip?: {
+    securityPostureScore: number;
+    securityPostureGrade: "EXCELLENT" | "GOOD" | "FAIR" | "LOW";
+    linkHealthScore: number;
+    linkHealthTier: "EXCELLENT" | "GOOD" | "NEEDS_ATTENTION";
+    withdrawalGuardActive: boolean;
+    withdrawalGuardPaused: boolean;
+    withdrawalGuardPendingRelaxation: boolean;
+    ledgerZeroSumBalanced: boolean;
+  };
   checklist: {
     hasProfileAndAvatar: boolean;
     hasVerifiedAudience: boolean;

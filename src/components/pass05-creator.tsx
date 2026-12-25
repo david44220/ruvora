@@ -16,6 +16,7 @@ import type { PayoutCooldownState } from "@/lib/pass20";
 import { filterTableRows, type WithdrawalsCircuitBreakerState } from "@/lib/pass21";
 import { PayoutCooldownAlertBanner } from "./pass20-security-status-ux";
 import { SmartTableToolbar, WalletCircuitBreakerBanner } from "./pass21-security-trust-ux";
+import { WithdrawalGuardAndDestinationsPanel } from "./pass22-security-merkle-ux";
 
 interface PayoutItem {
   id: string;
@@ -212,6 +213,8 @@ export function WalletPayoutsAndStatementPanel({
           </a>
         </div>
       </section>
+
+      <WithdrawalGuardAndDestinationsPanel />
     </div>
   );
 }

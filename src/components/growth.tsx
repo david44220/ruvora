@@ -24,6 +24,7 @@ import { BudgetPacingPanel, type BudgetPacingDto } from "./pass13-advertiser";
 import { ReferralsFunnelVisual } from "./pass15-workspace";
 import type { TimeRangeFilter } from "@/lib/pass15";
 import { channelLabel } from "@/lib/social-channels";
+import { VectorChartSvgExportButton } from "./pass22-security-merkle-ux";
 
 type CreatorAnalyticsData = {
   isDemo: boolean;
@@ -403,14 +404,37 @@ export function AdvertiserAnalytics({
     <section className="admin-section">
       <div className="panel-header">
         <h2>{t("p2ByCampaign")}</h2>
-        <a
-          className="button button-small button-secondary"
-          href="/api/analytics/advertiser/export"
-          download
-        >
-          {t("p4RoiExportCsv")}
-          <ArrowUpRight size={15} />
-        </a>
+        <div className="button-row">
+          <VectorChartSvgExportButton
+            title={t("p2ByCampaign")}
+            subtitle={`${s.validatedActions} ${t("p2Validated")} · ${minorMoney(s.netSpendMinor, locale)}`}
+            bars={
+              daily.length > 0
+                ? daily.slice(-10).map((d) => ({
+                    label: d.date,
+                    value: d.validatedActions,
+                    displayValue: `${d.validatedActions} · ${minorMoney(d.spendMinor, locale)}`,
+                    accent: "#edbd89",
+                  }))
+                : campaigns.slice(0, 8).map((c) => ({
+                    label: c.name,
+                    value: c.validatedActions,
+                    displayValue: `${c.validatedActions} · ${minorMoney(c.spendMinor, locale)}`,
+                    accent: "#edbd89",
+                  }))
+            }
+            filename="ruvora-advertiser-analytics.svg"
+            testId="advertiser-export-svg-btn"
+          />
+          <a
+            className="button button-small button-secondary"
+            href="/api/analytics/advertiser/export"
+            download
+          >
+            {t("p4RoiExportCsv")}
+            <ArrowUpRight size={15} />
+          </a>
+        </div>
       </div>
       <div className="stats-grid">
         <Stat label={t("p2MediaSpend")} value={minorMoney(s.netSpendMinor, locale)} />

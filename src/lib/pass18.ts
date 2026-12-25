@@ -173,6 +173,9 @@ export interface ParsedVerifiableArtifact {
   kind:
     | "LEDGER_RECEIPT_V1"
     | "LEDGER_SOLVENCY_PROOF_V1"
+    | "LEDGER_MERKLE_CHECKPOINT_V1"
+    | "LEDGER_MERKLE_PROOF_V1"
+    | "VIEW_KEY_PORTFOLIO_V1"
     | "BALANCE_ATTESTATION_V1"
     | "RECEIPTS_BUNDLE_V1"
     | "GOVERNANCE_CHANGELOG_V1"
@@ -184,6 +187,13 @@ export interface ParsedVerifiableArtifact {
   canonicalTextToHash: string | null;
   embeddedSha256: string | null;
   ed25519Signature?: Ed25519SignatureBlock | null;
+  merkleProof?: {
+    leafIndex: number;
+    leafCanonical: string;
+    expectedLeafHash?: string;
+    rootHash: string;
+    steps: { position: "left" | "right"; hash: string }[];
+  } | null;
   zeroSumVerified: boolean | null;
   reserveConservedVerified?: boolean | null;
   environmentLabel: string | null;
@@ -371,6 +381,99 @@ export function inspectVerifiableJsonArtifact(rawText: string): ParsedVerifiable
         zeroSumVerified: null,
         environmentLabel: typeof payload.environment === "string" ? payload.environment : null,
         summaryLabel: `Governance Changelog · ${String(payload.rulesCount ?? 0)} versions`,
+      };
+    }
+
+    if (
+      parsed &&
+      typeof parsed === "object" &&
+      parsed.schema === "ruvora.ledger_merkle_checkpoint.v1" &&
+      parsed.payload &&
+      typeof parsed.payload === "object"
+    ) {
+      const payload = parsed.payload as Record<string, unknown>;
+      const embedded =
+        typeof parsed.canonicalPayloadSha256 === "string"
+          ? normalizeSha256Hex(parsed.canonicalPayloadSha256)
+          : null;
+      return {
+        kind: "LEDGER_MERKLE_CHECKPOINT_V1",
+        canonicalTextToHash: canonicalizeJson(payload),
+        embeddedSha256: embedded,
+        ed25519Signature,
+        zeroSumVerified: payload.ledgerZeroSumVerified === true,
+        environmentLabel: null,
+        summaryLabel: `Merkle Checkpoint #${String(payload.sequence ?? 0)} · ${String(payload.entryCount ?? 0)} entries`,
+      };
+    }
+
+    if (
+      parsed &&
+      typeof parsed === "object" &&
+      parsed.schema === "ruvora.ledger_merkle_proof.v1" &&
+      parsed.payload &&
+      typeof parsed.payload === "object"
+    ) {
+      const payload = parsed.payload as Record<string, unknown>;
+      const embedded =
+        typeof parsed.canonicalPayloadSha256 === "string"
+          ? normalizeSha256Hex(parsed.canonicalPayloadSha256)
+          : null;
+      const rawSteps = Array.isArray(payload.steps) ? payload.steps : [];
+      const steps = rawSteps
+        .filter(
+          (s): s is { position: "left" | "right"; hash: string } =>
+            Boolean(s) &&
+            typeof s === "object" &&
+            ((s as Record<string, unknown>).position === "left" ||
+              (s as Record<string, unknown>).position === "right") &&
+            typeof (s as Record<string, unknown>).hash === "string",
+        )
+        .map((s) => ({ position: s.position, hash: s.hash }));
+      const merkleProof =
+        typeof payload.leafCanonical === "string" && typeof payload.rootHash === "string"
+          ? {
+              leafIndex: typeof payload.leafIndex === "number" ? payload.leafIndex : 0,
+              leafCanonical: payload.leafCanonical,
+              expectedLeafHash: typeof payload.leafHash === "string" ? payload.leafHash : undefined,
+              rootHash: payload.rootHash,
+              steps,
+            }
+          : null;
+      return {
+        kind: "LEDGER_MERKLE_PROOF_V1",
+        canonicalTextToHash: canonicalizeJson(payload),
+        embeddedSha256: embedded,
+        ed25519Signature,
+        merkleProof,
+        zeroSumVerified: null,
+        environmentLabel: null,
+        summaryLabel: `Merkle Inclusion Proof · Checkpoint #${String(payload.checkpointSequence ?? 0)} · ${steps.length} steps`,
+      };
+    }
+
+    if (
+      parsed &&
+      typeof parsed === "object" &&
+      parsed.schema === "ruvora.view_key_portfolio.v1" &&
+      parsed.payload &&
+      typeof parsed.payload === "object"
+    ) {
+      const payload = parsed.payload as Record<string, unknown>;
+      const embedded =
+        typeof parsed.canonicalPayloadSha256 === "string"
+          ? normalizeSha256Hex(parsed.canonicalPayloadSha256)
+          : null;
+      const handle =
+        typeof payload.handle === "string" && payload.handle ? `@${payload.handle}` : "view-key";
+      return {
+        kind: "VIEW_KEY_PORTFOLIO_V1",
+        canonicalTextToHash: canonicalizeJson(payload),
+        embeddedSha256: embedded,
+        ed25519Signature,
+        zeroSumVerified: null,
+        environmentLabel: null,
+        summaryLabel: `Watch-Only Portfolio · ${handle} (${String(payload.totalLedgerEntries ?? 0)} entries)`,
       };
     }
 

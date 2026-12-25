@@ -184,6 +184,13 @@ model User {
   campaignShareReports         CampaignShareReport[]      @relation("CampaignReportOwner")
   createdCampaignReports       CampaignShareReport[]      @relation("CampaignReportCreator")
   savedOpportunityFilters      SavedOpportunityFilter[]
+  antiPhishingCiphertext       String?
+  maxConcurrentSessions        Int?
+  strictUserAgentBinding       Boolean              @default(false)
+  passwordHistories            PasswordHistory[]
+  withdrawalGuard              WithdrawalGuard?
+  savedPayoutDestinations      SavedPayoutDestination[]
+  watchOnlyViewKeys            WatchOnlyViewKey[]
 }
 
 model Session {
@@ -196,6 +203,7 @@ model Session {
   user            User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   authenticatedAt DateTime        @default(now())
   mfaVerifiedAt   DateTime?
+  userAgentHash   String?
 
   @@index([expiresAt])
 }
@@ -1347,3 +1355,73 @@ model SavedOpportunityFilter {
   @@index([userId, createdAt])
   @@index([notifyInApp])
 }
+
+model PasswordHistory {
+  id             String   @id @default(cuid())
+  userId         String
+  passwordDigest String
+  createdAt      DateTime @default(now())
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model WithdrawalGuard {
+  userId              String    @id
+  paused              Boolean   @default(false)
+  dailyLimitMinor     BigInt?
+  blockedStartHourUtc Int?
+  blockedEndHourUtc   Int?
+  allowlistOnly       Boolean   @default(false)
+  pendingRelaxation   Json?
+  pendingEffectiveAt  DateTime?
+  updatedAt           DateTime  @updatedAt
+  user                User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model SavedPayoutDestination {
+  id                    String    @id @default(cuid())
+  userId                String
+  label                 String
+  accountMask           String
+  accountDigest         String
+  destinationCiphertext String
+  quarantineEndsAt      DateTime
+  revokedAt             DateTime?
+  createdAt             DateTime  @default(now())
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, accountDigest])
+  @@index([userId, revokedAt])
+}
+
+model WatchOnlyViewKey {
+  id         String    @id @default(cuid())
+  userId     String
+  label      String
+  keyPrefix  String
+  keyHash    String    @unique
+  expiresAt  DateTime
+  lastUsedAt DateTime?
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@index([expiresAt])
+}
+
+model LedgerMerkleCheckpoint {
+  id               String   @id @default(cuid())
+  sequence         Int      @unique
+  entryCount       Int
+  lastEntryId      String?
+  rootHash         String
+  previousRootHash String?
+  signatureEd25519 String
+  ed25519KeyId     String
+  createdAt        DateTime @default(now())
+
+  @@index([createdAt])
+}
+

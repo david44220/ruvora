@@ -34,6 +34,7 @@ import { VideoScriptAndCarouselPanel } from "../pass09-studio";
 import { SocialOgPreviewCard } from "../pass12-visibility";
 import { LegalDisclosureAssistant } from "../pass16-clarity";
 import { InteractiveProfileEmbedConfigurator } from "../pass18-clarity-crypto";
+import { LiveThreeInOneCreativeVisualizer } from "../pass22-security-merkle-ux";
 import { useToast } from "../toast";
 import { MATCH_REASON_LABELS, type PromoteCampaignItem, type PromoteHubData } from "./types";
 
@@ -225,6 +226,25 @@ export default function PromoteStudioTab({
           </button>
         ))}
       </div>
+
+      {/* #14 Live 3-in-1 Creative Visualizer (Story 9:16 + Post 1:1 + Social OG 16:9) */}
+      {(focusMode === "all" || focusMode === "visuals") && (
+        <LiveThreeInOneCreativeVisualizer
+          handle={hub.user.handle}
+          offerTitle={
+            activeCampaign?.name ??
+            (target === "REFERRAL" ? t("p6TargetReferral") : t("p6TargetProfile"))
+          }
+          hook={template.hook}
+          angleLabel={scriptAngle}
+          ctaUrl={
+            absoluteShareUrl ||
+            (hub.user.handle ? `https://ruvora.app/@${hub.user.handle}` : "https://ruvora.app")
+          }
+          promoCode={activeCampaign?.promoCode?.code ?? null}
+          cardBaseUrl={cardPreviewUrl}
+        />
+      )}
 
       {/* Social Kit & Multi-Network Link Studio */}
       <section
