@@ -87,11 +87,14 @@ export function Pass22SecurityZeroTrustPanels({
   const [maxSessionsDraft, setMaxSessionsDraft] = useState<string | null>(null);
   const [strictUaDraft, setStrictUaDraft] = useState<boolean | null>(null);
 
-  // Watch-Only View Keys state
+  // Watch-Only View Keys state (including Pass 23 Canary Honeytokens)
   const viewKeyAction = useAction();
   const [keyLabel, setKeyLabel] = useState("");
   const [keyTtl, setKeyTtl] = useState<7 | 30 | 90>(30);
+  const [isCanary, setIsCanary] = useState(false);
+  const [canaryAutoFreeze, setCanaryAutoFreeze] = useState(false);
   const [freshToken, setFreshToken] = useState<string | null>(null);
+  const [freshWasCanary, setFreshWasCanary] = useState(false);
   const [copiedToken, setCopiedToken] = useState(false);
 
   const effectiveMaxSessions =
@@ -161,17 +164,23 @@ export function Pass22SecurityZeroTrustPanels({
 
   async function createViewKey(e: FormEvent) {
     e.preventDefault();
+    const creatingCanary = isCanary;
     const res = await viewKeyAction.run(
       () =>
         api<{ token: string; item: WatchOnlyViewKeyItem }>("/security/view-keys", {
           label: keyLabel.trim(),
           ttlDays: keyTtl,
+          isCanary: creatingCanary,
+          canaryAutoFreeze: creatingCanary && canaryAutoFreeze,
         }),
-      t("saved"),
+      creatingCanary ? t("p23CanaryCreatedNotice") : t("saved"),
     );
     if (res) {
       setFreshToken(res.token);
+      setFreshWasCanary(creatingCanary);
       setKeyLabel("");
+      setIsCanary(false);
+      setCanaryAutoFreeze(false);
       setCopiedToken(false);
       await state.reload();
     }
@@ -353,7 +362,7 @@ export function Pass22SecurityZeroTrustPanels({
         <div className="p22-token-secret-box" data-testid="view-key-fresh-token-box">
           <div>
             <p className="field-hint" style={{ marginBottom: 4 }}>
-              {t("p22ViewKeysCreatedBanner")}
+              {freshWasCanary ? t("p23CanaryCreatedNotice") : t("p22ViewKeysCreatedBanner")}
             </p>
             <code data-testid="view-key-fresh-token">{freshToken}</code>
           </div>
@@ -394,6 +403,34 @@ export function Pass22SecurityZeroTrustPanels({
             <option value={90}>{t("p22ViewKeysTtl90")}</option>
           </select>
         </label>
+        <div className="p23-canary-box full-width" data-testid="view-key-canary-options">
+          <label className="p23-check-row">
+            <input
+              type="checkbox"
+              checked={isCanary}
+              onChange={(e) => {
+                setIsCanary(e.target.checked);
+                if (!e.target.checked) setCanaryAutoFreeze(false);
+              }}
+              data-testid="view-key-canary-checkbox"
+            />
+            <span>
+              <strong>{t("p23CanaryToggleLabel")}</strong>
+            </span>
+          </label>
+          {isCanary && (
+            <label className="p23-check-row">
+              <input
+                type="checkbox"
+                checked={canaryAutoFreeze}
+                onChange={(e) => setCanaryAutoFreeze(e.target.checked)}
+                data-testid="view-key-canary-autofreeze-checkbox"
+              />
+              <span>{t("p23CanaryAutoFreezeLabel")}</span>
+            </label>
+          )}
+          <span className="field-hint">{t("p23CanaryHelp")}</span>
+        </div>
         <div className="form-actions full-width">
           <button
             type="submit"
@@ -429,6 +466,32 @@ export function Pass22SecurityZeroTrustPanels({
                   <tr key={item.id} data-testid={`view-key-row-${item.id}`}>
                     <td data-label={t("p22ViewKeysLabelInput")}>
                       <strong>{item.label}</strong>
+                      {item.isCanary && (
+                        <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginTop: 4 }}>
+                          <span
+                            className={`p23-canary-badge ${(item.canaryTrippedCount ?? 0) > 0 ? "tripped" : ""}`}
+                            data-testid={`view-key-canary-badge-${item.id}`}
+                          >
+                            {t("p23CanaryBadge")}
+                          </span>
+                          {item.canaryAutoFreeze && (
+                            <span className="p23-canary-badge">
+                              {t("p23CanaryAutoFreezeBadge")}
+                            </span>
+                          )}
+                          {(item.canaryTrippedCount ?? 0) > 0 && (
+                            <span
+                              className="p23-canary-badge tripped"
+                              data-testid={`view-key-tripped-badge-${item.id}`}
+                            >
+                              {t("p23CanaryTrippedBadge").replace(
+                                "{count}",
+                                String(item.canaryTrippedCount),
+                              )}
+                            </span>
+                          )}
+                        </div>
+                      )}
                     </td>
                     <td data-label="Prefix">
                       <code className="mono">{item.keyPrefix}…</code>
@@ -703,7 +766,18 @@ export function WithdrawalGuardAndDestinationsPanel() {
             >
               <ShieldCheck size={14} aria-hidden="true" /> {t("p22GuardSave")}
             </button>
+            <a
+              href="/api/wallet/guard/unlock.ics"
+              download="ruvora-security-unlocks.ics"
+              className="button button-small button-secondary"
+              data-testid="wallet-guard-unlock-ics-btn"
+            >
+              <Clock size={14} aria-hidden="true" /> {t("p23GuardIcsBtn")}
+            </a>
           </div>
+          <p className="field-hint full-width" style={{ margin: 0 }}>
+            {t("p23GuardIcsHint")}
+          </p>
         </form>
         {guardAction.notice && <Notice message={guardAction.notice} error={guardAction.failed} />}
       </section>

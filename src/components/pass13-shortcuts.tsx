@@ -88,6 +88,7 @@ export function KeyboardShortcutsController({
           r: "/app/referrals",
           g: "/guide",
           u: "/audit-view",
+          m: "/app/creator?tab=monetization",
         };
         const dest = map[lower];
         if (dest) {
@@ -119,6 +120,7 @@ export function KeyboardShortcutsController({
     { keys: ["G", "P"], label: t("p13ShortcutGoPromote") },
     { keys: ["G", "W"], label: t("p13ShortcutGoWallet") },
     { keys: ["G", "C"], label: t("p13ShortcutGoCreator") },
+    { keys: ["G", "M"], label: t("p23ShortcutGoMonetization") },
     { keys: ["G", "A"], label: t("p13ShortcutGoAdvertiser") },
     { keys: ["G", "S"], label: t("p13ShortcutGoSettings") },
     { keys: ["G", "E"], label: t("p13ShortcutGoEvents") },

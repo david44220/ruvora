@@ -4,6 +4,7 @@ import { isDevelopment } from "@/server/environment";
 import { getEventEntry } from "@/server/attribution";
 import { AppError } from "@/server/errors";
 import { db } from "@/server/db";
+import { getAdjacentPublicEvents } from "@/server/pass23";
 import { buildEventJsonLd, publicSiteOrigin, serializeJsonLd } from "@/lib/seo";
 import { EventPage } from "@/components/public-pages";
 export const dynamic = "force-dynamic";
@@ -55,6 +56,7 @@ export default async function Event({ params }: { params: Promise<{ slug: string
   } catch (error) {
     if (!(error instanceof AppError)) throw error;
   }
+  const adjacent = await getAdjacentPublicEvents(slug);
   const jsonLd =
     event.visibility === "PUBLIC"
       ? buildEventJsonLd({
@@ -75,7 +77,7 @@ export default async function Event({ params }: { params: Promise<{ slug: string
           dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
         />
       )}
-      <EventPage slug={slug} entryUrl={entry?.url} />
+      <EventPage slug={slug} entryUrl={entry?.url} adjacent={adjacent} />
     </>
   );
 }

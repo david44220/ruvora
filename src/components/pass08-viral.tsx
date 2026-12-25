@@ -27,13 +27,19 @@ import { Eyebrow, Footer, LanguageSwitch, Notice, Orb, PublicNav } from "./ui";
 import { ShareQrModalButton } from "./pass12-visibility";
 import { LegalDisclosureAssistant } from "./pass16-clarity";
 import { OfferEligibilityAndEstimatorCard } from "./pass19-ops-proofs-analytics";
+import { SequentialEntityNav } from "./pass23-security-pol-ux";
 
 export function PublicOfferSheet({
   offer,
   initialSignedIn = false,
+  adjacent,
 }: {
   offer: PublicCampaignOffer;
   initialSignedIn?: boolean;
+  adjacent?: {
+    prev: { id: string; title: string } | null;
+    next: { id: string; title: string } | null;
+  };
 }) {
   const { locale, t } = useLocale();
   const [copied, setCopied] = useState(false);
@@ -397,6 +403,21 @@ export function PublicOfferSheet({
             </section>
           </div>
           <OfferEligibilityAndEstimatorCard offer={offer} />
+          {adjacent && (
+            <SequentialEntityNav
+              kind="offer"
+              prev={
+                adjacent.prev
+                  ? { href: `/offers/${adjacent.prev.id}`, title: adjacent.prev.title }
+                  : null
+              }
+              next={
+                adjacent.next
+                  ? { href: `/offers/${adjacent.next.id}`, title: adjacent.next.title }
+                  : null
+              }
+            />
+          )}
         </div>
       </main>
       <Footer />

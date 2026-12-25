@@ -160,7 +160,7 @@ export const pass22En = {
   p22VerifyPageSubtitle:
     "Drop any signed JSON export (Ledger Receipt, Merkle Checkpoint, O(log N) Merkle Inclusion Proof, Solvency Proof, Balance Attestation, View Key Portfolio, GDPR Export, Governance Changelog, Event Settlement, or System Status). Verification runs strictly offline in your browser via WebCrypto.",
   p22VerifyDropTitle: "Drag & drop a signed .json file here, or click to select",
-  p22VerifyDropHint: "Supports all 10 Ruvora cryptographic schemas · Never uploaded to any server",
+  p22VerifyDropHint: "Supports all 12 Ruvora cryptographic schemas · Never uploaded to any server",
   p22VerifyPermalinkBtn: "Copy 1-click verification permalink",
   p22VerifyPermalinkCopied: "Permalink copied (hash-fragment only, zero server logs)!",
   p22VerifyPermalinkHintBanner:
@@ -387,7 +387,7 @@ export const pass22Fr: Record<keyof typeof pass22En, string> = {
   p22VerifyPageSubtitle:
     "Glissez-déposez n’importe quel export JSON signé (Reçu Ledger, Checkpoint Merkle, Preuve d’inclusion Merkle O(log N), Preuve de Solvabilité, Attestation de Solde, Portefeuille View Key, Export RGPD, Changelog Gouvernance, Règlement d’Événement ou Statut Système). Vérification locale en WebCrypto.",
   p22VerifyDropTitle: "Glissez-déposez un fichier .json signé ici, ou cliquez pour sélectionner",
-  p22VerifyDropHint: "Compatible avec les 10 schémas cryptographiques Ruvora · Zéro envoi serveur",
+  p22VerifyDropHint: "Compatible avec les 12 schémas cryptographiques Ruvora · Zéro envoi serveur",
   p22VerifyPermalinkBtn: "Copier le permalien de vérification (1 clic)",
   p22VerifyPermalinkCopied: "Permalien copié (fragment # local uniquement, zéro trace serveur) !",
   p22VerifyPermalinkHintBanner:

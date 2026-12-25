@@ -72,6 +72,8 @@ export const watchOnlyViewKeyCreateSchema = z
   .object({
     label: z.string().trim().min(2).max(80),
     ttlDays: z.union([z.literal(7), z.literal(30), z.literal(90)]),
+    isCanary: z.boolean().optional().default(false),
+    canaryAutoFreeze: z.boolean().optional().default(false),
   })
   .strict();
 
@@ -117,6 +119,10 @@ export interface WatchOnlyViewKeyItem {
   id: string;
   label: string;
   keyPrefix: string;
+  isCanary?: boolean;
+  canaryAutoFreeze?: boolean;
+  canaryTrippedCount?: number;
+  lastTrippedAt?: string | null;
   expiresAt: string;
   lastUsedAt: string | null;
   revokedAt: string | null;

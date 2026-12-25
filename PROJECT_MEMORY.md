@@ -592,6 +592,42 @@ Delivered all 13 Pass 13 upgrades across Packs A–D without mutating finalized 
 - Playwright E2E (`tests/e2e/*.spec.ts`, including `pass22-zero-trust-merkle-viewkeys-ux.spec.ts`) — **21/21 specs, 39/39 tests PASS** (0 failures, 0 console errors, strict `0px` horizontal overflow across `360px`–`1920px` desktop, tablet `768px`, and `390×844` mobile)
 - Live French visual QA: 16 screenshots captured (`screenshots_v22/`) and visually inspected via `view_file`; 5 real defects caught, fixed, and re-verified (`<= 1100px` mobile drawer placement for `PublicNav` A11y pills + `.footer-links { flex-wrap: wrap }` eliminating `26px` mobile & `768px` tablet overflow, panel `h2` `clamp()` eliminating `51px` `/audit-view` mobile overflow, `ArchivalPrintCartouche` client-only `useEffect` timestamp eliminating SSR hydration mismatch, `${k}-${idx}` key fix for `G+G` chord in `KeyboardShortcutsModal`, and FR `"écritures"` localization + `.p22-viz-cta` `display: block` ellipsis truncation).
 
+### 6u. Pass 23: Indistinguishable Canary Honeytokens, Forensic Export Watermarks, Admin IP/CIDR Allowlist, New-Device Step-Up, Safe-GET "Not Me" Lock, Proof of Liabilities Merkle-Sum Tree, Security Unlock `.ics`, Creator Performance Attestation, Event Prize Simulator, Campaign Pre-Flight & UX Clarity (`1` forward-only SQL migration #22, `67 -> 71` models, `0 EUR / 0 RU`)
+
+- **Schema & Migration #22 (`prisma/migrations/202612250022_pass23_canary_watermarks_device_pol/migration.sql`):** Adds 4 Prisma models (`ForensicExportWatermark`, `TrustedDevice`, `DeviceStepUpChallenge`, `EmergencyActionToken`) plus `WatchOnlyViewKey.isCanary`/`canaryAutoFreeze`/`trippedCount`/`lastTrippedAt` and `User.adminAllowedCidrs`/`requireNewDeviceStepUp`. Verified clean + upgrade via `node scripts/verify-migrations.mjs` (`22/22`).
+- **5 Bank-Grade Zero-Trust Security Hardening Additions:**
+  - **Indistinguishable Canary Honeytokens (`WatchOnlyViewKey`):** Identical `ruv_vk_...` format; any presentation to `GET /api/v1/view-key/portfolio` returns a neutral HTTP `401 INVALID_VIEW_KEY` payload identical to invalid keys while firing silent alerts (`AuditLog` `CANARY_HONEYTOKEN_TRIPPED`, `Notification`, encrypted email `CANARY_HONEYTOKEN_TRIPPED`, Threat Radar counter) and optional Auto-Freeze Panic Lock (`suspended + economicHold` + 100% session revocation).
+  - **Forensic Export Watermarks (`ForensicExportWatermark`):** Stamps unique `FWM-<12 hex>` `X-Ruvora-Watermark` headers + artifact SHA-256 across JSON/CSV/PDF/ZIP financial & audit exports; Admin MFA attribution lookup at `GET /api/admin/watermarks/lookup?code=FWM-...`.
+  - **Admin IP/CIDR Allowlist & Anti-Self-Lockout Guard (`User.adminAllowedCidrs`):** Fail-closed `assertAdminIpAllowed` (`403 ADMIN_IP_NOT_ALLOWED` + Threat Radar tile `ADMIN_IP_BLOCKED`) enforced on 100% of `GET/POST/PATCH/DELETE /api/admin/*` routes; `GET/POST /api/admin/ip-allowlist` refuses any rule set excluding the admin's current IP with HTTP `422 ADMIN_CIDR_SELF_LOCKOUT`.
+  - **New-Device Step-Up Challenge & Trusted Devices (`TrustedDevice`, `DeviceStepUpChallenge`, `/device-challenge`):** Requires a 6-digit SHA-256-hashed email OTP or TOTP code on unknown browser/network fingerprints (`loginInteractive` in `src/server/auth.ts`); 5 failed attempts automatically lock the challenge and revoke active sessions (`429 DEVICE_CHALLENGE_LOCKED`).
+  - **Safe-GET "Not Me" Emergency Lock Link (`EmergencyActionToken`, `/security-alert/[token]`):** Embedded in 24h guard relaxation and brute-force burst security emails; `GET` is strictly 100% read-only (safe against automated email link scanners), while explicit `POST` executes Panic Lock and cancels any pending 24h relaxation (single-use).
+- **5 Non-Redundant `0 EUR / 0 RU` Features:**
+  - **Privacy-Preserving Proof of Liabilities Merkle-Sum Tree (`ruvora.pol_merkle_sum.v1`):** `BigInt` non-negative enforcement, zero PII or sibling member balances exposed; public root on `/economy` & `/status`, personal inclusion proof at `GET /api/wallet/proof-of-liabilities` verified offline in WebCrypto on `/verify-receipt` (11th verifiable schema).
+  - **RFC 5545 Security & Withdrawal Guard Unlock Calendar (`.ics`):** `GET /api/wallet/guard/unlock.ics` covering pending 24h Banking Ratchet, 24h Saved Destination quarantine (`!dest.active`), and 60-min Anti-ATO cooldown with zero raw IBAN/PII.
+  - **Signed Creator Performance Attestation (`ruvora.creator_performance_attestation.v1`):** `GET /api/creator/performance-attestation` (Ed25519 + SHA-256, `0 EUR / 0 RU / 0 PII`, 12th verifiable schema) mounted in `/app/creator?tab=monetization`.
+  - **Public Sponsored Event Prize & Tier Simulator (`10,000 bps` `BigInt`):** Largest-remainder exact tier distribution (Top 1/3/10/25) + indicative multi-currency on `/events`.
+  - **Advertiser Campaign Pre-Flight Readiness Score (`0–100`, 6 criteria):** Real-time checklist inside `/app/advertiser` `CampaignForm`.
+- **5 UI Clarity, Ergonomics & Mobile Upgrades:**
+  - **Customizable `/app` Cockpit (`Essentiel` vs `Complet`)** (`useSyncExternalStore` + `⌘K` V8 toggle).
+  - **Sequential Prev/Next Navigation (`.seq-nav` + `Alt+←`/`Alt+→`)** on `/offers/[id]` & `/events/[slug]`.
+  - **Live Merkle Freshness Pill (`#footer-merkle-pill`)** in `Footer` (acyclic leaf `src/components/pass23-footer-pill.tsx`).
+  - **Smart `⌘K` V8 Entity Jumps (`@handle`, `FWM-...` for admins, `pol`, `canary`, `essentiel`) & Conflict-Free `G+M`** (`/app/creator?tab=monetization`), plus balanced **4×2** 8-tile Admin Threat Radar.
+  - **Mobile Collapsible Form Sections & Safe-Area Sticky Save Bar (`.p23-sticky-save-bar`, `<= 640px`, `0px` overflow)** and full GDPR Art. 17/20 parity (**31 collections**).
+
+### Verified checks on `feature/pass-23-canary-watermarks-pol-ux` (2026-12-25)
+
+- `node scripts/verify-migrations.mjs` — **PASS** (`cleanMigrations: 22`, `upgradeMigrations: 22`, `exactEconomicHistoryPreserved: true`)
+- `pnpm format:check` — **PASS**
+- `pnpm lint` (`eslint . --max-warnings 0`) — **PASS (0 warnings, 0 errors)**
+- `pnpm typecheck` (`prisma generate && next typegen && tsc --noEmit`) — **PASS**
+- `pnpm audit --prod --audit-level=high` — **PASS (0 high/critical production vulnerabilities)**
+- `APP_URL=http://localhost:3000 pnpm test` (Vitest unit + provider contracts) — **34/34 files, 432/432 tests PASS** (including `tests/unit/pass23.test.ts` 4/4 and `tests/unit/i18n.test.ts` 6/6)
+- `DATABASE_URL="$TEST_DATABASE_URL" pnpm test:integration` (isolated PostgreSQL 18.4 `ruvora_test`) — **26/26 files, 170/170 tests PASS** (including `tests/integration/pass23-canary-watermarks-pol-device.test.ts` 9/9)
+- `pnpm ops:preflight` — **PASS** (`22 migrations applied`, `Ledger balanced (netSum=0, unbalanced=0)`)
+- `DATABASE_URL=postgresql://build:build@127.0.0.1:5432/build pnpm build` — **PASS**
+- Playwright E2E (`tests/e2e/*.spec.ts`, including `pass23-canary-watermarks-pol-ux.spec.ts`) — **22/22 specs, 42/42 tests PASS** (0 failures, 0 console errors, strict `0px` horizontal overflow across desktop & `390×844` mobile)
+- Live French visual QA: 19 screenshots captured (`screenshots_v23/`) and visually inspected via `view_file`; 8 real contrast/layout polishes caught, fixed, and re-verified (canonical Obsidian dark `--amber`/`--ivory`/`--surface` tokens on `.p23-mono-chip`, gold active `.p23-cockpit-switch`, `#fecaca` Canary/Tripped pills, `padding-top: 112px` clearance under `PublicNav` for `/device-challenge` & `/security-alert/[token]`, centered 3-column `.seq-nav`, balanced `4×2` Threat Radar grid, mobile `clamp()` simulator heading, and "12 schemas" dropzone copy).
+
 ---
 
 ## 7. Remaining Launch Gates (Do Not Claim Production Readiness Before Completion)

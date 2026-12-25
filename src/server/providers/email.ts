@@ -103,6 +103,33 @@ export class ResendEmailProvider implements EmailProvider {
       text = isFr
         ? `Bonjour,\n\nUn assouplissement de votre Garde-Fou Personnel de Retrait a été demandé et prendra effet après le délai de sécurité bancaire de 24 h (${effectiveAt}).\nSi vous n'êtes pas à l'origine de cette demande, annulez-la immédiatement ou déclenchez le Panic Lock : ${walletUrl}`
         : `Hello,\n\nA relaxation of your Personal Withdrawal Guard was requested and will take effect after the 24h banking ratchet cooldown (${effectiveAt}).\nIf you did not request this change, cancel it immediately or trigger Panic Lock: ${walletUrl}`;
+    } else if (message.template === "NEW_DEVICE_OTP") {
+      subject = isFr
+        ? "Code de vérification Ruvora — Connexion depuis un nouvel appareil"
+        : "Ruvora verification code — Sign-in from a new device";
+      const code = message.variables.code ?? "";
+      const deviceLabel = message.variables.deviceLabel ?? "";
+      text = isFr
+        ? `Bonjour,\n\nUne connexion à votre compte Ruvora a été initiée depuis un nouvel appareil (${deviceLabel}).\nVotre code de vérification à usage unique (valide 10 min) : ${code}\n\nNe partagez jamais ce code.`
+        : `Hello,\n\nA sign-in to your Ruvora account was initiated from an unrecognized device (${deviceLabel}).\nYour single-use verification code (valid 10 min): ${code}\n\nNever share this code with anyone.`;
+    } else if (message.template === "CANARY_HONEYTOKEN_TRIPPED") {
+      subject = isFr
+        ? "ALERTE CRITIQUE : Clé Canary Honeytoken déclenchée sur Ruvora"
+        : "CRITICAL ALERT: Canary Honeytoken tripped on your Ruvora account";
+      const prefix = message.variables.keyPrefix ?? "";
+      const label = message.variables.label ?? "";
+      const autoFreeze = message.variables.autoFreeze === "true";
+      text = isFr
+        ? `Bonjour,\n\nVotre clé piège Canary Honeytoken (${label} · ${prefix}...) vient d'être utilisée.\n${autoFreeze ? "Le gel d'urgence automatique (Auto-Freeze Panic Lock) a immédiatement verrouillé le compte et révoqué toutes les sessions." : "Une alerte silencieuse a été enregistrée sans divulguer aucune donnée (réponse 401 neutre)."}`
+        : `Hello,\n\nYour Canary Honeytoken (${label} · ${prefix}...) was just accessed.\n${autoFreeze ? "Automatic Panic Lock (Auto-Freeze) immediately locked your account and revoked all active sessions." : "A silent alert was logged while returning an indistinguishable neutral 401 response."}`;
+    } else if (message.template === "LOGIN_BRUTE_FORCE_ALERT") {
+      subject = isFr
+        ? "ALERTE SÉCURITÉ : Plusieurs tentatives de connexion échouées sur Ruvora"
+        : "SECURITY ALERT: Multiple failed sign-in attempts on your Ruvora account";
+      const count = message.variables.count ?? "5";
+      text = isFr
+        ? `Bonjour,\n\nNous avons détecté ${count} tentatives de connexion échouées en moins de 15 minutes sur votre compte Ruvora.`
+        : `Hello,\n\nWe detected ${count} failed sign-in attempts within 15 minutes on your Ruvora account.`;
     } else {
       subject =
         message.template === "password_reset" || message.template === "RESET_PASSWORD"
@@ -116,6 +143,12 @@ export class ResendEmailProvider implements EmailProvider {
       text = isFr
         ? `Bonjour,\n\nUtilisez ce lien sécurisé à usage unique pour poursuivre :\n${actionUrl}\n\nSi vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail.`
         : `Hello,\n\nUse this single-use security link to continue:\n${actionUrl}\n\nIf you did not request this action, you can safely ignore this email.`;
+    }
+    const notMeUrl = message.variables.notMeUrl?.trim();
+    if (notMeUrl) {
+      text += isFr
+        ? `\n\nCe n'était pas vous ? Verrouillez immédiatement votre compte via ce lien sécurisé (confirmation requise) :\n${notMeUrl}`
+        : `\n\nWasn't you? Immediately lock your account via this safe emergency link (explicit confirmation required):\n${notMeUrl}`;
     }
     const antiPhish = message.variables.antiPhishingPhrase?.trim();
     if (antiPhish) {

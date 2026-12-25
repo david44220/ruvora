@@ -42,6 +42,7 @@ import { PublicNativeShareButton } from "./pass15-public";
 import { XpLevelAvatarRing } from "./pass17-visual-ux";
 import { PartnershipAvailabilityPill } from "./pass18-clarity-crypto";
 import { EnrichedLegalDocumentPage } from "./pass21-security-trust-ux";
+import { PublicEventPrizeSimulatorCard, SequentialEntityNav } from "./pass23-security-pol-ux";
 import {
   classifyEventLifecycle,
   filterEventsByLifecycle,
@@ -843,13 +844,25 @@ export function EventsPage({
           ) : (
             <Empty>{t("noEvents")}</Empty>
           )}
+          <PublicEventPrizeSimulatorCard />
         </section>
       </main>
       <Footer />
     </>
   );
 }
-export function EventPage({ slug, entryUrl }: { slug: string; entryUrl?: string }) {
+export function EventPage({
+  slug,
+  entryUrl,
+  adjacent,
+}: {
+  slug: string;
+  entryUrl?: string;
+  adjacent?: {
+    prev: { slug: string; title: string } | null;
+    next: { slug: string; title: string } | null;
+  };
+}) {
   const { t, locale } = useLocale();
   const result = useResource<EventDetail>(`/events/${encodeURIComponent(slug)}`);
   const action = useAction();
@@ -1064,6 +1077,21 @@ export function EventPage({ slug, entryUrl }: { slug: string; entryUrl?: string 
                     </div>
                   </section>
                 </div>
+                {adjacent && (
+                  <SequentialEntityNav
+                    kind="event"
+                    prev={
+                      adjacent.prev
+                        ? { href: `/events/${adjacent.prev.slug}`, title: adjacent.prev.title }
+                        : null
+                    }
+                    next={
+                      adjacent.next
+                        ? { href: `/events/${adjacent.next.slug}`, title: adjacent.next.title }
+                        : null
+                    }
+                  />
+                )}
               </>
             )
           )}

@@ -432,7 +432,7 @@ describe("Pass 19 integration (PostgreSQL): Event Settlement Proofs, 1-Click Eve
     expect(exported.integrity.schema).toBe("ruvora.gdpr_export.v2");
     expect(exported.integrity.algorithm).toBe("SHA-256");
     expect(exported.integrity.canonicalPayloadSha256).toMatch(/^[a-f0-9]{64}$/);
-    expect(Object.keys(exported.integrity.recordCounts)).toHaveLength(29);
+    expect(Object.keys(exported.integrity.recordCounts)).toHaveLength(31);
 
     const serialized = JSON.stringify(exported);
     expect(serialized).not.toContain("passwordHash");

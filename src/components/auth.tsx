@@ -10,6 +10,10 @@ import { type Role, type User } from "@/lib/types";
 import { Brand, LanguageSwitch, Orb, Eyebrow, Notice, Loading } from "./ui";
 import { ProfileForm } from "./profile-editor";
 import { PasskeyLoginButton, SecurePasswordInput } from "./pass20-security-status-ux";
+import {
+  DEVICE_CHALLENGE_STORAGE_KEY,
+  type PendingDeviceChallengeState,
+} from "./pass23-security-pol-ux";
 export { ProfileForm } from "./profile-editor";
 export function AuthPage({
   mode,
@@ -38,9 +42,29 @@ export function AuthPage({
             locale,
           };
     const result = await action.run(() =>
-      api<{ user: User; returnTo: string }>(`/auth/${mode}`, body),
+      api<
+        | ({ requiresDeviceStepUp: true } & PendingDeviceChallengeState)
+        | { requiresDeviceStepUp?: false; user: User; returnTo: string }
+      >(`/auth/${mode}`, body),
     );
     if (result) {
+      if ("requiresDeviceStepUp" in result && result.requiresDeviceStepUp) {
+        try {
+          window.sessionStorage.setItem(
+            DEVICE_CHALLENGE_STORAGE_KEY,
+            JSON.stringify({
+              challengeToken: result.challengeToken,
+              deviceLabel: result.deviceLabel,
+              mfaAvailable: result.mfaAvailable,
+              expiresAt: result.expiresAt,
+            }),
+          );
+        } catch {
+          // Ignore storage errors
+        }
+        router.push("/device-challenge");
+        return;
+      }
       router.push(result.user.onboarded ? result.returnTo : "/onboarding");
       router.refresh();
     }

@@ -1328,7 +1328,7 @@ export function ProfileForm({ user, onSaved }: { user: User; onSaved?: (user: Us
         </div>
         {isDirty && (
           <div
-            className="unsaved-changes-bar"
+            className="unsaved-changes-bar p23-sticky-save-bar"
             role="region"
             aria-label={t("p17UnsavedBarMessage")}
             data-testid="unsaved-profile-changes-bar"

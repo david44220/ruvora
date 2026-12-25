@@ -44,6 +44,7 @@ import {
   IndicativeCurrencySelector,
   LedgerMerkleCheckpointCard,
 } from "./pass22-security-merkle-ux";
+import { ProofOfLiabilitiesCard } from "./pass23-security-pol-ux";
 import { formatIndicativeCurrencyFromEurMinor, type DisplayCurrencyCode } from "@/lib/pass22";
 import { useToast } from "./toast";
 
@@ -325,6 +326,11 @@ export function PublicEconomyTrustCenter({ metrics }: { metrics: PublicTrustMetr
 
         {/* RFC-6962 Chained Ledger Merkle Checkpoint (Pass 22) */}
         <LedgerMerkleCheckpointCard />
+
+        {/* Privacy-Preserving Proof of Liabilities Merkle-Sum Tree (Pass 23) */}
+        <section className="wrap" style={{ marginBottom: 28 }}>
+          <ProofOfLiabilitiesCard mode="public" />
+        </section>
 
         {/* Browser-Only WebCrypto Offline SHA-256 + Ed25519 Receipt & Archive Verifier */}
         <OfflineSha256VerifierCard />

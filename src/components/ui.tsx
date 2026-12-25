@@ -18,6 +18,7 @@ import {
 import { useLocale } from "@/i18n/provider";
 import { type MessageKey } from "@/i18n/messages";
 import { AccessibilityToggles } from "./pass22-a11y-chrome";
+import { FooterMerkleFreshnessPill } from "./pass23-footer-pill";
 export function Brand({ compact = false }: { compact?: boolean }) {
   const { t } = useLocale();
   return (
@@ -391,6 +392,7 @@ export function Footer() {
       </div>
       <div className="footer-bottom">
         <span>{t("copyright")}</span>
+        <FooterMerkleFreshnessPill />
         <span>{t("noGuarantee")}</span>
         <ArrowRight size={18} />
       </div>

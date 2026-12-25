@@ -658,6 +658,34 @@ const errors: Record<string, [string, string]> = {
     "You have reached the maximum of 5 saved opportunity filters.",
     "Vous avez atteint la limite de 5 filtres d'opportunités sauvegardés.",
   ],
+  ADMIN_CIDR_SELF_LOCKOUT: [
+    "Your new IP/CIDR allowlist must include your current IP address to prevent self-lockout.",
+    "Votre nouvelle liste blanche IP/CIDR doit inclure votre adresse IP actuelle pour éviter tout auto-blocage.",
+  ],
+  ADMIN_IP_NOT_ALLOWED: [
+    "Your current IP address is not authorized by your administrator CIDR allowlist.",
+    "Votre adresse IP actuelle n'est pas autorisée par votre liste blanche CIDR administrateur.",
+  ],
+  INVALID_CIDR: [
+    "One or more IPv4/IPv6 CIDR entries are invalid. Example: 203.0.113.0/24 or 127.0.0.1/32.",
+    "Une ou plusieurs entrées IPv4/IPv6 CIDR sont invalides. Exemple : 203.0.113.0/24 ou 127.0.0.1/32.",
+  ],
+  DEVICE_CHALLENGE_INVALID: [
+    "This device verification challenge is invalid, expired, or already used. Sign in again.",
+    "Ce défi de vérification d'appareil est invalide, expiré ou déjà utilisé. Reconnectez-vous.",
+  ],
+  DEVICE_CHALLENGE_CODE_INVALID: [
+    "The 6-digit verification code is incorrect. Please check and try again.",
+    "Le code de vérification à 6 chiffres est incorrect. Vérifiez et réessayez.",
+  ],
+  DEVICE_CHALLENGE_LOCKED: [
+    "Too many failed attempts. The verification challenge was revoked and active sessions terminated.",
+    "Trop de tentatives échouées. Le défi a été révoqué et vos sessions actives ont été fermées.",
+  ],
+  EMERGENCY_TOKEN_INVALID: [
+    "This emergency security link is invalid, expired, or has already been used.",
+    "Ce lien d'urgence de sécurité est invalide, expiré ou a déjà été utilisé.",
+  ],
 };
 export function errorMessage(code: string, locale: Locale) {
   return (

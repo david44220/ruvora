@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { clientIp, limitRate, requireUser } from "@/server/auth";
 import { AppError } from "@/server/errors";
 import { generateMonthlyAccountingZip } from "@/server/pass17";
+import { stampForensicWatermark } from "@/server/security/pass23-primitives";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,6 +23,12 @@ export async function GET(request: NextRequest) {
       scope,
       workspaceId,
     });
+    const watermark = await stampForensicWatermark(
+      user.id,
+      "MONTHLY_ACCOUNTING_ZIP",
+      manifestSha256,
+      { period, scope },
+    );
 
     return new Response(Buffer.from(zipBytes), {
       status: 200,
@@ -31,6 +38,7 @@ export async function GET(request: NextRequest) {
         "Cache-Control": "private, no-store",
         "X-Content-Type-Options": "nosniff",
         "X-Manifest-SHA256": manifestSha256,
+        "X-Ruvora-Watermark": watermark.code,
       },
     });
   } catch (error) {

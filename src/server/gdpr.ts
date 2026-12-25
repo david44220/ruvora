@@ -51,6 +51,8 @@ export async function exportUserGdprData(user: User) {
     withdrawalGuard,
     savedPayoutDestinations,
     watchOnlyViewKeys,
+    forensicWatermarks,
+    trustedDevices,
   ] = await Promise.all([
     db.user.findUniqueOrThrow({
       where: { id: user.id },
@@ -88,6 +90,7 @@ export async function exportUserGdprData(user: User) {
         vatNumber: true,
         maxConcurrentSessions: true,
         strictUserAgentBinding: true,
+        requireNewDeviceStepUp: true,
         createdAt: true,
       },
     }),
@@ -367,6 +370,10 @@ export async function exportUserGdprData(user: User) {
         id: true,
         label: true,
         keyPrefix: true,
+        isCanary: true,
+        canaryAutoFreeze: true,
+        canaryTrippedCount: true,
+        lastTrippedAt: true,
         expiresAt: true,
         lastUsedAt: true,
         revokedAt: true,
@@ -374,6 +381,29 @@ export async function exportUserGdprData(user: User) {
       },
       orderBy: { createdAt: "desc" },
       take: 25,
+    }),
+    db.forensicExportWatermark.findMany({
+      where: { userId: user.id },
+      select: {
+        code: true,
+        exportKind: true,
+        artifactSha256: true,
+        createdAt: true,
+      },
+      orderBy: { createdAt: "desc" },
+      take: 100,
+    }),
+    db.trustedDevice.findMany({
+      where: { userId: user.id },
+      select: {
+        id: true,
+        label: true,
+        lastSeenAt: true,
+        revokedAt: true,
+        createdAt: true,
+      },
+      orderBy: { createdAt: "desc" },
+      take: 50,
     }),
   ]);
 
@@ -423,6 +453,8 @@ export async function exportUserGdprData(user: User) {
       : null,
     savedPayoutDestinations,
     watchOnlyViewKeys,
+    forensicWatermarks,
+    trustedDevices,
   }) as Record<string, unknown>;
 
   const canonicalPayloadSha256 = createHash("sha256")
@@ -459,6 +491,8 @@ export async function exportUserGdprData(user: User) {
     savedOpportunityFilters: savedOpportunityFilters.length,
     savedPayoutDestinations: savedPayoutDestinations.length,
     watchOnlyViewKeys: watchOnlyViewKeys.length,
+    forensicWatermarks: forensicWatermarks.length,
+    trustedDevices: trustedDevices.length,
   };
 
   return jsonValue({
@@ -537,6 +571,10 @@ export async function anonymizeUserAccount(
     await tx.withdrawalGuard.deleteMany({ where: { userId: user.id } });
     await tx.savedPayoutDestination.deleteMany({ where: { userId: user.id } });
     await tx.watchOnlyViewKey.deleteMany({ where: { userId: user.id } });
+    await tx.forensicExportWatermark.deleteMany({ where: { userId: user.id } });
+    await tx.trustedDevice.deleteMany({ where: { userId: user.id } });
+    await tx.deviceStepUpChallenge.deleteMany({ where: { userId: user.id } });
+    await tx.emergencyActionToken.deleteMany({ where: { userId: user.id } });
     await tx.passkeyCredential.deleteMany({ where: { userId: user.id } });
     await tx.passkeyChallenge.deleteMany({ where: { userId: user.id } });
     await tx.creatorShowcaseItem.deleteMany({ where: { creatorId: user.id } });
@@ -594,10 +632,13 @@ export async function anonymizeUserAccount(
         antiPhishingCiphertext: null,
         maxConcurrentSessions: null,
         strictUserAgentBinding: false,
+        requireNewDeviceStepUp: false,
+        adminAllowedCidrs: jsonValue(null),
         suspended: true,
         anonymizedAt: new Date(),
       },
     });
+    await tx.$executeRaw`UPDATE "User" SET "adminAllowedCidrs" = NULL WHERE "id" = ${user.id}`;
 
     await tx.auditLog.create({
       data: {

@@ -10,6 +10,7 @@ import { normalizeDensity } from "@/lib/pass14";
 import { pushRecentPaletteId, readRecentPaletteIds } from "@/lib/pass16";
 import { togglePrivacyEyeStore, toggleSidebarCollapsedStore } from "@/lib/pass17";
 import { toggleHighContrastPref, toggleLargeFontPref } from "@/lib/pass22";
+import { parseSmartCommandJump, toggleCockpitMode } from "@/lib/pass23";
 import type { Campaign, DashboardPaletteMeta, User } from "@/lib/types";
 import { useToast } from "./toast";
 
@@ -622,10 +623,64 @@ export function CommandPalette({
       });
     }
 
+    // Pass 23: Cockpit Essentiel/Complet toggle + Proof of Liabilities + Canary Honeytokens + Creator Monetization
+    list.push(
+      {
+        id: "action-toggle-cockpit-mode",
+        section: "action",
+        label: t("p23CmdToggleCockpit"),
+        subtitle: "/app",
+        href: "/app",
+        actionId: "TOGGLE_COCKPIT_MODE",
+        keywords: ["cockpit", "essentiel", "essential", "complet", "full", "mode", "vue"],
+      },
+      {
+        id: "nav-pol-merkle-sum",
+        section: "nav",
+        label: t("p23CmdJumpPol"),
+        subtitle: "/app/wallet#proof-of-liabilities",
+        href: "/app/wallet#proof-of-liabilities",
+        keywords: ["pol", "liabilities", "passif", "merkle-sum", "merkle", "solvency", "proof"],
+      },
+      {
+        id: "nav-canary-honeytokens",
+        section: "nav",
+        label: t("p23CmdJumpCanary"),
+        subtitle: "/app/security?tab=audit",
+        href: "/app/security?tab=audit",
+        keywords: ["canary", "honeytoken", "leurre", "view key", "audit", "zero-trust"],
+      },
+      {
+        id: "nav-creator-monetization",
+        section: "nav",
+        label: t("p23CmdJumpMonetization"),
+        subtitle: "/app/creator?tab=monetization",
+        href: "/app/creator?tab=monetization",
+        keywords: ["monetization", "attestation", "performance", "creator", "mediakit", "g+m"],
+      },
+    );
+
     return list;
   }, [user, campaigns, paletteMeta, t, locale, pathname]);
 
-  const filtered = useMemo(() => filterPaletteCommands(commands, query), [commands, query]);
+  const filtered = useMemo(() => {
+    const base = filterPaletteCommands(commands, query);
+    const jump = parseSmartCommandJump(query, user.roles.includes("ADMIN"));
+    if (!jump) return base;
+    const label =
+      jump.kind === "HANDLE"
+        ? t("p23CmdJumpProfile").replace("{handle}", jump.label.replace(/^\/?@/, ""))
+        : t("p23CmdJumpWatermark").replace("{code}", jump.label);
+    const smartItem: PaletteCommand = {
+      id: `smart-jump-${jump.kind.toLowerCase()}`,
+      section: "contextual",
+      label,
+      subtitle: jump.href,
+      href: jump.href,
+      keywords: [query],
+    };
+    return [smartItem, ...base.filter((item) => item.id !== smartItem.id)];
+  }, [commands, query, user.roles, t]);
   const safeIndex = Math.min(activeIndex, Math.max(0, filtered.length - 1));
 
   function openPalette() {
@@ -664,6 +719,17 @@ export function CommandPalette({
     if (cmd.actionId === "TOGGLE_SIDEBAR") {
       toggleSidebarCollapsedStore();
       showToast(t("p18CmdExecutedToast"), "info");
+      return;
+    }
+    if (cmd.actionId === "TOGGLE_COCKPIT_MODE") {
+      const next = toggleCockpitMode();
+      showToast(
+        `${t("p23CockpitModeLabel")}: ${t(next === "essential" ? "p23CockpitModeEssential" : "p23CockpitModeFull")}`,
+        "info",
+      );
+      if (pathname !== "/app") {
+        router.push("/app");
+      }
       return;
     }
     if (cmd.actionId === "TOGGLE_HIGH_CONTRAST") {

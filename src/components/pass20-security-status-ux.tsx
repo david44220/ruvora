@@ -41,6 +41,7 @@ import { useLocale } from "@/i18n/provider";
 import { api } from "@/lib/api";
 import { useAction } from "@/lib/hooks";
 import type { User } from "@/lib/types";
+import { ProofOfLiabilitiesCard } from "./pass23-security-pol-ux";
 import {
   buildProfileBackupJson,
   computeCampaignBurnGuardrail,
@@ -804,6 +805,10 @@ export function PublicOperationalStatusPage({ initial }: { initial: PublicOperat
               </Link>
             </div>
           </div>
+        </section>
+
+        <section className="wrap" style={{ marginBottom: 24 }}>
+          <ProofOfLiabilitiesCard mode="public" initialRoot={status.proofOfLiabilities} />
         </section>
 
         {sealOpen && (
