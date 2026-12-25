@@ -9,6 +9,7 @@ import { filterPaletteCommands, type PaletteCommand } from "@/lib/command-palett
 import { normalizeDensity } from "@/lib/pass14";
 import { pushRecentPaletteId, readRecentPaletteIds } from "@/lib/pass16";
 import { togglePrivacyEyeStore, toggleSidebarCollapsedStore } from "@/lib/pass17";
+import { toggleHighContrastPref, toggleLargeFontPref } from "@/lib/pass22";
 import type { Campaign, DashboardPaletteMeta, User } from "@/lib/types";
 import { useToast } from "./toast";
 
@@ -371,6 +372,48 @@ export function CommandPalette({
         ],
       },
       {
+        id: "nav-pass22-guide",
+        section: "nav",
+        label: t("p22CmdGuide"),
+        subtitle: "/guide · G+G",
+        href: "/guide",
+        keywords: ["guide", "architecture", "zero-trust", "merkle", "transparence", "security"],
+      },
+      {
+        id: "nav-pass22-audit-view",
+        section: "nav",
+        label: t("p22CmdAuditView"),
+        subtitle: "/audit-view · G+U",
+        href: "/audit-view",
+        keywords: ["audit", "view key", "ruv_vk", "watch-only", "comptable", "zero-pii"],
+      },
+      {
+        id: "nav-pass22-verify-receipt",
+        section: "nav",
+        label: t("p22CmdVerifyReceipt"),
+        subtitle: "/verify-receipt",
+        href: "/verify-receipt",
+        keywords: ["verify", "receipt", "merkle", "ed25519", "drag", "drop", "permalink"],
+      },
+      {
+        id: "action-toggle-high-contrast",
+        section: "action",
+        label: t("p22CmdToggleContrast"),
+        subtitle: "WCAG AAA",
+        href: "#",
+        actionId: "TOGGLE_HIGH_CONTRAST",
+        keywords: ["contrast", "contraste", "aaa", "wcag", "accessibility", "accessibilite"],
+      },
+      {
+        id: "action-toggle-font-scale",
+        section: "action",
+        label: t("p22CmdToggleFontScale"),
+        subtitle: "+12%",
+        href: "#",
+        actionId: "TOGGLE_FONT_SCALE",
+        keywords: ["font", "text", "texte", "zoom", "large", "112", "accessibility"],
+      },
+      {
         id: "action-toggle-privacy",
         section: "action",
         label: t("p18CmdTogglePrivacy"),
@@ -623,6 +666,16 @@ export function CommandPalette({
       showToast(t("p18CmdExecutedToast"), "info");
       return;
     }
+    if (cmd.actionId === "TOGGLE_HIGH_CONTRAST") {
+      const enabled = toggleHighContrastPref();
+      showToast(t(enabled ? "p22A11yContrastOn" : "p22A11yContrastOff"), "info");
+      return;
+    }
+    if (cmd.actionId === "TOGGLE_FONT_SCALE") {
+      const enabled = toggleLargeFontPref();
+      showToast(t(enabled ? "p22A11yFontLargeOn" : "p22A11yFontLargeOff"), "info");
+      return;
+    }
     if (cmd.actionId === "LOCK_ADMIN_SUDO") {
       void api("/security/mfa/lock", {})
         .then(() => {
@@ -749,6 +802,7 @@ export function CommandPalette({
             role="dialog"
             aria-modal="true"
             aria-label={t("p10CmdTitle")}
+            data-testid="command-palette-dialog"
           >
             <div className="cmd-search-row">
               <Search size={17} aria-hidden="true" style={{ color: "#edbd89", flexShrink: 0 }} />
@@ -763,6 +817,7 @@ export function CommandPalette({
                 onKeyDown={onInputKeyDown}
                 placeholder={t("p10CmdPlaceholder")}
                 aria-label={t("p10CmdPlaceholder")}
+                data-testid="command-palette-input"
               />
               <button
                 type="button"

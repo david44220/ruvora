@@ -8,6 +8,11 @@ import { assertDevelopment, isDevelopment } from "../environment";
 import { configuredEmailProvider, type EmailMessage, type EmailProvider } from "../providers/email";
 import { assertPasswordNotCompromised, hashPassword } from "./password";
 import { openSecret, randomToken, sealSecret, secretDigest, validateEncryptionKey } from "./crypto";
+import {
+  assertPasswordNotRecentlyUsed,
+  openUserAntiPhishingPhrase,
+  recordPasswordHistory,
+} from "./pass22-primitives";
 function appUrl(path: string, token?: string) {
   const origin = new URL(process.env.APP_URL ?? "http://localhost:3000");
   assert(
@@ -23,16 +28,28 @@ function appUrl(path: string, token?: string) {
 }
 export async function queueSecurityMail(
   tx: Tx,
-  user: Pick<User, "id" | "email" | "locale">,
+  user: Pick<User, "id" | "email" | "locale"> & { antiPhishingCiphertext?: string | null },
   purpose: string,
   variables: Record<string, string>,
 ) {
   const id = randomUUID();
+  let cipher = user.antiPhishingCiphertext;
+  if (cipher === undefined) {
+    const row = await tx.user.findUnique({
+      where: { id: user.id },
+      select: { antiPhishingCiphertext: true },
+    });
+    cipher = row?.antiPhishingCiphertext ?? null;
+  }
+  const antiPhishingPhrase = openUserAntiPhishingPhrase(user.id, cipher);
+  const mergedVars: Record<string, string> = antiPhishingPhrase
+    ? { ...variables, antiPhishingPhrase }
+    : { ...variables };
   const message: EmailMessage = {
     to: user.email,
     locale: user.locale,
     template: purpose,
-    variables,
+    variables: mergedVars,
   };
   await tx.mailOutbox.create({
     data: {
@@ -175,12 +192,14 @@ export async function redeemPasswordReset(input: unknown) {
       400,
     );
     assertPasswordNotCompromised(value.password, user.email);
+    await assertPasswordNotRecentlyUsed(tx, user.id, value.password);
     const now = new Date();
     await tx.emailSecurityToken.updateMany({
       where: { userId: user.id, purpose: "RESET_PASSWORD", consumedAt: null },
       data: { consumedAt: now },
     });
     await tx.user.update({ where: { id: user.id }, data: { passwordHash } });
+    await recordPasswordHistory(tx, user.id, value.password);
     await tx.session.deleteMany({ where: { userId: user.id } });
     await queueSecurityMail(tx, user, "PASSWORD_CHANGED", { url: appUrl("/login") });
     await tx.auditLog.create({

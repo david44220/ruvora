@@ -39,6 +39,12 @@ import {
   OfflineSha256VerifierCard,
 } from "./pass18-clarity-crypto";
 import { PublicGovernanceChangelogCard } from "./pass21-security-trust-ux";
+import { ReadingProgressBar } from "./pass22-a11y-chrome";
+import {
+  IndicativeCurrencySelector,
+  LedgerMerkleCheckpointCard,
+} from "./pass22-security-merkle-ux";
+import { formatIndicativeCurrencyFromEurMinor, type DisplayCurrencyCode } from "@/lib/pass22";
 import { useToast } from "./toast";
 
 // ============================================================================
@@ -49,6 +55,7 @@ export function PublicEconomyTrustCenter({ metrics }: { metrics: PublicTrustMetr
   const { t, locale } = useLocale();
   const [poolEur, setPoolEur] = useState("1000");
   const [reservePct, setReservePct] = useState(20);
+  const [displayCurrency, setDisplayCurrency] = useState<DisplayCurrencyCode>("EUR");
 
   const demo = useMemo(() => {
     const parsedEur = Number(poolEur.replace(",", "."));
@@ -86,6 +93,7 @@ export function PublicEconomyTrustCenter({ metrics }: { metrics: PublicTrustMetr
 
   return (
     <>
+      <ReadingProgressBar />
       <PublicNav />
       <main id="main" className="public-page" data-testid="economy-trust-page">
         <section className="wrap explore-hero">
@@ -214,6 +222,11 @@ export function PublicEconomyTrustCenter({ metrics }: { metrics: PublicTrustMetr
             <p className="muted-copy" style={{ marginBottom: 16 }}>
               {t("p15EconomySimDesc")}
             </p>
+            <IndicativeCurrencySelector
+              value={displayCurrency}
+              onChange={setDisplayCurrency}
+              testId="economy-currency-selector"
+            />
             <div className="economy-sim-controls">
               <label className="field">
                 <span>{t("p15EconomySimPoolLabel")}</span>
@@ -246,11 +259,25 @@ export function PublicEconomyTrustCenter({ metrics }: { metrics: PublicTrustMetr
             <div className="reach-estimator-results" style={{ marginBottom: 14 }}>
               <div className="estimator-kpi">
                 <span>{t("p15EconomySimReserveOut")}</span>
-                <strong>{minorMoney(demo.reserveMinor, locale)}</strong>
+                <strong data-testid="economy-sim-reserve-out">
+                  {formatIndicativeCurrencyFromEurMinor(demo.reserveMinor, displayCurrency, locale)}
+                </strong>
+                {displayCurrency !== "EUR" && (
+                  <small>EUR: {minorMoney(demo.reserveMinor, locale)}</small>
+                )}
               </div>
               <div className="estimator-kpi">
                 <span>{t("p15EconomySimDistributable")}</span>
-                <strong>{minorMoney(demo.distributableMinor, locale)}</strong>
+                <strong data-testid="economy-sim-distributable-out">
+                  {formatIndicativeCurrencyFromEurMinor(
+                    demo.distributableMinor,
+                    displayCurrency,
+                    locale,
+                  )}
+                </strong>
+                {displayCurrency !== "EUR" && (
+                  <small>EUR: {minorMoney(demo.distributableMinor, locale)}</small>
+                )}
               </div>
             </div>
 
@@ -267,7 +294,13 @@ export function PublicEconomyTrustCenter({ metrics }: { metrics: PublicTrustMetr
                     <tr key={row.id}>
                       <td>{row.id}</td>
                       <td className="number">
-                        <strong>{minorMoney(row.shareMinor, locale)}</strong>
+                        <strong>
+                          {formatIndicativeCurrencyFromEurMinor(
+                            row.shareMinor,
+                            displayCurrency,
+                            locale,
+                          )}
+                        </strong>
                       </td>
                     </tr>
                   ))}
@@ -289,6 +322,9 @@ export function PublicEconomyTrustCenter({ metrics }: { metrics: PublicTrustMetr
         <section className="wrap" style={{ marginBottom: 28 }}>
           <PublicGovernanceChangelogCard />
         </section>
+
+        {/* RFC-6962 Chained Ledger Merkle Checkpoint (Pass 22) */}
+        <LedgerMerkleCheckpointCard />
 
         {/* Browser-Only WebCrypto Offline SHA-256 + Ed25519 Receipt & Archive Verifier */}
         <OfflineSha256VerifierCard />

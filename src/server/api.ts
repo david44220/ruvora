@@ -244,6 +244,25 @@ import {
   toggleWithdrawalsCircuitBreaker,
   triggerAccountPanicLock,
 } from "./pass21";
+import {
+  addSavedPayoutDestination,
+  cancelPendingGuardRelaxation,
+  clearAntiPhishingPhrase,
+  createWatchOnlyViewKey,
+  exportLedgerEntryMerkleProof,
+  getAntiPhishingStatus,
+  getOrCreatePublicMerkleCheckpoint,
+  getSessionPolicy,
+  getWithdrawalGuard,
+  listSavedPayoutDestinations,
+  listWatchOnlyViewKeys,
+  revokeSavedPayoutDestination,
+  revokeWatchOnlyViewKey,
+  setAntiPhishingPhrase,
+  updateSessionPolicy,
+  updateWithdrawalGuard,
+  userAgentDigest,
+} from "./pass22";
 export async function readJson(request: Request): Promise<unknown> {
   assert(
     request.headers.get("content-type")?.split(";")[0] === "application/json",
@@ -450,6 +469,29 @@ export async function handleApi(request: NextRequest, path: string[]) {
           },
         });
       }
+      if (route === "public/economy/merkle-checkpoint") {
+        await limitRate("merkle-checkpoint-ip", ip, 90, 60);
+        const checkpoint = await getOrCreatePublicMerkleCheckpoint();
+        const download = request.nextUrl.searchParams.get("download") === "1";
+        return new NextResponse(JSON.stringify(checkpoint, null, 2), {
+          status: 200,
+          headers: {
+            "content-type": "application/json; charset=utf-8",
+            "cache-control": "no-store, private",
+            pragma: "no-cache",
+            "x-content-type-options": "nosniff",
+            "cross-origin-resource-policy": "same-origin",
+            "x-canonical-payload-sha256": checkpoint.canonicalPayloadSha256,
+            "x-ruvora-signature-ed25519": checkpoint.signature.signatureBase64Url,
+            "x-request-id": requestId,
+            ...(download
+              ? {
+                  "content-disposition": `attachment; filename="ruvora-merkle-checkpoint-seq-${checkpoint.payload.sequence}.json"`,
+                }
+              : {}),
+          },
+        });
+      }
       if (route === "public/status") {
         await limitRate("public-status-ip", ip, 120, 60);
         const statusSnap = await getPublicOperationalStatus();
@@ -638,6 +680,50 @@ export async function handleApi(request: NextRequest, path: string[]) {
             "x-request-id": requestId,
           },
         });
+      }
+      if (
+        path[0] === "wallet" &&
+        path[1] === "ledger" &&
+        path.length === 4 &&
+        path[3] === "merkle-proof"
+      ) {
+        await limitRate("merkle-proof-ip", ip, 30, 60);
+        const proof = await exportLedgerEntryMerkleProof(await requireUser(), path[2]!);
+        const download = request.nextUrl.searchParams.get("download") === "1";
+        return new NextResponse(JSON.stringify(proof, null, 2), {
+          status: 200,
+          headers: {
+            "content-type": "application/json; charset=utf-8",
+            "cache-control": "private, no-store",
+            pragma: "no-cache",
+            "x-content-type-options": "nosniff",
+            "x-canonical-payload-sha256": proof.canonicalPayloadSha256,
+            "x-ruvora-signature-ed25519": proof.signature.signatureBase64Url,
+            "x-request-id": requestId,
+            ...(download
+              ? {
+                  "content-disposition": `attachment; filename="ruvora-merkle-proof-${path[2]}.json"`,
+                }
+              : {}),
+          },
+        });
+      }
+      if (route === "security/pass22-state") {
+        const user = await requireUser();
+        const [antiPhishing, sessionPolicy, viewKeys] = await Promise.all([
+          getAntiPhishingStatus(user),
+          getSessionPolicy(user),
+          listWatchOnlyViewKeys(user),
+        ]);
+        return response({ antiPhishing, sessionPolicy, viewKeys }, requestId);
+      }
+      if (route === "wallet/guard") {
+        const user = await requireUser();
+        const [guard, destinations] = await Promise.all([
+          getWithdrawalGuard(user),
+          listSavedPayoutDestinations(user),
+        ]);
+        return response({ guard, destinations }, requestId);
       }
       if (route === "wallet/balance-attestation") {
         await limitRate("wallet-attestation-ip", ip, 30, 60);
@@ -1074,7 +1160,7 @@ export async function handleApi(request: NextRequest, path: string[]) {
         return response(await beginPasskeyAuthentication(null), requestId);
       }
       if (route === "auth/passkey/verify") {
-        const result = await completePasskeyLogin(input, ip);
+        const result = await completePasskeyLogin(input, ip, request.headers.get("user-agent"));
         const output = response(
           {
             user: result.user,
@@ -1093,7 +1179,10 @@ export async function handleApi(request: NextRequest, path: string[]) {
         return output;
       }
       if (route === "auth/register" || route === "auth/login") {
-        const result = await (route === "auth/register" ? register(input, ip) : login(input, ip));
+        const ua = request.headers.get("user-agent");
+        const result = await (route === "auth/register"
+          ? register(input, ip, ua)
+          : login(input, ip, ua));
         const output = response(
           {
             user: result.user,
@@ -1440,6 +1529,54 @@ export async function handleApi(request: NextRequest, path: string[]) {
         return response(await revokeSessions(user, sessionToken, input), requestId);
       if (route === "security/sessions/revoke-others")
         return response(await revokeOtherSessions(user, sessionToken), requestId);
+      if (route === "security/anti-phishing") {
+        await limitRate("anti-phishing", user.id, 15, 900);
+        return response(await setAntiPhishingPhrase(user, input), requestId);
+      }
+      if (route === "security/anti-phishing/clear") {
+        await limitRate("anti-phishing", user.id, 15, 900);
+        return response(await clearAntiPhishingPhrase(user, input), requestId);
+      }
+      if (route === "security/session-policy") {
+        await limitRate("session-policy", user.id, 20, 900);
+        return response(
+          await updateSessionPolicy(
+            user,
+            sessionToken,
+            input,
+            userAgentDigest(request.headers.get("user-agent")),
+          ),
+          requestId,
+        );
+      }
+      if (route === "security/view-keys") {
+        await limitRate("view-keys", user.id, 20, 900);
+        return response(await createWatchOnlyViewKey(user, input), requestId, 201);
+      }
+      if (
+        path[0] === "security" &&
+        path[1] === "view-keys" &&
+        path.length === 4 &&
+        path[3] === "revoke"
+      )
+        return response(await revokeWatchOnlyViewKey(user, path[2]!), requestId);
+      if (route === "wallet/guard") {
+        await limitRate("wallet-guard", user.id, 20, 900);
+        return response(await updateWithdrawalGuard(user, input), requestId);
+      }
+      if (route === "wallet/guard/cancel-relaxation")
+        return response(await cancelPendingGuardRelaxation(user), requestId);
+      if (route === "wallet/destinations") {
+        await limitRate("wallet-dest", user.id, 20, 900);
+        return response(await addSavedPayoutDestination(user, input), requestId, 201);
+      }
+      if (
+        path[0] === "wallet" &&
+        path[1] === "destinations" &&
+        path.length === 4 &&
+        path[3] === "revoke"
+      )
+        return response(await revokeSavedPayoutDestination(user, path[2]!), requestId);
       if (route === "admin/circuit-breaker/withdrawals")
         return response(
           await toggleWithdrawalsCircuitBreaker(user, sessionToken, input),

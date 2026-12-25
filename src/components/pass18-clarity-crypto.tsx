@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent } from "react";
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -14,9 +14,11 @@ import {
   FileCheck2,
   FlaskConical,
   Layers3,
+  Link2,
   RotateCcw,
   ShieldCheck,
   Trophy,
+  Upload,
   XCircle,
   Zap,
 } from "lucide-react";
@@ -24,6 +26,11 @@ import { useLocale } from "@/i18n/provider";
 import type { MessageKey } from "@/i18n/messages";
 import { minorMoney, ruNumber } from "@/lib/api";
 import { verifyEd25519SignatureWebCrypto, type Ed25519VerifyStatus } from "@/lib/pass21";
+import {
+  buildVerifyReceiptPermalink,
+  parseVerifyReceiptFragment,
+  verifyMerkleInclusionProofWebCrypto,
+} from "@/lib/pass22";
 import {
   buildProfileEmbedConfig,
   computeEconomicRulesDiff,
@@ -245,13 +252,25 @@ async function webCryptoSha256Hex(bytes: Uint8Array): Promise<string> {
 
 export function OfflineSha256VerifierCard() {
   const { t } = useLocale();
+  const { showToast } = useToast();
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [fileName, setFileName] = useState<string | null>(null);
   const [computedSha256, setComputedSha256] = useState<string | null>(null);
   const [expectedInput, setExpectedInput] = useState("");
+  const [dragging, setDragging] = useState(false);
+  const [permalinkFragment, setPermalinkFragment] = useState<{
+    sha256: string;
+    keyId: string;
+    label: string;
+  }>({ sha256: "", keyId: "", label: "" });
   const [ed25519Result, setEd25519Result] = useState<{
     status: Ed25519VerifyStatus;
     keyId: string;
+  } | null>(null);
+  const [merkleResult, setMerkleResult] = useState<{
+    valid: boolean;
+    stepsCount: number;
+    leafIndex: number;
   } | null>(null);
   const [artifactMeta, setArtifactMeta] = useState<{
     kind: string;
@@ -261,11 +280,24 @@ export function OfflineSha256VerifierCard() {
     summaryLabel: string | null;
   } | null>(null);
 
-  async function handleFileSelect(e: ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  useEffect(() => {
+    function syncHash() {
+      if (typeof window === "undefined") return;
+      const parsed = parseVerifyReceiptFragment(window.location.hash);
+      setPermalinkFragment(parsed);
+      if (parsed.sha256) {
+        setExpectedInput((cur) => cur || parsed.sha256);
+      }
+    }
+    syncHash();
+    window.addEventListener("hashchange", syncHash);
+    return () => window.removeEventListener("hashchange", syncHash);
+  }, []);
+
+  async function processFile(file: File) {
     setFileName(file.name);
     setEd25519Result(null);
+    setMerkleResult(null);
     const rawBuffer = await file.arrayBuffer();
     const rawBytes = new Uint8Array(rawBuffer);
 
@@ -277,7 +309,9 @@ export function OfflineSha256VerifierCard() {
         const canonicalBytes = new TextEncoder().encode(inspected.canonicalTextToHash);
         const hash = await webCryptoSha256Hex(canonicalBytes);
         setComputedSha256(hash);
-        if (inspected.embeddedSha256) {
+        if (inspected.embeddedSha256 && !permalinkFragment.sha256) {
+          setExpectedInput(inspected.embeddedSha256);
+        } else if (inspected.embeddedSha256 && !expectedInput) {
           setExpectedInput(inspected.embeddedSha256);
         }
         if (inspected.ed25519Signature) {
@@ -286,6 +320,18 @@ export function OfflineSha256VerifierCard() {
             inspected.ed25519Signature,
           );
           setEd25519Result(verified);
+        }
+        if (inspected.merkleProof) {
+          const mp = await verifyMerkleInclusionProofWebCrypto({
+            leafCanonical: inspected.merkleProof.leafCanonical,
+            rootHash: inspected.merkleProof.rootHash,
+            steps: inspected.merkleProof.steps,
+          });
+          setMerkleResult({
+            valid: mp.valid,
+            stepsCount: inspected.merkleProof.steps.length,
+            leafIndex: inspected.merkleProof.leafIndex,
+          });
         }
         setArtifactMeta({
           kind: inspected.kind,
@@ -309,11 +355,51 @@ export function OfflineSha256VerifierCard() {
     });
   }
 
+  async function handleFileSelect(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    await processFile(file);
+  }
+
+  function handleDragOver(e: DragEvent<HTMLDivElement>) {
+    e.preventDefault();
+    setDragging(true);
+  }
+
+  function handleDragLeave() {
+    setDragging(false);
+  }
+
+  async function handleDrop(e: DragEvent<HTMLDivElement>) {
+    e.preventDefault();
+    setDragging(false);
+    const file = e.dataTransfer.files?.[0];
+    if (!file) return;
+    await processFile(file);
+  }
+
+  async function copyPermalink() {
+    if (!computedSha256) return;
+    const rel = buildVerifyReceiptPermalink({
+      sha256: computedSha256,
+      keyId: ed25519Result?.keyId,
+      label: artifactMeta?.summaryLabel || fileName || undefined,
+    });
+    const abs = typeof window !== "undefined" ? `${window.location.origin}${rel}` : rel;
+    try {
+      await navigator.clipboard.writeText(abs);
+    } catch {
+      // Clipboard may be unavailable in restricted contexts
+    }
+    showToast(t("p22VerifyPermalinkCopied"), "success");
+  }
+
   function resetVerifier() {
     setFileName(null);
     setComputedSha256(null);
-    setExpectedInput("");
+    setExpectedInput(permalinkFragment.sha256 || "");
     setEd25519Result(null);
+    setMerkleResult(null);
     setArtifactMeta(null);
     if (inputRef.current) inputRef.current.value = "";
   }
@@ -321,6 +407,13 @@ export function OfflineSha256VerifierCard() {
   const normalizedExpected = normalizeSha256Hex(expectedInput);
   const hasComparison = Boolean(computedSha256 && normalizedExpected);
   const isMatch = Boolean(hasComparison && computedSha256 === normalizedExpected);
+  const hasPermalinkExpectation = Boolean(permalinkFragment.sha256);
+  const permalinkMatches = Boolean(
+    hasPermalinkExpectation &&
+    computedSha256 &&
+    computedSha256 === permalinkFragment.sha256 &&
+    (!permalinkFragment.keyId || ed25519Result?.keyId === permalinkFragment.keyId),
+  );
 
   return (
     <section className="wrap" id="sha256-verifier" style={{ marginBottom: 28 }}>
@@ -332,6 +425,44 @@ export function OfflineSha256VerifierCard() {
             <p className="muted-copy">{t("p18VerifierSubtitle")}</p>
           </div>
           <FileCheck2 size={22} className="accent-icon" aria-hidden="true" />
+        </div>
+
+        {hasPermalinkExpectation && (
+          <div
+            className="p22-ratchet-banner"
+            style={{ marginBottom: 14 }}
+            data-testid="verifier-permalink-banner"
+          >
+            <div>
+              <strong>{t("p22VerifyPermalinkHintBanner")}</strong>
+              <p className="p22-mono-wrap" style={{ marginTop: 4 }}>
+                SHA-256: {permalinkFragment.sha256}
+                {permalinkFragment.keyId ? ` · Key ID: ${permalinkFragment.keyId}` : ""}
+                {permalinkFragment.label ? ` · ${permalinkFragment.label}` : ""}
+              </p>
+            </div>
+          </div>
+        )}
+
+        <div
+          className={`p22-dropzone ${dragging ? "is-dragging" : ""}`}
+          onDragOver={handleDragOver}
+          onDragLeave={handleDragLeave}
+          onDrop={(e) => void handleDrop(e)}
+          onClick={() => inputRef.current?.click()}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              inputRef.current?.click();
+            }
+          }}
+          data-testid="sha256-verifier-dropzone"
+        >
+          <Upload size={20} className="accent-icon" aria-hidden="true" />
+          <span className="p22-dropzone-title">{t("p22VerifyDropTitle")}</span>
+          <span className="p22-dropzone-hint">{t("p22VerifyDropHint")}</span>
         </div>
 
         <div className="verifier-controls-grid">
@@ -431,6 +562,34 @@ export function OfflineSha256VerifierCard() {
                   <ShieldCheck size={13} /> {t("p21VerifierKindGovernanceChangelog")}
                 </span>
               )}
+              {artifactMeta?.kind === "LEDGER_MERKLE_CHECKPOINT_V1" && (
+                <span
+                  className="pill-tag report-status-active"
+                  data-testid="sha256-merkle-checkpoint-ok"
+                >
+                  <ShieldCheck size={13} /> {t("p22MerkleTitle")}
+                </span>
+              )}
+              {artifactMeta?.kind === "VIEW_KEY_PORTFOLIO_V1" && (
+                <span
+                  className="pill-tag report-status-active"
+                  data-testid="sha256-view-key-portfolio-ok"
+                >
+                  <ShieldCheck size={13} /> {t("p22AuditViewZeroPiiBadge")}
+                </span>
+              )}
+              {merkleResult && (
+                <span
+                  className={`pill-tag ${merkleResult.valid ? "report-status-active" : "report-status-revoked"}`}
+                  data-testid="merkle-proof-verify-badge"
+                  data-valid={String(merkleResult.valid)}
+                >
+                  {merkleResult.valid ? <CheckCircle2 size={14} /> : <XCircle size={14} />}
+                  {t(merkleResult.valid ? "p22MerkleProofVerifyOk" : "p22MerkleProofVerifyFail")} ·
+                  #{merkleResult.leafIndex} ({merkleResult.stepsCount}{" "}
+                  {t("p22MerkleProofStepsLabel")})
+                </span>
+              )}
               {hasComparison && (
                 <span
                   className={`pill-tag ${isMatch ? "report-status-active" : "report-status-revoked"}`}
@@ -438,6 +597,15 @@ export function OfflineSha256VerifierCard() {
                 >
                   {isMatch ? <CheckCircle2 size={14} /> : <XCircle size={14} />}
                   {t(isMatch ? "p18VerifierMatchValid" : "p18VerifierMatchInvalid")}
+                </span>
+              )}
+              {hasPermalinkExpectation && (
+                <span
+                  className={`pill-tag ${permalinkMatches ? "report-status-active" : "report-status-revoked"}`}
+                  data-testid="verifier-permalink-match-badge"
+                >
+                  {permalinkMatches ? <CheckCircle2 size={14} /> : <XCircle size={14} />}
+                  {t(permalinkMatches ? "p22VerifyPermalinkMatch" : "p22VerifyPermalinkMismatch")}
                 </span>
               )}
               {ed25519Result && (
@@ -467,6 +635,14 @@ export function OfflineSha256VerifierCard() {
                   · <span className="mono">{ed25519Result.keyId}</span>
                 </span>
               )}
+              <button
+                type="button"
+                className="button button-small button-secondary"
+                onClick={() => void copyPermalink()}
+                data-testid="sha256-copy-permalink-btn"
+              >
+                <Link2 size={13} /> {t("p22VerifyPermalinkBtn")}
+              </button>
               <button
                 type="button"
                 className="button button-small button-secondary"

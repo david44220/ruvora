@@ -86,6 +86,8 @@ export function KeyboardShortcutsController({
           l: "/app/security",
           y: "/economy",
           r: "/app/referrals",
+          g: "/guide",
+          u: "/audit-view",
         };
         const dest = map[lower];
         if (dest) {
@@ -126,6 +128,8 @@ export function KeyboardShortcutsController({
     { keys: ["G", "L"], label: t("p21ShortcutGoSecurity") },
     { keys: ["G", "Y"], label: t("p21ShortcutGoEconomy") },
     { keys: ["G", "R"], label: t("p21ShortcutGoReferrals") },
+    { keys: ["G", "G"], label: t("p22ShortcutGuide") },
+    { keys: ["G", "U"], label: t("p22ShortcutAuditView") },
   ];
 
   return (
@@ -160,8 +164,8 @@ export function KeyboardShortcutsController({
             <li key={row.label}>
               <span>{row.label}</span>
               <span className="shortcuts-keys">
-                {row.keys.map((k) => (
-                  <kbd key={k}>{k}</kbd>
+                {row.keys.map((k, idx) => (
+                  <kbd key={`${k}-${idx}`}>{k}</kbd>
                 ))}
               </span>
             </li>

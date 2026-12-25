@@ -1,5 +1,5 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { Role, type User } from "@prisma/client";
 import { z } from "zod";
 import { atomic, db, type Tx } from "./db";
@@ -14,6 +14,12 @@ import { isDevelopment } from "./environment";
 import { userAvatarUrl } from "./avatars";
 import { notifyUser } from "./notifications";
 import { normalizePartnershipAvailability } from "../lib/pass18";
+import {
+  assertPasswordNotRecentlyUsed,
+  enforceSessionConcurrencyFifo,
+  recordPasswordHistory,
+  userAgentDigest,
+} from "./security/pass22-primitives";
 export const sessionCookieName = () =>
   !isDevelopment() ? "__Host-ruvora_session" : "ruvora_session";
 export const SESSION_COOKIE = sessionCookieName();
@@ -98,21 +104,28 @@ export async function limitRate(scope: string, identifier: string, limit = 10, s
 export async function pruneExpiredRateLimits() {
   return db.rateLimit.deleteMany({ where: { windowEnd: { lt: new Date() } } });
 }
-async function createSession(tx: Tx, userId: string) {
+async function createSession(
+  tx: Tx,
+  userId: string,
+  options?: { userAgent?: string | null; maxConcurrentSessions?: number | null },
+) {
   const token = randomBytes(32).toString("base64url");
   const expiresAt = new Date(Date.now() + 7 * 86400_000);
+  const id = randomUUID();
   await tx.session.create({
     data: {
-      id: randomUUID(),
+      id,
       tokenHash: tokenDigest(token),
       userId,
       expiresAt,
       authenticatedAt: new Date(),
+      userAgentHash: userAgentDigest(options?.userAgent),
     },
   });
+  await enforceSessionConcurrencyFifo(tx, userId, options?.maxConcurrentSessions, id);
   return { token, expiresAt };
 }
-export async function register(input: unknown, ip?: string) {
+export async function register(input: unknown, ip?: string, userAgent?: string | null) {
   // Referral identity is bound separately from server-issued opaque attribution.
   const value = registration.parse(input);
   if (ip) await limitRate("register-ip", ip, 20, 900);
@@ -135,13 +148,20 @@ export async function register(input: unknown, ip?: string) {
         locale: value.locale,
       },
     });
+    await recordPasswordHistory(tx, user.id, value.password);
     await tx.auditLog.create({
       data: { actorId: user.id, action: "ACCOUNT_REGISTERED", targetId: user.id, details: {} },
     });
-    return { user: publicUser(user), session: await createSession(tx, user.id) };
+    return {
+      user: publicUser(user),
+      session: await createSession(tx, user.id, {
+        userAgent,
+        maxConcurrentSessions: user.maxConcurrentSessions,
+      }),
+    };
   });
 }
-export async function login(input: unknown, ip?: string) {
+export async function login(input: unknown, ip?: string, userAgent?: string | null) {
   const value = credentials.strict().parse(input);
   if (ip) await limitRate("login-ip", ip, 40, 900);
   await limitRate("login", value.email);
@@ -218,7 +238,10 @@ export async function login(input: unknown, ip?: string) {
     );
     if (upgradedHash)
       await tx.user.update({ where: { id: current.id }, data: { passwordHash: upgradedHash } });
-    const session = await createSession(tx, current.id);
+    const session = await createSession(tx, current.id, {
+      userAgent,
+      maxConcurrentSessions: current.maxConcurrentSessions,
+    });
     await tx.auditLog.create({
       data: {
         actorId: current.id,
@@ -253,6 +276,7 @@ export async function changePassword(user: User, token: string | undefined, inpu
     "Password verification failed.",
     401,
   );
+  await assertPasswordNotRecentlyUsed(db, user.id, value.newPassword);
   const newHash = await hashPassword(value.newPassword);
   return atomic(async (tx) => {
     assert(token && token.length <= 128, "UNAUTHENTICATED", "Sign in to continue.", 401);
@@ -271,7 +295,14 @@ export async function changePassword(user: User, token: string | undefined, inpu
       "Sign in to continue.",
       401,
     );
+    await assertPasswordNotRecentlyUsed(tx, user.id, value.newPassword);
+    // Backfill current password into history if user predates Pass 22 history tracking
+    const existingHistCount = await tx.passwordHistory.count({ where: { userId: user.id } });
+    if (existingHistCount === 0) {
+      await recordPasswordHistory(tx, user.id, value.currentPassword);
+    }
     await tx.user.update({ where: { id: user.id }, data: { passwordHash: newHash } });
+    await recordPasswordHistory(tx, user.id, value.newPassword);
     const revoked = await tx.session.deleteMany({
       where: { userId: user.id, id: { not: session.id } },
     });
@@ -290,25 +321,57 @@ export async function changePassword(user: User, token: string | undefined, inpu
     return { ok: true, revokedOtherSessions: revoked.count };
   });
 }
-export async function sessionFromToken(token?: string) {
+export async function sessionFromToken(token?: string, requestUserAgent?: string | null) {
   if (!token || token.length > 128) return null;
   const session = await db.session.findUnique({
     where: { tokenHash: tokenDigest(token) },
     include: { user: true },
   });
-  return session &&
-    session.expiresAt > new Date() &&
-    !session.user.suspended &&
-    (isDevelopment() || !session.user.isDemo)
-    ? session
-    : null;
+  if (
+    !session ||
+    session.expiresAt <= new Date() ||
+    session.user.suspended ||
+    (!isDevelopment() && session.user.isDemo)
+  ) {
+    return null;
+  }
+  if (session.user.strictUserAgentBinding && session.userAgentHash) {
+    const incomingHash = userAgentDigest(requestUserAgent);
+    if (incomingHash && incomingHash !== session.userAgentHash) {
+      await db.session.deleteMany({ where: { id: session.id } });
+      await db.riskEvent.create({
+        data: {
+          userId: session.userId,
+          kind: "SESSION_UA_MISMATCH",
+          detail: "Strict User-Agent binding rejected mismatched browser fingerprint.",
+        },
+      });
+      await db.auditLog.create({
+        data: {
+          actorId: session.userId,
+          action: "SESSION_UA_MISMATCH",
+          targetId: session.id,
+          details: { strictUserAgentBinding: true },
+        },
+      });
+      return null;
+    }
+  }
+  return session;
 }
-export async function userFromToken(token?: string) {
-  return (await sessionFromToken(token))?.user ?? null;
+export async function userFromToken(token?: string, requestUserAgent?: string | null) {
+  return (await sessionFromToken(token, requestUserAgent))?.user ?? null;
 }
 export async function getCurrentUser() {
   const jar = await cookies();
-  return userFromToken(jar.get(sessionCookieName())?.value ?? jar.get("ruvora_session")?.value);
+  let ua: string | null = null;
+  try {
+    const hdrs = await headers();
+    ua = hdrs.get("user-agent");
+  } catch {
+    // Outside request headers context (e.g., direct unit call)
+  }
+  return userFromToken(jar.get(sessionCookieName())?.value ?? jar.get("ruvora_session")?.value, ua);
 }
 export async function requireUser() {
   const user = await getCurrentUser();

@@ -11,6 +11,9 @@ import { isDevelopment } from "./environment";
 import { assert } from "./errors";
 import { consumeApproval } from "./security/approvals";
 import { getCreatorReliability } from "./risk";
+import { computeSecurityPosture } from "../lib/pass14";
+import { computeProfileLinkHealth } from "../lib/pass16";
+import { getWithdrawalGuard } from "./pass22";
 export async function getDashboard(user: User) {
   const [
     ru,
@@ -112,6 +115,11 @@ export async function getDashboard(user: User) {
     palettePromos,
     paletteSubIds,
     monthlyGoal,
+    passkeyCount,
+    recoveryCodesRemaining,
+    activeSessionsCount,
+    withdrawalGuard,
+    ledgerZeroSumAgg,
   ] = await Promise.all([
     user.roles.includes("CREATOR")
       ? db.campaignInvitation.count({ where: { creatorId: user.id, state: "PENDING" } })
@@ -187,7 +195,45 @@ export async function getDashboard(user: User) {
       select: { id: true, subId: true, slug: true, customSlug: true, socialChannel: true },
     }),
     import("./goals").then((m) => m.getCreatorGoalProgress(user.id, now)),
+    db.passkeyCredential.count({ where: { userId: user.id } }),
+    db.mfaRecoveryCode.count({ where: { userId: user.id, consumedAt: null } }),
+    db.session.count({ where: { userId: user.id, expiresAt: { gt: now } } }),
+    getWithdrawalGuard(user),
+    db.ledgerEntry.aggregate({ _sum: { amountMinor: true } }),
   ]);
+
+  const securityPosture = computeSecurityPosture({
+    emailVerified: Boolean(user.emailVerifiedAt),
+    mfaEnabled: Boolean(user.mfaEnabledAt),
+    passkeyCount,
+    recoveryCodesRemaining,
+    activeSessionsCount,
+  });
+  const socialLinksArr = Array.isArray(user.socialLinks) ? user.socialLinks : [];
+  const customLinksArr = Array.isArray(user.customLinks)
+    ? (user.customLinks as Array<{ title?: string; url?: string; endsAt?: string | null }>).filter(
+        (l): l is { title?: string; url: string; endsAt?: string | null } =>
+          Boolean(l && typeof l.url === "string"),
+      )
+    : [];
+  const serviceOffersArr = Array.isArray(user.serviceOffers) ? user.serviceOffers : [];
+  const spotlightObj =
+    user.spotlightBanner &&
+    typeof user.spotlightBanner === "object" &&
+    !Array.isArray(user.spotlightBanner)
+      ? (user.spotlightBanner as { title?: string; expiresAt?: string | null })
+      : null;
+  const linkHealth = computeProfileLinkHealth({
+    avatarUrl: user.avatarStorageKey ? `/api/avatars/${user.id}` : null,
+    bio: user.bio,
+    socialLinksCount: socialLinksArr.length,
+    customLinks: customLinksArr,
+    spotlightBanner: spotlightObj,
+    serviceOffersCount: serviceOffersArr.length,
+    audienceStatus: user.audienceStatus,
+    nowMs: now.getTime(),
+  });
+  const ledgerZeroSumBalanced = (ledgerZeroSumAgg._sum.amountMinor ?? 0n) === 0n;
 
   // Build 14-day UTC sparkline series
   const sparkMap = new Map<string, { clicks: number; sessions: number; validated: number }>();
@@ -257,6 +303,22 @@ export async function getDashboard(user: User) {
       unreadNotifications,
     },
     cockpit: {
+      healthStrip: {
+        securityPostureScore: securityPosture.score,
+        securityPostureGrade: securityPosture.grade,
+        linkHealthScore: linkHealth.score,
+        linkHealthTier: linkHealth.tier,
+        withdrawalGuardActive: Boolean(
+          withdrawalGuard.paused ||
+          withdrawalGuard.allowlistOnly ||
+          withdrawalGuard.dailyLimitMinor !== null ||
+          (withdrawalGuard.blockedStartHourUtc !== null &&
+            withdrawalGuard.blockedEndHourUtc !== null),
+        ),
+        withdrawalGuardPaused: withdrawalGuard.paused,
+        withdrawalGuardPendingRelaxation: Boolean(withdrawalGuard.pendingRelaxation),
+        ledgerZeroSumBalanced,
+      },
       checklist: {
         ...checklistFlags,
         completedCount,

@@ -94,6 +94,15 @@ export class ResendEmailProvider implements EmailProvider {
       text = isFr
         ? `Bonjour,\n\nUn verrouillage d'urgence (Panic Lock) vient d'être déclenché sur votre compte Ruvora (${lockedAt}).\nToutes vos sessions ont été révoquées et les retraits sont immédiatement gelés.\n\nPour lever ce verrouillage après vérification, contactez l'équipe sécurité ou consultez l'état du service : ${statusUrl}`
         : `Hello,\n\nAn emergency panic lock was triggered on your Ruvora account (${lockedAt}).\nAll active sessions have been revoked and payouts are immediately frozen.\n\nTo clear this lock after identity verification, contact the security team or view service status: ${statusUrl}`;
+    } else if (message.template === "WITHDRAWAL_GUARD_RELAXATION_SCHEDULED") {
+      subject = isFr
+        ? "ALERTE SÉCURITÉ : Assouplissement du Garde-Fou Retraits planifié (délai 24 h)"
+        : "SECURITY ALERT: Withdrawal Guard relaxation scheduled (24h ratchet cooldown)";
+      const effectiveAt = message.variables.effectiveAt ?? "";
+      const walletUrl = message.variables.url ?? "";
+      text = isFr
+        ? `Bonjour,\n\nUn assouplissement de votre Garde-Fou Personnel de Retrait a été demandé et prendra effet après le délai de sécurité bancaire de 24 h (${effectiveAt}).\nSi vous n'êtes pas à l'origine de cette demande, annulez-la immédiatement ou déclenchez le Panic Lock : ${walletUrl}`
+        : `Hello,\n\nA relaxation of your Personal Withdrawal Guard was requested and will take effect after the 24h banking ratchet cooldown (${effectiveAt}).\nIf you did not request this change, cancel it immediately or trigger Panic Lock: ${walletUrl}`;
     } else {
       subject =
         message.template === "password_reset" || message.template === "RESET_PASSWORD"
@@ -107,6 +116,12 @@ export class ResendEmailProvider implements EmailProvider {
       text = isFr
         ? `Bonjour,\n\nUtilisez ce lien sécurisé à usage unique pour poursuivre :\n${actionUrl}\n\nSi vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail.`
         : `Hello,\n\nUse this single-use security link to continue:\n${actionUrl}\n\nIf you did not request this action, you can safely ignore this email.`;
+    }
+    const antiPhish = message.variables.antiPhishingPhrase?.trim();
+    if (antiPhish) {
+      text += isFr
+        ? `\n\n---\nPhrase anti-phishing personnelle : ${antiPhish}`
+        : `\n\n---\nPersonal anti-phishing phrase: ${antiPhish}`;
     }
     const result = await sendEmailViaResend({
       to: message.to,

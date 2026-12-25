@@ -7,6 +7,7 @@ import { useLocale } from "@/i18n/provider";
 import type { Transaction } from "@/lib/types";
 import { simulateEventPrizeSplit } from "@/lib/pass13";
 import { Eyebrow } from "./ui";
+import { VectorChartSvgExportButton } from "./pass22-security-merkle-ux";
 
 /**
  * Zero-dependency SVG breakdown charts keeping EUR Ledger entries strictly separated
@@ -46,10 +47,40 @@ export function WalletBreakdownCharts({
   }, [rewardUnits]);
   const maxRu = Math.max(1, ...ruBuckets.map((b) => b.ru));
 
+  const svgBars = [
+    ...recentMoney.map((m) => ({
+      label: `EUR · ${m.label}`,
+      value: Math.abs(m.amountMinor) / 100,
+      displayValue: `${(m.amountMinor / 100).toFixed(2)} €`,
+      accent: m.amountMinor >= 0 ? "#edbd89" : "#d98276",
+    })),
+    ...ruBuckets.map((b) => ({
+      label: `RU · ${b.label}`,
+      value: b.ru,
+      displayValue: `${b.ru.toFixed(2)} RU`,
+      accent: "#a6e3b8",
+    })),
+  ];
+
   return (
     <section className="panel wallet-charts-panel" data-testid="wallet-breakdown-charts">
-      <Eyebrow>{t("p13WalletChartsEyebrow")}</Eyebrow>
-      <h3>{t("p13WalletChartsTitle")}</h3>
+      <div className="panel-header">
+        <div>
+          <Eyebrow>{t("p13WalletChartsEyebrow")}</Eyebrow>
+          <h3>{t("p13WalletChartsTitle")}</h3>
+        </div>
+        <VectorChartSvgExportButton
+          title={t("p13WalletChartsTitle")}
+          subtitle={t("p13WalletChartsEyebrow")}
+          bars={
+            svgBars.length > 0
+              ? svgBars
+              : [{ label: "EUR", value: 0, displayValue: "0.00 €", accent: "#edbd89" }]
+          }
+          filename="ruvora-wallet-analytics.svg"
+          testId="wallet-export-svg-btn"
+        />
+      </div>
       <div className="wallet-charts-grid">
         <div className="wallet-chart-card">
           <div className="wallet-chart-head">

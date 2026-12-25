@@ -33,6 +33,8 @@ import type { ExploreMarketplaceData } from "@/server/explore";
 import { AvatarBadge, Empty, Eyebrow, Footer, Notice, Orb, PublicNav } from "./ui";
 import { ReachBudgetEstimator } from "./pass14-workspace";
 import { WhatIfBudgetScenariosCard } from "./pass16-clarity";
+import { IndicativeCurrencySelector } from "./pass22-security-merkle-ux";
+import { formatIndicativeCurrencyFromEurMinor, type DisplayCurrencyCode } from "@/lib/pass22";
 import { useToast } from "./toast";
 
 const PLATFORMS = ["Instagram", "TikTok", "YouTube", "Twitch", "X", "Discord"] as const;
@@ -53,6 +55,7 @@ export function ExploreMarketplace({
   const { showToast } = useToast();
   const [data, setData] = useState<ExploreMarketplaceData>(initialData);
   const [tab, setTab] = useState<"campaigns" | "creators">("campaigns");
+  const [displayCurrency, setDisplayCurrency] = useState<DisplayCurrencyCode>("EUR");
   const [q, setQ] = useState(initialFilters?.q ?? "");
   const [objective, setObjective] = useState(initialFilters?.objective ?? "");
   const [platform, setPlatform] = useState(initialFilters?.platform ?? "");
@@ -670,6 +673,12 @@ export function ExploreMarketplace({
               </span>
             </div>
 
+            <IndicativeCurrencySelector
+              value={displayCurrency}
+              onChange={setDisplayCurrency}
+              testId="explore-currency-selector"
+            />
+
             <div className="explore-sim-grid">
               <div className="form-stack">
                 <label className="field">
@@ -719,7 +728,16 @@ export function ExploreMarketplace({
                   <strong className="number">
                     {ruNumber(simMetrics.totalCreatorRuMicros, locale)} {t("ruUnit")}
                   </strong>
-                  <small>{t("noCashValue")}</small>
+                  <small>
+                    {t("noCashValue")} · {t("totalBudget")}:{" "}
+                    <span data-testid="explore-sim-indicative-budget">
+                      {formatIndicativeCurrencyFromEurMinor(
+                        BigInt(simActions) * 120n,
+                        displayCurrency,
+                        locale,
+                      )}
+                    </span>
+                  </small>
                 </div>
                 <div className="explore-sim-kpi">
                   <span>{t("p7SimEstimatedXp")}</span>

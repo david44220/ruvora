@@ -56,6 +56,7 @@ import {
 } from "@/lib/pass20";
 import type { PublicOperationalStatus } from "@/server/pass20";
 import { Eyebrow, Footer, Notice, Orb, PublicNav } from "./ui";
+import { ArchivalPrintCartouche, ReadingProgressBar } from "./pass22-a11y-chrome";
 import { useToast } from "./toast";
 
 // ============================================================================
@@ -598,8 +599,16 @@ export function PublicOperationalStatusPage({ initial }: { initial: PublicOperat
 
   return (
     <>
+      <ReadingProgressBar />
       <PublicNav />
       <main id="main" className="public-page" data-testid="public-status-page">
+        <div className="wrap">
+          <ArchivalPrintCartouche
+            documentTitle={t("p20StatusTitle")}
+            sha256={status.integrity.canonicalPayloadSha256}
+            keyId={status.integrity.ed25519KeyId}
+          />
+        </div>
         <section className="wrap explore-hero">
           <div className="explore-hero-copy">
             <Eyebrow>{t("p20StatusEyebrow")}</Eyebrow>

@@ -96,6 +96,8 @@ import { EventsFilterStrip } from "./pass14-public";
 import { ActivityOverviewControls, OnboardingChecklistCard } from "./pass15-workspace";
 import { MonthlyAccountingZipCard, XpLevelAvatarRing, usePrivacyEye } from "./pass17-visual-ux";
 import { StickyContextMiniBar, WalletCryptoProofsPanel } from "./pass21-security-trust-ux";
+import { AccessibilityToggles } from "./pass22-a11y-chrome";
+import { CockpitAccountHealthStrip } from "./pass22-security-merkle-ux";
 
 const CreatorInquiriesTab = dynamic(
   () => import("./creator/CreatorInquiriesTab").then((m) => m.CreatorInquiriesTab),
@@ -426,6 +428,7 @@ export function AppShell({
                 <Rows3 size={14} />
                 <span>{t(density === "compact" ? "p14DensityCompact" : "p14DensityComfort")}</span>
               </button>
+              <AccessibilityToggles />
               <button
                 type="button"
                 className="icon-button shortcuts-trigger-btn"
@@ -517,6 +520,7 @@ function OverviewScreen({ data, reload }: { data: Dashboard; reload: () => Promi
         description={t("dashboardIntro")}
       />
       <Stats data={data} />
+      <CockpitAccountHealthStrip health={data.cockpit?.healthStrip} />
 
       <nav
         className="promote-tabs creator-tabs"
@@ -922,6 +926,15 @@ function WalletScreen({ data, reload }: { data: Dashboard; reload: () => Promise
                           data-testid={`ledger-receipt-btn-${entry.id}`}
                         >
                           <Download size={13} /> {t("p18LedgerReceiptBtn")}
+                        </a>
+                        <a
+                          href={`/api/wallet/ledger/${encodeURIComponent(entry.id)}/merkle-proof?download=1`}
+                          className="button button-small button-secondary"
+                          style={{ marginLeft: 6 }}
+                          download
+                          data-testid={`ledger-merkle-proof-btn-${entry.id}`}
+                        >
+                          <ShieldCheck size={13} /> {t("p22MerkleProofBtn")}
                         </a>
                       </td>
                     </tr>

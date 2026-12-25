@@ -1,5 +1,25 @@
 import type { Locale } from "./messages";
 const errors: Record<string, [string, string]> = {
+  PASSWORD_RECENTLY_USED: [
+    "This password matches one of your last 5 passwords. Choose a brand-new unique passphrase.",
+    "Ce mot de passe correspond à l’un de vos 5 derniers mots de passe. Choisissez une nouvelle phrase secrète unique.",
+  ],
+  PAYOUT_PERSONAL_GUARD_BLOCKED: [
+    "This withdrawal was blocked by your Personal Withdrawal Guard (voluntary pause, daily cap, UTC block window, or allowlist-only mode).",
+    "Ce retrait a été bloqué par votre Garde-Fou de Retrait personnel (pause volontaire, plafond journalier, fenêtre horaire UTC ou mode liste blanche).",
+  ],
+  PAYOUT_DESTINATION_QUARANTINED: [
+    "This saved payout destination is still inside its mandatory 24-hour security quarantine.",
+    "Cette destination de retrait enregistrée est encore en quarantaine de sécurité obligatoire de 24 heures.",
+  ],
+  INVALID_VIEW_KEY: [
+    "This watch-only view key is invalid, revoked, or expired.",
+    "Cette clé de lecture seule (view key) est invalide, révoquée ou expirée.",
+  ],
+  BEARER_HEADER_REQUIRED: [
+    "Pass the watch-only view key exclusively via the Authorization: Bearer header (query-string tokens are rejected for security).",
+    "Transmettez la clé de lecture seule uniquement via l’en-tête Authorization: Bearer (les jetons en URL sont rejetés par sécurité).",
+  ],
   WEAK_OR_COMPROMISED_PASSWORD: [
     "This password appears on the local compromised or weak password denylist. Choose a stronger unique passphrase.",
     "Ce mot de passe figure dans la liste noire locale des mots de passe faibles ou compromis. Choisissez une phrase secrète unique et robuste.",
