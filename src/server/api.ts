@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { ZodError } from "zod";
@@ -11,7 +11,7 @@ import {
   clientIp,
   getCurrentUser,
   limitRate,
-  login,
+  loginInteractive,
   logout,
   publicUser,
   register,
@@ -263,6 +263,22 @@ import {
   updateWithdrawalGuard,
   userAgentDigest,
 } from "./pass22";
+import {
+  adminLookupForensicWatermark,
+  executeEmergencyNotMeLock,
+  exportCreatorPerformanceAttestation,
+  exportPersonalProofOfLiabilities,
+  exportSecurityGuardUnlockIcs,
+  getAdminIpAllowlist,
+  getDeviceStepUpOverview,
+  getPublicProofOfLiabilitiesRoot,
+  inspectEmergencyActionToken,
+  revokeTrustedDevice,
+  updateAdminIpAllowlist,
+  updateDeviceStepUpPolicy,
+  verifyDeviceStepUpChallenge,
+} from "./pass23";
+import { assertAdminIpAllowed, stampForensicWatermark } from "./security/pass23-primitives";
 export async function readJson(request: Request): Promise<unknown> {
   assert(
     request.headers.get("content-type")?.split(";")[0] === "application/json",
@@ -307,7 +323,7 @@ export function response(value: unknown, requestId: string, status = 200) {
     },
   );
 }
-function csvResponse(csv: string, filename: string, requestId: string) {
+function csvResponse(csv: string, filename: string, requestId: string, watermarkCode?: string) {
   return new NextResponse(csv, {
     status: 200,
     headers: {
@@ -316,6 +332,7 @@ function csvResponse(csv: string, filename: string, requestId: string) {
       "cache-control": "no-store",
       "x-content-type-options": "nosniff",
       "x-request-id": requestId,
+      ...(watermarkCode ? { "x-ruvora-watermark": watermarkCode } : {}),
     },
   });
 }
@@ -333,6 +350,10 @@ export async function handleApi(request: NextRequest, path: string[]) {
   try {
     if (route !== "health") validateRuntimeEnvironment();
     if (request.method === "GET") {
+      if (path[0] === "admin") {
+        const adminCandidate = await requireUser();
+        await assertAdminIpAllowed(adminCandidate, ip);
+      }
       if (route === "health") return response({ status: "ok", service: "ruvora" }, requestId);
       if (route === "ready") {
         await db.$queryRaw`SELECT 1`;
@@ -492,6 +513,15 @@ export async function handleApi(request: NextRequest, path: string[]) {
           },
         });
       }
+      if (route === "public/economy/pol-root") {
+        await limitRate("pol-root-ip", ip, 90, 60);
+        return response(await getPublicProofOfLiabilitiesRoot(), requestId);
+      }
+      if (path[0] === "public" && path[1] === "security-alert" && path.length === 3) {
+        await limitRate("sec-alert-inspect-ip", ip, 60, 60);
+        // Safe-GET: 100% read-only inspection (zero state mutation on GET!)
+        return response(await inspectEmergencyActionToken(path[2]!), requestId);
+      }
       if (route === "public/status") {
         await limitRate("public-status-ip", ip, 120, 60);
         const statusSnap = await getPublicOperationalStatus();
@@ -610,7 +640,9 @@ export async function handleApi(request: NextRequest, path: string[]) {
           from: sp.get("from") || undefined,
           to: sp.get("to") || undefined,
         });
-        return csvResponse(csv, filename, requestId);
+        const csvSha = createHash("sha256").update(csv, "utf8").digest("hex");
+        const wm = await stampForensicWatermark(adminUser.id, "ADMIN_AUDIT_CSV", csvSha);
+        return csvResponse(csv, filename, requestId, wm.code);
       }
       if (route === "landing/showcase") {
         await limitRate("showcase-ip", ip, 120, 60);
@@ -645,7 +677,16 @@ export async function handleApi(request: NextRequest, path: string[]) {
         await limitRate("sec-export-ip", ip, 20, 60);
         const rawFmt = request.nextUrl.searchParams.get("format");
         const fmt = rawFmt === "json" ? "json" : "csv";
-        const exported = await exportPersonalSecurityActivity(await requireUser(), fmt);
+        const actor = await requireUser();
+        const exported = await exportPersonalSecurityActivity(actor, fmt);
+        const wm = await stampForensicWatermark(
+          actor.id,
+          "SECURITY_ACTIVITY_EXPORT",
+          exported.sha256,
+          {
+            format: fmt,
+          },
+        );
         return new NextResponse(exported.body, {
           status: 200,
           headers: {
@@ -654,6 +695,7 @@ export async function handleApi(request: NextRequest, path: string[]) {
             "cache-control": "private, no-store",
             "x-content-type-options": "nosniff",
             "x-content-sha256": exported.sha256,
+            "x-ruvora-watermark": wm.code,
             "x-request-id": requestId,
           },
         });
@@ -665,7 +707,14 @@ export async function handleApi(request: NextRequest, path: string[]) {
         path[3] === "receipt"
       ) {
         await limitRate("ledger-receipt-ip", ip, 30, 60);
-        const receipt = await exportVerifiableLedgerReceipt(await requireUser(), path[2]!);
+        const actor = await requireUser();
+        const receipt = await exportVerifiableLedgerReceipt(actor, path[2]!);
+        const wm = await stampForensicWatermark(
+          actor.id,
+          "LEDGER_RECEIPT",
+          receipt.canonicalPayloadSha256,
+          { entryId: path[2]! },
+        );
         return new NextResponse(receipt.body, {
           status: 200,
           headers: {
@@ -677,6 +726,7 @@ export async function handleApi(request: NextRequest, path: string[]) {
             "x-content-sha256": receipt.rawBodySha256,
             "x-canonical-payload-sha256": receipt.canonicalPayloadSha256,
             "x-ruvora-signature-ed25519": receipt.ed25519Signature,
+            "x-ruvora-watermark": wm.code,
             "x-request-id": requestId,
           },
         });
@@ -688,7 +738,14 @@ export async function handleApi(request: NextRequest, path: string[]) {
         path[3] === "merkle-proof"
       ) {
         await limitRate("merkle-proof-ip", ip, 30, 60);
-        const proof = await exportLedgerEntryMerkleProof(await requireUser(), path[2]!);
+        const actor = await requireUser();
+        const proof = await exportLedgerEntryMerkleProof(actor, path[2]!);
+        const wm = await stampForensicWatermark(
+          actor.id,
+          "MERKLE_PROOF",
+          proof.canonicalPayloadSha256,
+          { entryId: path[2]! },
+        );
         const download = request.nextUrl.searchParams.get("download") === "1";
         return new NextResponse(JSON.stringify(proof, null, 2), {
           status: 200,
@@ -699,6 +756,7 @@ export async function handleApi(request: NextRequest, path: string[]) {
             "x-content-type-options": "nosniff",
             "x-canonical-payload-sha256": proof.canonicalPayloadSha256,
             "x-ruvora-signature-ed25519": proof.signature.signatureBase64Url,
+            "x-ruvora-watermark": wm.code,
             "x-request-id": requestId,
             ...(download
               ? {
@@ -717,6 +775,13 @@ export async function handleApi(request: NextRequest, path: string[]) {
         ]);
         return response({ antiPhishing, sessionPolicy, viewKeys }, requestId);
       }
+      if (route === "security/device-stepup") {
+        const user = await requireUser();
+        return response(
+          await getDeviceStepUpOverview(user, ip, request.headers.get("user-agent")),
+          requestId,
+        );
+      }
       if (route === "wallet/guard") {
         const user = await requireUser();
         const [guard, destinations] = await Promise.all([
@@ -725,9 +790,57 @@ export async function handleApi(request: NextRequest, path: string[]) {
         ]);
         return response({ guard, destinations }, requestId);
       }
-      if (route === "wallet/balance-attestation") {
-        await limitRate("wallet-attestation-ip", ip, 30, 60);
-        const att = await exportPersonalBalanceAttestation(await requireUser());
+      if (route === "wallet/guard/unlock.ics") {
+        await limitRate("wallet-guard-ics-ip", ip, 30, 60);
+        const actor = await requireUser();
+        const exported = await exportSecurityGuardUnlockIcs(actor);
+        return new NextResponse(exported.ics, {
+          status: 200,
+          headers: {
+            "content-type": "text/calendar; charset=utf-8",
+            "content-disposition": `attachment; filename="${exported.filename}"`,
+            "cache-control": "private, no-store",
+            "x-content-type-options": "nosniff",
+            "x-request-id": requestId,
+          },
+        });
+      }
+      if (route === "wallet/proof-of-liabilities") {
+        await limitRate("wallet-pol-ip", ip, 30, 60);
+        const actor = await requireUser();
+        const pol = await exportPersonalProofOfLiabilities(actor);
+        const wm = await stampForensicWatermark(
+          actor.id,
+          "PROOF_OF_LIABILITIES",
+          pol.canonicalPayloadSha256,
+        );
+        const download = request.nextUrl.searchParams.get("download") === "1";
+        return new NextResponse(pol.body, {
+          status: 200,
+          headers: {
+            "content-type": "application/json; charset=utf-8",
+            "cache-control": "private, no-store",
+            pragma: "no-cache",
+            "x-content-type-options": "nosniff",
+            "x-canonical-payload-sha256": pol.canonicalPayloadSha256,
+            "x-ruvora-signature-ed25519": pol.ed25519Signature,
+            "x-ruvora-watermark": wm.code,
+            "x-request-id": requestId,
+            ...(download
+              ? { "content-disposition": `attachment; filename="${pol.filename}"` }
+              : {}),
+          },
+        });
+      }
+      if (route === "creator/performance-attestation") {
+        await limitRate("creator-perf-att-ip", ip, 30, 60);
+        const actor = await requireUser();
+        const att = await exportCreatorPerformanceAttestation(actor);
+        const wm = await stampForensicWatermark(
+          actor.id,
+          "CREATOR_PERFORMANCE_ATTESTATION",
+          att.canonicalPayloadSha256,
+        );
         const download = request.nextUrl.searchParams.get("download") === "1";
         return new NextResponse(att.body, {
           status: 200,
@@ -738,6 +851,34 @@ export async function handleApi(request: NextRequest, path: string[]) {
             "x-content-type-options": "nosniff",
             "x-canonical-payload-sha256": att.canonicalPayloadSha256,
             "x-ruvora-signature-ed25519": att.ed25519Signature,
+            "x-ruvora-watermark": wm.code,
+            "x-request-id": requestId,
+            ...(download
+              ? { "content-disposition": `attachment; filename="${att.filename}"` }
+              : {}),
+          },
+        });
+      }
+      if (route === "wallet/balance-attestation") {
+        await limitRate("wallet-attestation-ip", ip, 30, 60);
+        const actor = await requireUser();
+        const att = await exportPersonalBalanceAttestation(actor);
+        const wm = await stampForensicWatermark(
+          actor.id,
+          "BALANCE_ATTESTATION",
+          att.canonicalPayloadSha256,
+        );
+        const download = request.nextUrl.searchParams.get("download") === "1";
+        return new NextResponse(att.body, {
+          status: 200,
+          headers: {
+            "content-type": "application/json; charset=utf-8",
+            "cache-control": "private, no-store",
+            pragma: "no-cache",
+            "x-content-type-options": "nosniff",
+            "x-canonical-payload-sha256": att.canonicalPayloadSha256,
+            "x-ruvora-signature-ed25519": att.ed25519Signature,
+            "x-ruvora-watermark": wm.code,
             "x-request-id": requestId,
             ...(download
               ? { "content-disposition": `attachment; filename="${att.filename}"` }
@@ -748,10 +889,16 @@ export async function handleApi(request: NextRequest, path: string[]) {
       if (route === "wallet/receipts-bundle") {
         await limitRate("wallet-receipts-bundle-ip", ip, 20, 60);
         const sp = request.nextUrl.searchParams;
-        const bundle = await exportWalletReceiptsBundle(await requireUser(), {
+        const actor = await requireUser();
+        const bundle = await exportWalletReceiptsBundle(actor, {
           from: sp.get("from") || undefined,
           to: sp.get("to") || undefined,
         });
+        const wm = await stampForensicWatermark(
+          actor.id,
+          "RECEIPTS_BUNDLE",
+          bundle.canonicalPayloadSha256,
+        );
         const download = sp.get("download") === "1";
         return new NextResponse(bundle.body, {
           status: 200,
@@ -762,6 +909,7 @@ export async function handleApi(request: NextRequest, path: string[]) {
             "x-content-type-options": "nosniff",
             "x-canonical-payload-sha256": bundle.canonicalPayloadSha256,
             "x-ruvora-signature-ed25519": bundle.ed25519Signature,
+            "x-ruvora-watermark": wm.code,
             "x-request-id": requestId,
             ...(download
               ? { "content-disposition": `attachment; filename="${bundle.filename}"` }
@@ -776,6 +924,22 @@ export async function handleApi(request: NextRequest, path: string[]) {
           await getAdminThreatRadar(
             adminUser,
             request.nextUrl.searchParams.get("window") || undefined,
+          ),
+          requestId,
+        );
+      }
+      if (route === "admin/ip-allowlist") {
+        const adminUser = await requireUser();
+        if (!isDevelopment()) await requireAdminMfaSession(adminUser, sessionToken);
+        return response(await getAdminIpAllowlist(adminUser, ip), requestId);
+      }
+      if (route === "admin/watermarks/lookup") {
+        const adminUser = await requireUser();
+        if (!isDevelopment()) await requireAdminMfaSession(adminUser, sessionToken);
+        return response(
+          await adminLookupForensicWatermark(
+            adminUser,
+            request.nextUrl.searchParams.get("code") || "",
           ),
           requestId,
         );
@@ -816,6 +980,7 @@ export async function handleApi(request: NextRequest, path: string[]) {
       }
       if (route === "wallet/export") {
         const user = await requireUser();
+        const wm = await stampForensicWatermark(user.id, "WALLET_CSV");
         return new NextResponse(streamWalletCsv(user), {
           status: 200,
           headers: {
@@ -823,6 +988,7 @@ export async function handleApi(request: NextRequest, path: string[]) {
             "content-disposition": 'attachment; filename="ruvora-wallet-statement.csv"',
             "cache-control": "no-store",
             "x-content-type-options": "nosniff",
+            "x-ruvora-watermark": wm.code,
             "x-request-id": requestId,
           },
         });
@@ -943,12 +1109,14 @@ export async function handleApi(request: NextRequest, path: string[]) {
           path[3] === "export")
       ) {
         await limitRate("ws-audit-export-ip", ip, 20, 60);
+        const actor = await requireUser();
         const targetWorkspaceId = path[0] === "workspaces" ? path[1]! : workspaceId;
-        const exported = await exportWorkspaceAuditCsv(await requireUser(), targetWorkspaceId, {
+        const exported = await exportWorkspaceAuditCsv(actor, targetWorkspaceId, {
           category: request.nextUrl.searchParams.get("category") || undefined,
           memberQuery: request.nextUrl.searchParams.get("member") || undefined,
           actionQuery: request.nextUrl.searchParams.get("action") || undefined,
         });
+        const wm = await stampForensicWatermark(actor.id, "WORKSPACE_AUDIT_CSV", exported.sha256);
         return new NextResponse(exported.csv, {
           status: 200,
           headers: {
@@ -957,6 +1125,7 @@ export async function handleApi(request: NextRequest, path: string[]) {
             "cache-control": "private, no-store",
             "x-content-type-options": "nosniff",
             "x-content-sha256": exported.sha256,
+            "x-ruvora-watermark": wm.code,
             "x-request-id": requestId,
           },
         });
@@ -1018,10 +1187,12 @@ export async function handleApi(request: NextRequest, path: string[]) {
           requestId,
         );
       if (route === "security/gdpr/export") {
-        const payload = await exportUserGdprData(await requireUser());
+        const actor = await requireUser();
+        const payload = await exportUserGdprData(actor);
         const canonicalSha =
           (payload as { integrity?: { canonicalPayloadSha256?: string } }).integrity
             ?.canonicalPayloadSha256 ?? "";
+        const wm = await stampForensicWatermark(actor.id, "GDPR_DATA_EXPORT", canonicalSha || null);
         return new NextResponse(JSON.stringify(payload, null, 2), {
           status: 200,
           headers: {
@@ -1030,6 +1201,7 @@ export async function handleApi(request: NextRequest, path: string[]) {
             "cache-control": "private, no-store",
             "x-content-type-options": "nosniff",
             "x-canonical-payload-sha256": canonicalSha,
+            "x-ruvora-watermark": wm.code,
             "x-request-id": requestId,
           },
         });
@@ -1178,18 +1350,33 @@ export async function handleApi(request: NextRequest, path: string[]) {
         });
         return output;
       }
-      if (route === "auth/register" || route === "auth/login") {
+      if (
+        path[0] === "public" &&
+        path[1] === "security-alert" &&
+        path.length === 4 &&
+        path[3] === "lock"
+      ) {
+        const locked = await executeEmergencyNotMeLock(path[2]!, ip);
+        const output = response(locked, requestId, 200);
+        output.cookies.set(cookieName, "", {
+          httpOnly: true,
+          secure: !isDevelopment(),
+          sameSite: "lax",
+          path: "/",
+          maxAge: 0,
+        });
+        return output;
+      }
+      if (route === "auth/device-challenge/verify") {
         const ua = request.headers.get("user-agent");
-        const result = await (route === "auth/register"
-          ? register(input, ip, ua)
-          : login(input, ip, ua));
+        const result = await verifyDeviceStepUpChallenge(input, ip, ua);
         const output = response(
           {
             user: result.user,
             returnTo: safeReturnTo(request.cookies.get("ruvora_return")?.value),
           },
           requestId,
-          route === "auth/register" ? 201 : 200,
+          200,
         );
         output.cookies.set(cookieName, result.session.token, {
           httpOnly: true,
@@ -1198,8 +1385,41 @@ export async function handleApi(request: NextRequest, path: string[]) {
           path: "/",
           expires: result.session.expiresAt,
         });
-        const registered = route === "auth/register";
         const fresh = await db.user.findUniqueOrThrow({ where: { id: result.user.id } });
+        try {
+          await bindAttribution(fresh, tokens, { registration: false });
+        } catch (error) {
+          if (!(error instanceof AppError)) throw error;
+          output.cookies.delete(ATTRIBUTION_COOKIE);
+          output.cookies.delete(VISITOR_COOKIE);
+        }
+        return output;
+      }
+      if (route === "auth/register" || route === "auth/login") {
+        const ua = request.headers.get("user-agent");
+        const registered = route === "auth/register";
+        const authResult = registered
+          ? { requiresDeviceStepUp: false as const, ...(await register(input, ip, ua)) }
+          : await loginInteractive(input, ip, ua);
+        if (authResult.requiresDeviceStepUp) {
+          return response(authResult, requestId, 200);
+        }
+        const output = response(
+          {
+            user: authResult.user,
+            returnTo: safeReturnTo(request.cookies.get("ruvora_return")?.value),
+          },
+          requestId,
+          registered ? 201 : 200,
+        );
+        output.cookies.set(cookieName, authResult.session.token, {
+          httpOnly: true,
+          secure: !isDevelopment(),
+          sameSite: "lax",
+          path: "/",
+          expires: authResult.session.expiresAt,
+        });
+        const fresh = await db.user.findUniqueOrThrow({ where: { id: authResult.user.id } });
         try {
           await bindAttribution(fresh, tokens, { registration: registered });
         } catch (error) {
@@ -1223,6 +1443,9 @@ export async function handleApi(request: NextRequest, path: string[]) {
         return output;
       }
       const user = await requireUser();
+      if (path[0] === "admin") {
+        await assertAdminIpAllowed(user, ip);
+      }
       if (route === "payments/deposit")
         return response(await depositAdvertiserBalance(user, input), requestId);
       if (route === "payments/refund")
@@ -1560,6 +1783,20 @@ export async function handleApi(request: NextRequest, path: string[]) {
         path[3] === "revoke"
       )
         return response(await revokeWatchOnlyViewKey(user, path[2]!), requestId);
+      if (route === "security/device-stepup") {
+        await limitRate("device-stepup-policy", user.id, 20, 900);
+        return response(
+          await updateDeviceStepUpPolicy(user, input, ip, request.headers.get("user-agent")),
+          requestId,
+        );
+      }
+      if (
+        path[0] === "security" &&
+        path[1] === "trusted-devices" &&
+        path.length === 4 &&
+        path[3] === "revoke"
+      )
+        return response(await revokeTrustedDevice(user, path[2]!), requestId);
       if (route === "wallet/guard") {
         await limitRate("wallet-guard", user.id, 20, 900);
         return response(await updateWithdrawalGuard(user, input), requestId);
@@ -1577,6 +1814,8 @@ export async function handleApi(request: NextRequest, path: string[]) {
         path[3] === "revoke"
       )
         return response(await revokeSavedPayoutDestination(user, path[2]!), requestId);
+      if (route === "admin/ip-allowlist")
+        return response(await updateAdminIpAllowlist(user, sessionToken, ip, input), requestId);
       if (route === "admin/circuit-breaker/withdrawals")
         return response(
           await toggleWithdrawalsCircuitBreaker(user, sessionToken, input),
@@ -1686,8 +1925,20 @@ export async function handleApi(request: NextRequest, path: string[]) {
       assertOrigin(request);
       const input = await readJson(request);
       const user = await requireUser();
+      if (path[0] === "admin") {
+        await assertAdminIpAllowed(user, ip);
+      }
       if (path[0] === "security" && path[1] === "passkeys" && path.length === 3)
         return response(await renameUserPasskey(user, path[2]!, input), requestId);
+    }
+    if (request.method === "DELETE") {
+      assertOrigin(request);
+      const user = await requireUser();
+      if (path[0] === "admin") {
+        await assertAdminIpAllowed(user, ip);
+      }
+      if (path[0] === "security" && path[1] === "trusted-devices" && path.length === 3)
+        return response(await revokeTrustedDevice(user, path[2]!), requestId);
     }
     return response(
       { error: { code: "NOT_FOUND", message: "Endpoint not found." }, requestId },

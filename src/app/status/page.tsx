@@ -41,6 +41,12 @@ export default async function StatusPage() {
         transactionCount: 0,
         unbalancedTransactions: 0,
       },
+      merkleCheckpoint: null,
+      proofOfLiabilities: {
+        rootHash: "",
+        totalLiabilitiesMinor: "0",
+        includedAccountsCount: 0,
+      },
       queues: { mailPending: 0, mailFailed: 0, webhooksPending: 0, webhooksFailed: 0 },
       integrity: { algorithm: "SHA-256", canonicalPayloadSha256: "", ed25519KeyId: "" },
     };

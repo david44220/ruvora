@@ -98,6 +98,11 @@ import { MonthlyAccountingZipCard, XpLevelAvatarRing, usePrivacyEye } from "./pa
 import { StickyContextMiniBar, WalletCryptoProofsPanel } from "./pass21-security-trust-ux";
 import { AccessibilityToggles } from "./pass22-a11y-chrome";
 import { CockpitAccountHealthStrip } from "./pass22-security-merkle-ux";
+import {
+  CockpitViewModeSwitch,
+  ProofOfLiabilitiesCard,
+  useCockpitViewMode,
+} from "./pass23-security-pol-ux";
 
 const CreatorInquiriesTab = dynamic(
   () => import("./creator/CreatorInquiriesTab").then((m) => m.CreatorInquiriesTab),
@@ -499,6 +504,7 @@ function parseOverviewTab(raw: string | null): OverviewTabKey {
 
 function OverviewScreen({ data, reload }: { data: Dashboard; reload: () => Promise<void> }) {
   const { t } = useLocale();
+  const cockpitMode = useCockpitViewMode();
   const [activeTab, setActiveTab] = useState<OverviewTabKey>(() => {
     if (typeof window === "undefined") return "today";
     return parseOverviewTab(new URLSearchParams(window.location.search).get("tab"));
@@ -518,124 +524,147 @@ function OverviewScreen({ data, reload }: { data: Dashboard; reload: () => Promi
       <PageTitle
         title={`${t("greeting")} ${data.user.displayName.split(" ")[0]}.`}
         description={t("dashboardIntro")}
-      />
+      >
+        <CockpitViewModeSwitch />
+      </PageTitle>
       <Stats data={data} />
       <CockpitAccountHealthStrip health={data.cockpit?.healthStrip} />
 
-      <nav
-        className="promote-tabs creator-tabs"
-        role="tablist"
-        aria-label={t("overview")}
-        data-testid="overview-tabs"
-      >
-        {(
-          [
-            { key: "today", label: t("p16OverviewTabToday") },
-            { key: "growth", label: t("p16OverviewTabGrowth") },
-            { key: "activity", label: t("p16OverviewTabActivity") },
-          ] as const
-        ).map((tab) => (
-          <button
-            key={tab.key}
-            type="button"
-            role="tab"
-            aria-selected={activeTab === tab.key}
-            className={`promote-tab ${activeTab === tab.key ? "is-active" : ""}`}
-            onClick={() => switchTab(tab.key)}
-            data-testid={`overview-tab-${tab.key}`}
+      {cockpitMode === "essential" ? (
+        <div data-testid="cockpit-essential-view">
+          <div
+            className="p23-safeget-banner"
+            style={{ marginBottom: 16 }}
+            data-testid="cockpit-essential-banner"
           >
-            {tab.label}
-          </button>
-        ))}
-      </nav>
-
-      {activeTab === "today" && (
-        <>
+            {t("p23CockpitEssentialBanner")}
+          </div>
           {data.cockpit && (
             <OverviewCockpit cockpit={data.cockpit} onReload={() => void reload()} />
           )}
-          <OnboardingChecklistCard
-            roles={data.user.roles}
-            hasAvatar={Boolean(data.user.avatarUrl)}
-            hasBio={Boolean(data.user.bio && data.user.bio.trim().length > 0)}
-            hasLinksOrSocials={Boolean(
-              (data.user.socialLinks && data.user.socialLinks.length > 0) ||
-              (data.user.customLinks && data.user.customLinks.length > 0),
-            )}
-            audienceVerified={data.user.audienceStatus === "VERIFIED"}
-            mfaEnabled={Boolean(data.user.mfaEnabledAt)}
-            hasShareLinks={Boolean(
-              data.cockpit?.checklist.hasTrackedLink || data.activities.length > 0,
-            )}
-            hasCampaigns={data.campaigns.length > 0}
-          />
-          <div className="quick-profile" style={{ marginTop: 18 }}>
-            <div className="quick-profile-top">
-              <AvatarBadge avatarUrl={data.user.avatarUrl} name={data.user.displayName} size={44} />
-              <div>
-                <h3>{data.user.displayName}</h3>
-                <p className="handle">@{data.user.handle}</p>
-              </div>
-            </div>
-            <p>{t("linkDescriptionLabel")}</p>
-            <Link className="profile-link" href={`/@${data.user.handle}`}>
-              <span>
-                <Link2 size={16} />@{data.user.handle}
-              </span>
-              <ArrowUpRight size={17} />
-            </Link>
-            <Link className="text-link" href="/app/settings">
-              {t("manageProfile")}
-              <ArrowUpRight size={15} />
-            </Link>
-          </div>
-        </>
-      )}
-
-      {activeTab === "growth" && (
+        </div>
+      ) : (
         <>
-          <ReliabilityAndQuests data={data} reload={reload} />
-          <div className="dashboard-feature" style={{ marginTop: 18 }}>
-            <Orb size={300} loading="eager" />
-            <Eyebrow>{t("nextStep")}</Eyebrow>
-            <h2>{t("nextTitle")}</h2>
-            <p>{t("nextDescription")}</p>
-            <div className="form-actions">
-              <ButtonLink href="/app/promote" small>
-                {t("p6PromoteCtaOverview")}
-              </ButtonLink>
-              <ButtonLink href="/app/opportunities" small secondary>
-                {t("opportunities")}
-              </ButtonLink>
-            </div>
-          </div>
-        </>
-      )}
+          <nav
+            className="promote-tabs creator-tabs"
+            role="tablist"
+            aria-label={t("overview")}
+            data-testid="overview-tabs"
+          >
+            {(
+              [
+                { key: "today", label: t("p16OverviewTabToday") },
+                { key: "growth", label: t("p16OverviewTabGrowth") },
+                { key: "activity", label: t("p16OverviewTabActivity") },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                role="tab"
+                aria-selected={activeTab === tab.key}
+                className={`promote-tab ${activeTab === tab.key ? "is-active" : ""}`}
+                onClick={() => switchTab(tab.key)}
+                data-testid={`overview-tab-${tab.key}`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </nav>
 
-      {activeTab === "activity" && (
-        <>
-          <section className="panel">
-            <div className="panel-header">
-              <h3>{t("recentActivity")}</h3>
-              <Link href="/app/activity">
-                {t("allActivity")}
-                <ArrowUpRight size={14} />
-              </Link>
-            </div>
-            <ActivityTable items={data.activities.slice(0, 8)} />
-          </section>
-          {data.events.length > 0 && (
-            <section className="admin-section">
-              <div className="panel-header">
-                <h3>{t("activeEvents")}</h3>
-                <Link href="/app/events">{t("eventLink")}</Link>
+          {activeTab === "today" && (
+            <>
+              {data.cockpit && (
+                <OverviewCockpit cockpit={data.cockpit} onReload={() => void reload()} />
+              )}
+              <OnboardingChecklistCard
+                roles={data.user.roles}
+                hasAvatar={Boolean(data.user.avatarUrl)}
+                hasBio={Boolean(data.user.bio && data.user.bio.trim().length > 0)}
+                hasLinksOrSocials={Boolean(
+                  (data.user.socialLinks && data.user.socialLinks.length > 0) ||
+                  (data.user.customLinks && data.user.customLinks.length > 0),
+                )}
+                audienceVerified={data.user.audienceStatus === "VERIFIED"}
+                mfaEnabled={Boolean(data.user.mfaEnabledAt)}
+                hasShareLinks={Boolean(
+                  data.cockpit?.checklist.hasTrackedLink || data.activities.length > 0,
+                )}
+                hasCampaigns={data.campaigns.length > 0}
+              />
+              <div className="quick-profile" style={{ marginTop: 18 }}>
+                <div className="quick-profile-top">
+                  <AvatarBadge
+                    avatarUrl={data.user.avatarUrl}
+                    name={data.user.displayName}
+                    size={44}
+                  />
+                  <div>
+                    <h3>{data.user.displayName}</h3>
+                    <p className="handle">@{data.user.handle}</p>
+                  </div>
+                </div>
+                <p>{t("linkDescriptionLabel")}</p>
+                <Link className="profile-link" href={`/@${data.user.handle}`}>
+                  <span>
+                    <Link2 size={16} />@{data.user.handle}
+                  </span>
+                  <ArrowUpRight size={17} />
+                </Link>
+                <Link className="text-link" href="/app/settings">
+                  {t("manageProfile")}
+                  <ArrowUpRight size={15} />
+                </Link>
               </div>
-              <div className="campaign-grid">
-                {data.events.map((event) => (
-                  <EventCard key={event.id} event={event} />
-                ))}
+            </>
+          )}
+
+          {activeTab === "growth" && (
+            <>
+              <ReliabilityAndQuests data={data} reload={reload} />
+              <div className="dashboard-feature" style={{ marginTop: 18 }}>
+                <Orb size={300} loading="eager" />
+                <Eyebrow>{t("nextStep")}</Eyebrow>
+                <h2>{t("nextTitle")}</h2>
+                <p>{t("nextDescription")}</p>
+                <div className="form-actions">
+                  <ButtonLink href="/app/promote" small>
+                    {t("p6PromoteCtaOverview")}
+                  </ButtonLink>
+                  <ButtonLink href="/app/opportunities" small secondary>
+                    {t("opportunities")}
+                  </ButtonLink>
+                </div>
               </div>
-            </section>
+            </>
+          )}
+
+          {activeTab === "activity" && (
+            <>
+              <section className="panel">
+                <div className="panel-header">
+                  <h3>{t("recentActivity")}</h3>
+                  <Link href="/app/activity">
+                    {t("allActivity")}
+                    <ArrowUpRight size={14} />
+                  </Link>
+                </div>
+                <ActivityTable items={data.activities.slice(0, 8)} />
+              </section>
+              {data.events.length > 0 && (
+                <section className="admin-section">
+                  <div className="panel-header">
+                    <h3>{t("activeEvents")}</h3>
+                    <Link href="/app/events">{t("eventLink")}</Link>
+                  </div>
+                  <div className="campaign-grid">
+                    {data.events.map((event) => (
+                      <EventCard key={event.id} event={event} />
+                    ))}
+                  </div>
+                </section>
+              )}
+            </>
           )}
         </>
       )}
@@ -1073,6 +1102,9 @@ function WalletScreen({ data, reload }: { data: Dashboard; reload: () => Promise
         <>
           <WalletBreakdownCharts transactions={data.transactions} rewardUnits={data.rewardUnits} />
           <WalletCryptoProofsPanel />
+          <div style={{ marginTop: 18 }}>
+            <ProofOfLiabilitiesCard mode="personal" />
+          </div>
           {renderLedgerAndRu()}
         </>
       )}
@@ -1080,6 +1112,9 @@ function WalletScreen({ data, reload }: { data: Dashboard; reload: () => Promise
       {activeTab === "ledger" && (
         <>
           <WalletCryptoProofsPanel />
+          <div style={{ marginTop: 18 }}>
+            <ProofOfLiabilitiesCard mode="personal" />
+          </div>
           {renderLedgerAndRu()}
         </>
       )}

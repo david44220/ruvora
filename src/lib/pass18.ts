@@ -175,6 +175,8 @@ export interface ParsedVerifiableArtifact {
     | "LEDGER_SOLVENCY_PROOF_V1"
     | "LEDGER_MERKLE_CHECKPOINT_V1"
     | "LEDGER_MERKLE_PROOF_V1"
+    | "POL_MERKLE_SUM_V1"
+    | "CREATOR_PERFORMANCE_ATTESTATION_V1"
     | "VIEW_KEY_PORTFOLIO_V1"
     | "BALANCE_ATTESTATION_V1"
     | "RECEIPTS_BUNDLE_V1"
@@ -193,6 +195,15 @@ export interface ParsedVerifiableArtifact {
     expectedLeafHash?: string;
     rootHash: string;
     steps: { position: "left" | "right"; hash: string }[];
+  } | null;
+  merkleSumProof?: {
+    accountCommitment: string;
+    leafBalanceMinor: string;
+    expectedLeafHash?: string;
+    rootHash: string;
+    totalLiabilitiesMinor: string;
+    includedAccountsCount: number;
+    steps: { position: "left" | "right"; siblingHash: string; siblingSumMinor: string }[];
   } | null;
   zeroSumVerified: boolean | null;
   reserveConservedVerified?: boolean | null;
@@ -474,6 +485,94 @@ export function inspectVerifiableJsonArtifact(rawText: string): ParsedVerifiable
         zeroSumVerified: null,
         environmentLabel: null,
         summaryLabel: `Watch-Only Portfolio · ${handle} (${String(payload.totalLedgerEntries ?? 0)} entries)`,
+      };
+    }
+
+    if (
+      parsed &&
+      typeof parsed === "object" &&
+      parsed.payload &&
+      typeof parsed.payload === "object" &&
+      (parsed.schema === "ruvora.pol_merkle_sum.v1" ||
+        (parsed.payload as Record<string, unknown>).schema === "ruvora.pol_merkle_sum.v1")
+    ) {
+      const payload = parsed.payload as Record<string, unknown>;
+      const embedded =
+        typeof parsed.canonicalPayloadSha256 === "string"
+          ? normalizeSha256Hex(parsed.canonicalPayloadSha256)
+          : null;
+      const stepsRaw = Array.isArray(payload.steps) ? payload.steps : [];
+      const steps = stepsRaw
+        .filter(
+          (s): s is { position: "left" | "right"; siblingHash: string; siblingSumMinor: string } =>
+            Boolean(
+              s &&
+              typeof s === "object" &&
+              ((s as Record<string, unknown>).position === "left" ||
+                (s as Record<string, unknown>).position === "right") &&
+              typeof (s as Record<string, unknown>).siblingHash === "string" &&
+              typeof (s as Record<string, unknown>).siblingSumMinor === "string",
+            ),
+        )
+        .map((s) => ({
+          position: s.position,
+          siblingHash: s.siblingHash,
+          siblingSumMinor: s.siblingSumMinor,
+        }));
+
+      return {
+        kind: "POL_MERKLE_SUM_V1",
+        canonicalTextToHash: canonicalizeJson(payload),
+        embeddedSha256: embedded,
+        ed25519Signature,
+        merkleSumProof:
+          typeof payload.accountCommitment === "string" &&
+          typeof payload.leafBalanceMinor === "string" &&
+          typeof payload.rootHash === "string" &&
+          typeof payload.totalLiabilitiesMinor === "string"
+            ? {
+                accountCommitment: payload.accountCommitment,
+                leafBalanceMinor: payload.leafBalanceMinor,
+                expectedLeafHash:
+                  typeof payload.leafHash === "string" ? payload.leafHash : undefined,
+                rootHash: payload.rootHash,
+                totalLiabilitiesMinor: payload.totalLiabilitiesMinor,
+                includedAccountsCount: Number(payload.includedAccountsCount ?? 0),
+                steps,
+              }
+            : null,
+        zeroSumVerified: null,
+        environmentLabel: typeof payload.environment === "string" ? payload.environment : null,
+        summaryLabel: `Proof of Liabilities Merkle-Sum · ${String(payload.includedAccountsCount ?? 0)} accounts`,
+      };
+    }
+
+    if (
+      parsed &&
+      typeof parsed === "object" &&
+      parsed.payload &&
+      typeof parsed.payload === "object" &&
+      (parsed.schema === "ruvora.creator_performance_attestation.v1" ||
+        (parsed.payload as Record<string, unknown>).schema ===
+          "ruvora.creator_performance_attestation.v1")
+    ) {
+      const payload = parsed.payload as Record<string, unknown>;
+      const embedded =
+        typeof parsed.canonicalPayloadSha256 === "string"
+          ? normalizeSha256Hex(parsed.canonicalPayloadSha256)
+          : null;
+      const handle =
+        typeof payload.creatorHandle === "string" && payload.creatorHandle
+          ? `@${payload.creatorHandle}`
+          : String(payload.accountPseudonym ?? "creator");
+      return {
+        kind: "CREATOR_PERFORMANCE_ATTESTATION_V1",
+        canonicalTextToHash: canonicalizeJson(payload),
+        embeddedSha256: embedded,
+        ed25519Signature,
+        zeroSumVerified: null,
+        environmentLabel: typeof payload.environment === "string" ? payload.environment : null,
+        summaryLabel: `Creator Performance · ${handle} (Trust ${String(payload.trustScore ?? 0)}/100)`,
       };
     }
 

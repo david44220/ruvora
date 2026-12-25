@@ -10,7 +10,7 @@ import {
   passwordNeedsRehash,
   verifyPassword,
 } from "./security/password";
-import { isDevelopment } from "./environment";
+import { appOrigin, isDevelopment } from "./environment";
 import { userAvatarUrl } from "./avatars";
 import { notifyUser } from "./notifications";
 import { normalizePartnershipAvailability } from "../lib/pass18";
@@ -20,6 +20,12 @@ import {
   recordPasswordHistory,
   userAgentDigest,
 } from "./security/pass22-primitives";
+import {
+  createDeviceStepUpChallengeTx,
+  deriveDeviceFingerprint,
+  issueEmergencyActionTokenTx,
+  queueEncryptedSecurityMailLeafTx,
+} from "./security/pass23-primitives";
 export const sessionCookieName = () =>
   !isDevelopment() ? "__Host-ruvora_session" : "ruvora_session";
 export const SESSION_COOKIE = sessionCookieName();
@@ -104,7 +110,7 @@ export async function limitRate(scope: string, identifier: string, limit = 10, s
 export async function pruneExpiredRateLimits() {
   return db.rateLimit.deleteMany({ where: { windowEnd: { lt: new Date() } } });
 }
-async function createSession(
+export async function createSession(
   tx: Tx,
   userId: string,
   options?: { userAgent?: string | null; maxConcurrentSessions?: number | null },
@@ -161,7 +167,7 @@ export async function register(input: unknown, ip?: string, userAgent?: string |
     };
   });
 }
-export async function login(input: unknown, ip?: string, userAgent?: string | null) {
+export async function loginInteractive(input: unknown, ip?: string, userAgent?: string | null) {
   const value = credentials.strict().parse(input);
   if (ip) await limitRate("login-ip", ip, 40, 900);
   await limitRate("login", value.email);
@@ -217,6 +223,16 @@ export async function login(input: unknown, ip?: string, userAgent?: string | nu
               bodyParams: { count: String(recentFailures) },
               href: "/app/security",
             });
+            const emergency = await issueEmergencyActionTokenTx(
+              tx,
+              user.id,
+              "LOGIN_BRUTE_FORCE_BURST",
+            );
+            await queueEncryptedSecurityMailLeafTx(tx, user, "LOGIN_BRUTE_FORCE_ALERT", {
+              count: String(recentFailures),
+              notMeUrl: emergency.url,
+              url: `${appOrigin()}/app/security`,
+            });
           });
         }
       }
@@ -238,6 +254,21 @@ export async function login(input: unknown, ip?: string, userAgent?: string | nu
     );
     if (upgradedHash)
       await tx.user.update({ where: { id: current.id }, data: { passwordHash: upgradedHash } });
+
+    if (current.requireNewDeviceStepUp) {
+      const deviceFingerprint = deriveDeviceFingerprint(userAgent, ip);
+      const trusted = await tx.trustedDevice.findUnique({
+        where: { userId_deviceFingerprint: { userId: current.id, deviceFingerprint } },
+      });
+      if (!trusted || trusted.revokedAt) {
+        return createDeviceStepUpChallengeTx(tx, current, ip, userAgent);
+      }
+      await tx.trustedDevice.update({
+        where: { id: trusted.id },
+        data: { lastSeenAt: new Date() },
+      });
+    }
+
     const session = await createSession(tx, current.id, {
       userAgent,
       maxConcurrentSessions: current.maxConcurrentSessions,
@@ -250,8 +281,19 @@ export async function login(input: unknown, ip?: string, userAgent?: string | nu
         details: { method: "PASSWORD", mfaElevation: false, hashUpgraded: Boolean(upgradedHash) },
       },
     });
-    return { user: publicUser(current), session };
+    return { requiresDeviceStepUp: false as const, user: publicUser(current), session };
   });
+}
+export async function login(input: unknown, ip?: string, userAgent?: string | null) {
+  const result = await loginInteractive(input, ip, userAgent);
+  if (result.requiresDeviceStepUp) {
+    throw new AppError(
+      "DEVICE_CHALLENGE_INVALID",
+      "New device verification is required before completing sign-in.",
+      403,
+    );
+  }
+  return { user: result.user, session: result.session };
 }
 export async function changePassword(user: User, token: string | undefined, input: unknown) {
   const value = z

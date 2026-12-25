@@ -31,6 +31,7 @@ import {
   parseVerifyReceiptFragment,
   verifyMerkleInclusionProofWebCrypto,
 } from "@/lib/pass22";
+import { verifyMerkleSumProofWebCrypto } from "@/lib/pass23";
 import {
   buildProfileEmbedConfig,
   computeEconomicRulesDiff,
@@ -272,6 +273,12 @@ export function OfflineSha256VerifierCard() {
     stepsCount: number;
     leafIndex: number;
   } | null>(null);
+  const [polMerkleSumResult, setPolMerkleSumResult] = useState<{
+    valid: boolean;
+    stepsCount: number;
+    leafBalanceMinor: string;
+    totalLiabilitiesMinor: string;
+  } | null>(null);
   const [artifactMeta, setArtifactMeta] = useState<{
     kind: string;
     zeroSumVerified: boolean | null;
@@ -298,6 +305,7 @@ export function OfflineSha256VerifierCard() {
     setFileName(file.name);
     setEd25519Result(null);
     setMerkleResult(null);
+    setPolMerkleSumResult(null);
     const rawBuffer = await file.arrayBuffer();
     const rawBytes = new Uint8Array(rawBuffer);
 
@@ -331,6 +339,22 @@ export function OfflineSha256VerifierCard() {
             valid: mp.valid,
             stepsCount: inspected.merkleProof.steps.length,
             leafIndex: inspected.merkleProof.leafIndex,
+          });
+        }
+        if (inspected.merkleSumProof) {
+          const polRes = await verifyMerkleSumProofWebCrypto({
+            accountCommitment: inspected.merkleSumProof.accountCommitment,
+            leafBalanceMinor: inspected.merkleSumProof.leafBalanceMinor,
+            expectedLeafHash: inspected.merkleSumProof.expectedLeafHash,
+            expectedRootHash: inspected.merkleSumProof.rootHash,
+            expectedTotalLiabilitiesMinor: inspected.merkleSumProof.totalLiabilitiesMinor,
+            steps: inspected.merkleSumProof.steps,
+          });
+          setPolMerkleSumResult({
+            valid: polRes.valid,
+            stepsCount: inspected.merkleSumProof.steps.length,
+            leafBalanceMinor: inspected.merkleSumProof.leafBalanceMinor,
+            totalLiabilitiesMinor: inspected.merkleSumProof.totalLiabilitiesMinor,
           });
         }
         setArtifactMeta({
@@ -400,6 +424,7 @@ export function OfflineSha256VerifierCard() {
     setExpectedInput(permalinkFragment.sha256 || "");
     setEd25519Result(null);
     setMerkleResult(null);
+    setPolMerkleSumResult(null);
     setArtifactMeta(null);
     if (inputRef.current) inputRef.current.value = "";
   }
@@ -576,6 +601,26 @@ export function OfflineSha256VerifierCard() {
                   data-testid="sha256-view-key-portfolio-ok"
                 >
                   <ShieldCheck size={13} /> {t("p22AuditViewZeroPiiBadge")}
+                </span>
+              )}
+              {artifactMeta?.kind === "CREATOR_PERFORMANCE_ATTESTATION_V1" && (
+                <span
+                  className="pill-tag report-status-active"
+                  data-testid="sha256-creator-perf-ok"
+                >
+                  <ShieldCheck size={13} /> {t("p23CreatorAttZeroEurBadge")}
+                </span>
+              )}
+              {polMerkleSumResult && (
+                <span
+                  className={`pill-tag ${polMerkleSumResult.valid ? "report-status-active" : "report-status-revoked"}`}
+                  data-testid="pol-merkle-sum-verify-badge"
+                  data-valid={String(polMerkleSumResult.valid)}
+                >
+                  {polMerkleSumResult.valid ? <CheckCircle2 size={14} /> : <XCircle size={14} />}
+                  {t(
+                    polMerkleSumResult.valid ? "p23PolVerifySuccess" : "p23PolVerifyFailure",
+                  )} · {polMerkleSumResult.stepsCount} {t("p23PolVerifyDepth")}
                 </span>
               )}
               {merkleResult && (

@@ -5,6 +5,7 @@ import { canonicalizeJson } from "../lib/pass18";
 import type { Ed25519SignatureBlock } from "../lib/pass21";
 import { signCanonicalPayload } from "./security/ed25519";
 import { getWithdrawalsCircuitBreakerState } from "./pass21";
+import { getPublicProofOfLiabilitiesRoot } from "./pass23";
 
 export interface LedgerAccountClassSummary {
   accountType: string;
@@ -126,6 +127,17 @@ export interface PublicOperationalStatus {
     transactionCount: number;
     unbalancedTransactions: number;
   };
+  merkleCheckpoint: {
+    sequence: number;
+    rootHash: string;
+    entryCount: number;
+    createdAt: string;
+  } | null;
+  proofOfLiabilities: {
+    rootHash: string;
+    totalLiabilitiesMinor: string;
+    includedAccountsCount: number;
+  };
   queues: {
     mailPending: number;
     mailFailed: number;
@@ -149,9 +161,16 @@ export async function getPublicOperationalStatus(): Promise<PublicOperationalSta
   const environment = appEnvironment();
   const devMode = isDevelopment();
 
-  const [ledgerRows, migrationRows, mailGrouped, webhookGrouped, circuitBreaker] =
-    await Promise.all([
-      db.$queryRaw<[{ net_sum: bigint; tx_count: bigint; unbalanced: bigint }]>`
+  const [
+    ledgerRows,
+    migrationRows,
+    mailGrouped,
+    webhookGrouped,
+    circuitBreaker,
+    latestCheckpoint,
+    polRoot,
+  ] = await Promise.all([
+    db.$queryRaw<[{ net_sum: bigint; tx_count: bigint; unbalanced: bigint }]>`
         SELECT
           COALESCE(SUM(e."amountMinor"), 0)::bigint AS net_sum,
           (SELECT COUNT(*)::bigint FROM "LedgerTransaction") AS tx_count,
@@ -165,21 +184,26 @@ export async function getPublicOperationalStatus(): Promise<PublicOperationalSta
           ) AS unbalanced
         FROM "LedgerEntry" e
       `,
-      db.$queryRaw<[{ count: bigint }]>`
+    db.$queryRaw<[{ count: bigint }]>`
         SELECT COUNT(*)::bigint AS count
         FROM "_prisma_migrations"
         WHERE "finished_at" IS NOT NULL AND "rolled_back_at" IS NULL
       `,
-      db.mailOutbox.groupBy({
-        by: ["status"],
-        _count: { _all: true },
-      }),
-      db.webhookEvent.groupBy({
-        by: ["status"],
-        _count: { _all: true },
-      }),
-      getWithdrawalsCircuitBreakerState(),
-    ]);
+    db.mailOutbox.groupBy({
+      by: ["status"],
+      _count: { _all: true },
+    }),
+    db.webhookEvent.groupBy({
+      by: ["status"],
+      _count: { _all: true },
+    }),
+    getWithdrawalsCircuitBreakerState(),
+    db.ledgerMerkleCheckpoint.findFirst({
+      orderBy: { sequence: "desc" },
+      select: { sequence: true, rootHash: true, entryCount: true, createdAt: true },
+    }),
+    getPublicProofOfLiabilitiesRoot(),
+  ]);
 
   const ledger = ledgerRows[0] ?? { net_sum: 0n, tx_count: 0n, unbalanced: 0n };
   const migrationsApplied = Number(migrationRows[0]?.count ?? 0n);
@@ -213,6 +237,19 @@ export async function getPublicOperationalStatus(): Promise<PublicOperationalSta
       netSumMinor: ledger.net_sum.toString(),
       transactionCount: Number(ledger.tx_count),
       unbalancedTransactions: Number(ledger.unbalanced),
+    },
+    merkleCheckpoint: latestCheckpoint
+      ? {
+          sequence: latestCheckpoint.sequence,
+          rootHash: latestCheckpoint.rootHash,
+          entryCount: latestCheckpoint.entryCount,
+          createdAt: latestCheckpoint.createdAt.toISOString(),
+        }
+      : null,
+    proofOfLiabilities: {
+      rootHash: polRoot.rootHash,
+      totalLiabilitiesMinor: polRoot.totalLiabilitiesMinor,
+      includedAccountsCount: polRoot.includedAccountsCount,
     },
     queues: {
       mailPending,

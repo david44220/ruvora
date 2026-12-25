@@ -187,10 +187,16 @@ model User {
   antiPhishingCiphertext       String?
   maxConcurrentSessions        Int?
   strictUserAgentBinding       Boolean              @default(false)
+  requireNewDeviceStepUp       Boolean              @default(false)
+  adminAllowedCidrs            Json?
   passwordHistories            PasswordHistory[]
   withdrawalGuard              WithdrawalGuard?
   savedPayoutDestinations      SavedPayoutDestination[]
   watchOnlyViewKeys            WatchOnlyViewKey[]
+  forensicWatermarks           ForensicExportWatermark[]
+  trustedDevices               TrustedDevice[]
+  deviceStepUpChallenges       DeviceStepUpChallenge[]
+  emergencyActionTokens        EmergencyActionToken[]
 }
 
 model Session {
@@ -1396,16 +1402,20 @@ model SavedPayoutDestination {
 }
 
 model WatchOnlyViewKey {
-  id         String    @id @default(cuid())
-  userId     String
-  label      String
-  keyPrefix  String
-  keyHash    String    @unique
-  expiresAt  DateTime
-  lastUsedAt DateTime?
-  revokedAt  DateTime?
-  createdAt  DateTime  @default(now())
-  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id                 String    @id @default(cuid())
+  userId             String
+  label              String
+  keyPrefix          String
+  keyHash            String    @unique
+  isCanary           Boolean   @default(false)
+  canaryAutoFreeze   Boolean   @default(false)
+  canaryTrippedCount Int       @default(0)
+  lastTrippedAt      DateTime?
+  expiresAt          DateTime
+  lastUsedAt         DateTime?
+  revokedAt          DateTime?
+  createdAt          DateTime  @default(now())
+  user               User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, revokedAt])
   @@index([expiresAt])
@@ -1423,5 +1433,66 @@ model LedgerMerkleCheckpoint {
   createdAt        DateTime @default(now())
 
   @@index([createdAt])
+}
+
+model ForensicExportWatermark {
+  id             String   @id @default(cuid())
+  code           String   @unique
+  userId         String
+  exportKind     String
+  artifactSha256 String?
+  metadata       Json?
+  createdAt      DateTime @default(now())
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([exportKind, createdAt])
+}
+
+model TrustedDevice {
+  id                String    @id @default(cuid())
+  userId            String
+  deviceFingerprint String
+  label             String
+  lastSeenAt        DateTime  @default(now())
+  revokedAt         DateTime?
+  createdAt         DateTime  @default(now())
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, deviceFingerprint])
+  @@index([userId, revokedAt])
+}
+
+model DeviceStepUpChallenge {
+  id                String    @id @default(cuid())
+  userId            String
+  tokenHash         String    @unique
+  codeHash          String
+  deviceFingerprint String
+  deviceLabel       String
+  attempts          Int       @default(0)
+  maxAttempts       Int       @default(5)
+  expiresAt         DateTime
+  consumedAt        DateTime?
+  revokedAt         DateTime?
+  createdAt         DateTime  @default(now())
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([expiresAt])
+}
+
+model EmergencyActionToken {
+  id           String    @id @default(cuid())
+  userId       String
+  tokenHash    String    @unique
+  triggerEvent String
+  expiresAt    DateTime
+  consumedAt   DateTime?
+  createdAt    DateTime  @default(now())
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([expiresAt])
 }
 

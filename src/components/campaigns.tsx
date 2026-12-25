@@ -41,6 +41,10 @@ import type { AdvertiserTemplateDto } from "./pass13-advertiser";
 import { SavedOpportunityFiltersBar } from "./pass15-workspace";
 import { CampaignAbCapacityCalculatorCard } from "./pass19-ops-proofs-analytics";
 import { CampaignBurnGuardrailBadge } from "./pass20-security-status-ux";
+import {
+  CampaignPreflightReadinessCard,
+  type CampaignPreflightCardInput,
+} from "./pass23-security-pol-ux";
 
 const AdvertiserCampaignsTab = dynamic(
   () => import("./advertiser/AdvertiserCampaignsTab").then((m) => m.AdvertiserCampaignsTab),
@@ -108,6 +112,26 @@ export function CampaignForm({
     () => initialPersonalTemplate?.targetPlatforms ?? [],
   );
   const [estimate, setEstimate] = useState<AudienceEstimate | null>(null);
+  const [preflightInput, setPreflightInput] = useState<CampaignPreflightCardInput>(() => {
+    const bMinor = Number(
+      whatIfPreset?.budgetMinor || initialPersonalTemplate?.suggestedBudgetMinor || 0,
+    );
+    const uMinor = Number(
+      whatIfPreset?.unitCostMinor || initialPersonalTemplate?.unitPriceMinor || 0,
+    );
+    return {
+      budgetEur: Number.isFinite(bMinor) ? bMinor / 100 : 0,
+      unitPriceEur: Number.isFinite(uMinor) ? uMinor / 100 : 0,
+      hasAbVariant: false,
+      targetCountriesCount: initialPersonalTemplate?.targetCountries?.length ?? 0,
+      targetPlatformsCount: initialPersonalTemplate?.targetPlatforms?.length ?? 0,
+      briefLength: (initialPersonalTemplate?.description ?? "").trim().length,
+      destinationUrl: "",
+      startsAt: undefined,
+      endsAt: undefined,
+      hasWebhookConfigured: false,
+    };
+  });
   const [templateNotice, setTemplateNotice] = useState<string | null>(() =>
     whatIfPreset
       ? t("p16WhatIfAppliedToast")
@@ -116,6 +140,39 @@ export function CampaignForm({
         : null,
   );
   const wsQuery = workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : "";
+
+  function syncPreflightFromForm() {
+    const form = formRef.current;
+    if (!form) return;
+    const f = new FormData(form);
+    const bMinor = Number(f.get("budgetMinor") || 0);
+    const uMinor = Number(f.get("unitCostMinor") || 0);
+    const countries = String(f.get("allowedCountries") || "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const briefCombined = [
+      String(f.get("description") || ""),
+      String(f.get("briefHeadline") || ""),
+      String(f.get("briefTalkingPoints") || ""),
+    ]
+      .join(" ")
+      .trim();
+    const varA = String(f.get("abVariantAUrl") || "").trim();
+    const varB = String(f.get("abVariantBUrl") || "").trim();
+    setPreflightInput({
+      budgetEur: Number.isFinite(bMinor) ? bMinor / 100 : 0,
+      unitPriceEur: Number.isFinite(uMinor) ? uMinor / 100 : 0,
+      hasAbVariant: Boolean(varA || varB),
+      targetCountriesCount: countries.length,
+      targetPlatformsCount: selectedPlatforms.length,
+      briefLength: briefCombined.length,
+      destinationUrl: String(f.get("destinationUrl") || ""),
+      startsAt: String(f.get("startAt") || "") || undefined,
+      endsAt: String(f.get("endAt") || "") || undefined,
+      hasWebhookConfigured: String(f.get("objective") || "") !== "CONVERSION",
+    });
+  }
 
   useEffect(() => {
     if (!formRef.current) return;
@@ -234,6 +291,7 @@ export function CampaignForm({
     setField("smartAndroidUrl", tpl.smartAndroidUrl ?? "");
     setSelectedPlatforms(tpl.platforms);
     setTemplateNotice(t("p7TemplateApplied"));
+    syncPreflightFromForm();
   }
 
   function parseTargeting(f: FormData) {
@@ -445,7 +503,13 @@ export function CampaignForm({
         </div>
         {templateNotice && <Notice message={templateNotice} />}
       </div>
-      <form ref={formRef} onSubmit={submit} className="form-stack">
+      <form
+        ref={formRef}
+        onSubmit={submit}
+        onInput={syncPreflightFromForm}
+        onChange={syncPreflightFromForm}
+        className="form-stack"
+      >
         <div
           className="campaign-stepper-bar"
           role="tablist"
@@ -879,8 +943,10 @@ export function CampaignForm({
           weightB={abWeightB}
         />
 
+        <CampaignPreflightReadinessCard input={preflightInput} />
+
         {action.notice && <Notice message={action.notice} error={action.failed} />}
-        <div className="campaign-step-footer">
+        <div className="campaign-step-footer p23-sticky-save-bar">
           <div className="button-row">
             {step !== "all" && step > 1 && (
               <button

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { Suspense, useState, type FormEvent } from "react";
 import { Download } from "lucide-react";
 import { useLocale } from "@/i18n/provider";
 import { api } from "@/lib/api";
@@ -9,6 +9,7 @@ import { classifyAdminAuditCategory, type AdminAuditCategoryFilter } from "@/lib
 import type { User } from "@/lib/types";
 import { Empty, Notice } from "../ui";
 import { AdminZeroTrustThreatRadarCard } from "../pass21-security-trust-ux";
+import { AdminIpAllowlistAndWatermarkPanel } from "../pass23-security-pol-ux";
 import type { AdminData } from "./types";
 
 function HoldControl({ user, reload }: { user: User; reload: () => Promise<void> }) {
@@ -124,6 +125,9 @@ export function AdminRiskAuditTab({
           setFocus("logs");
         }}
       />
+      <Suspense fallback={null}>
+        <AdminIpAllowlistAndWatermarkPanel />
+      </Suspense>
       <div className="studio-focus-bar" data-testid="admin-audit-focus-bar">
         {(
           [

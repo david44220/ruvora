@@ -1,0 +1,528 @@
+/* ============================================================================
+ * Pass 23 — Canary Honeytokens, Forensic Watermarks, Admin IP/CIDR Allowlist,
+ * New-Device Step-Up, Safe-GET Not Me, Proof of Liabilities Merkle-Sum,
+ * Creator Performance Attestation, Event Prize Simulator, Campaign Pre-Flight,
+ * Cockpit Essentiel/Complet, .seq-nav, Footer Merkle Pill & Mobile Ergonomics
+ * Canonical Ruvora Luxury Warm Futurism tokens (--bg, --surface, --ivory, --amber)
+ * ============================================================================ */
+
+/* Canary Honeytokens badge & controls */
+.p23-canary-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.18rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  background: rgba(237, 189, 137, 0.14);
+  color: var(--amber, #edbd89);
+  border: 1px solid rgba(237, 189, 137, 0.38);
+}
+
+.p23-canary-badge.tripped {
+  background: rgba(220, 38, 38, 0.22);
+  color: #fecaca;
+  border-color: rgba(248, 113, 113, 0.5);
+}
+
+.p23-canary-box {
+  margin-top: 0.65rem;
+  padding: 0.85rem 1rem;
+  border-radius: var(--radius, 16px);
+  border: 1px dashed rgba(237, 189, 137, 0.36);
+  background: rgba(237, 189, 137, 0.06);
+  display: grid;
+  gap: 0.45rem;
+}
+
+.p23-check-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  font-size: 0.88rem;
+  line-height: 1.4;
+  color: var(--ivory, #f4f0e8);
+  cursor: pointer;
+}
+
+.p23-check-row input[type="checkbox"] {
+  width: 1rem;
+  height: 1rem;
+  margin-top: 0.18rem;
+  flex-shrink: 0;
+  accent-color: var(--amber, #edbd89);
+}
+
+/* Proof of Liabilities & Attestation cards */
+.p23-pol-card,
+.p23-att-card,
+.p23-panel-card {
+  border-radius: var(--radius, 16px);
+  border: 1px solid var(--line, rgba(240, 220, 193, 0.13));
+  background: var(--surface, #141210);
+  padding: 1.25rem;
+  display: grid;
+  gap: 0.9rem;
+}
+
+.p23-pol-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 0.75rem;
+}
+
+.p23-pol-stat {
+  padding: 0.75rem 0.9rem;
+  border-radius: 14px;
+  border: 1px solid var(--line, rgba(240, 220, 193, 0.13));
+  background: var(--surface-raised, #1b1814);
+  display: grid;
+  gap: 0.28rem;
+}
+
+.p23-pol-stat strong {
+  font-size: 1.08rem;
+  color: var(--ivory, #f4f0e8);
+  font-variant-numeric: tabular-nums;
+  word-break: break-word;
+}
+
+.p23-mono-chip {
+  display: inline-block;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  padding: 0.3rem 0.6rem;
+  border-radius: 8px;
+  background: rgba(237, 189, 137, 0.09);
+  border: 1px solid rgba(237, 189, 137, 0.25);
+  color: var(--amber, #edbd89);
+  word-break: break-all;
+}
+
+/* Forensic Watermark lookup result */
+.p23-wm-result {
+  border-radius: 14px;
+  border: 1px solid rgba(162, 185, 152, 0.32);
+  background: rgba(162, 185, 152, 0.08);
+  padding: 0.95rem 1rem;
+  display: grid;
+  gap: 0.55rem;
+}
+
+.p23-wm-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.6rem;
+  font-size: 0.86rem;
+}
+
+/* Safe-GET Not Me & Device Challenge centered shells (clears fixed PublicNav) */
+.p23-security-shell {
+  max-width: 600px;
+  margin: 0 auto;
+  padding: 112px 1rem 3rem;
+}
+
+.p23-security-card {
+  border-radius: 24px;
+  border: 1px solid var(--line, rgba(240, 220, 193, 0.13));
+  background: var(--surface, #141210);
+  padding: 1.75rem;
+  display: grid;
+  gap: 1.1rem;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+}
+
+.p23-safeget-banner {
+  padding: 0.85rem 1rem;
+  border-radius: 14px;
+  border: 1px solid rgba(162, 185, 152, 0.35);
+  background: rgba(162, 185, 152, 0.09);
+  color: var(--ivory, #f4f0e8);
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+.p23-danger-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.7rem 1.25rem;
+  border-radius: 999px;
+  border: 1px solid #dc2626;
+  background: #b91c1c;
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 0.92rem;
+  cursor: pointer;
+  transition:
+    transform 140ms ease,
+    background 140ms ease;
+}
+
+.p23-danger-btn:hover:not(:disabled) {
+  background: #991b1b;
+}
+
+.p23-danger-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.p23-otp-input {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 1.5rem;
+  letter-spacing: 0.35em;
+  text-align: center;
+  padding: 0.75rem 1rem;
+  border-radius: 14px;
+  border: 1px solid var(--line, rgba(240, 220, 193, 0.22));
+  background: var(--surface-raised, #1b1814);
+  color: var(--ivory, #f4f0e8);
+  width: 100%;
+  max-width: 260px;
+}
+
+/* Public Sponsored Event Prize & Tier Simulator */
+.p23-sim-card {
+  border-radius: 22px;
+  border: 1px solid var(--line, rgba(240, 220, 193, 0.13));
+  background: var(--surface, #141210);
+  padding: 1.4rem;
+  display: grid;
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+
+.p23-sim-card h2 {
+  font-size: clamp(1.35rem, 3.6vw, 2rem);
+  line-height: 1.15;
+}
+
+.p23-sim-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.85rem;
+  align-items: end;
+}
+
+.p23-sim-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.p23-sim-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.p23-sim-table th,
+.p23-sim-table td {
+  text-align: left;
+  padding: 0.55rem 0.7rem;
+  border-bottom: 1px solid var(--line, rgba(240, 220, 193, 0.1));
+}
+
+.p23-sim-table th {
+  font-size: 0.76rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted, #a49e94);
+}
+
+/* Advertiser Campaign Pre-Flight Readiness Score (0-100) */
+.p23-preflight-card {
+  border-radius: 16px;
+  border: 1px solid var(--line, rgba(240, 220, 193, 0.14));
+  background: var(--surface-raised, #1b1814);
+  padding: 1rem 1.1rem;
+  display: grid;
+  gap: 0.65rem;
+}
+
+.p23-preflight-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.p23-preflight-bar {
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.p23-preflight-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  transition: width 180ms ease;
+}
+
+.p23-preflight-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 0.45rem 0.85rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 0.84rem;
+}
+
+.p23-preflight-item {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.p23-preflight-dot {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.p23-preflight-dot.ok {
+  background: var(--green, #a2b998);
+}
+
+.p23-preflight-dot.pending {
+  background: var(--amber, #edbd89);
+}
+
+/* Cockpit View Mode Switch (Essentiel vs Complet) */
+.p23-cockpit-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.22rem;
+  border-radius: 999px;
+  border: 1px solid rgba(237, 189, 137, 0.26);
+  background: var(--surface-raised, #1b1814);
+}
+
+.p23-cockpit-switch button {
+  min-height: 34px;
+  padding: 0.3rem 0.9rem;
+  border-radius: 999px;
+  border: 0;
+  background: transparent;
+  color: var(--muted, #a49e94);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background 140ms ease,
+    color 140ms ease;
+}
+
+.p23-cockpit-switch button:hover:not([aria-pressed="true"]) {
+  color: var(--ivory, #f4f0e8);
+}
+
+.p23-cockpit-switch button[aria-pressed="true"] {
+  background: var(--amber, #edbd89);
+  color: #120f0b;
+  font-weight: 700;
+}
+
+/* Sequential Prev/Next Navigation (.seq-nav) */
+.seq-nav {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.85rem;
+  margin-top: 1.5rem;
+  padding: 0.9rem 1.15rem;
+  border-radius: 18px;
+  border: 1px solid var(--line, rgba(240, 220, 193, 0.13));
+  background: var(--surface, #141210);
+}
+
+.seq-nav-link {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 0.18rem;
+  min-width: 0;
+  text-decoration: none;
+  color: var(--ivory, #f4f0e8);
+  padding: 0.45rem 0.75rem;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  transition:
+    background 140ms ease,
+    border-color 140ms ease;
+}
+
+.seq-nav-link:hover {
+  background: rgba(237, 189, 137, 0.08);
+  border-color: rgba(237, 189, 137, 0.22);
+}
+
+.seq-nav-link.next {
+  text-align: right;
+  justify-self: end;
+}
+
+.seq-nav-kicker {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--amber, #edbd89);
+  font-weight: 700;
+}
+
+.seq-nav-title {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--ivory, #f4f0e8);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.seq-nav-hint {
+  font-size: 0.74rem;
+  color: var(--muted, #a49e94);
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid var(--line, rgba(240, 220, 193, 0.16));
+  background: var(--surface-raised, #1b1814);
+  white-space: nowrap;
+  justify-self: center;
+}
+
+/* Live Footer Merkle Freshness Pill */
+#footer-merkle-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  padding: 0.3rem 0.78rem;
+  border-radius: 999px;
+  border: 1px solid rgba(162, 185, 152, 0.35);
+  background: rgba(162, 185, 152, 0.1);
+  color: var(--green, #a2b998);
+  font-size: 0.76rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+#footer-merkle-pill:hover {
+  background: rgba(162, 185, 152, 0.18);
+}
+
+.p23-merkle-dot {
+  width: 0.48rem;
+  height: 0.48rem;
+  border-radius: 999px;
+  background: var(--green, #a2b998);
+  flex-shrink: 0;
+}
+
+/* #15 Mobile Collapsible Form Sections & Safe-Area Sticky Save Bar (<= 640px) */
+.p23-collapsible-section {
+  border-radius: 16px;
+  border: 1px solid var(--line, rgba(240, 220, 193, 0.13));
+  background: var(--surface, #141210);
+  padding: 0.9rem 1rem;
+}
+
+.p23-collapsible-section > summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-weight: 700;
+  font-size: 0.96rem;
+  min-height: 40px;
+}
+
+.p23-collapsible-section > summary::-webkit-details-marker {
+  display: none;
+}
+
+.p23-collapsible-section > summary::after {
+  content: "▾";
+  font-size: 0.85rem;
+  color: var(--muted, #a49e94);
+  transition: transform 160ms ease;
+}
+
+.p23-collapsible-section:not([open]) > summary::after {
+  transform: rotate(-90deg);
+}
+
+.p23-collapsible-body {
+  padding-top: 0.8rem;
+  display: grid;
+  gap: 0.75rem;
+}
+
+@media (max-width: 640px) {
+  .seq-nav {
+    grid-template-columns: 1fr;
+  }
+
+  .seq-nav-link.next {
+    text-align: left;
+    justify-self: stretch;
+  }
+
+  .seq-nav-hint {
+    display: none;
+  }
+
+  .p23-sticky-save-bar {
+    position: sticky;
+    bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+    z-index: 25;
+    padding: 0.75rem 0.95rem;
+    border-radius: 16px;
+    border: 1px solid rgba(237, 189, 137, 0.28);
+    background: var(--surface-raised, #1b1814);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+}
+
+/* WCAG AAA High-Contrast & Reduced Motion harmony */
+html[data-contrast="high"] .p23-canary-badge,
+html[data-contrast="high"] #footer-merkle-pill,
+html[data-contrast="high"] .p23-safeget-banner,
+html[data-contrast="high"] .p23-pol-card,
+html[data-contrast="high"] .p23-sim-card,
+html[data-contrast="high"] .seq-nav,
+html[data-contrast="high"] .p23-mono-chip,
+html[data-contrast="high"] .p23-cockpit-switch {
+  border-width: 2px;
+  border-color: currentColor;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .p23-danger-btn,
+  .p23-preflight-bar > span,
+  .p23-collapsible-section > summary::after,
+  .p23-cockpit-switch button,
+  .seq-nav-link {
+    transition: none;
+  }
+}

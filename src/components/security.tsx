@@ -19,6 +19,7 @@ import {
   StickyContextMiniBar,
 } from "./pass21-security-trust-ux";
 import { Pass22SecurityZeroTrustPanels } from "./pass22-security-merkle-ux";
+import { NewDeviceStepUpAndTrustedDevicesPanel } from "./pass23-security-pol-ux";
 interface SecurityData {
   development: boolean;
   emailVerified: boolean;
@@ -434,6 +435,7 @@ export function SecurityScreen() {
               section="sessions"
               onSessionsChanged={() => void state.reload()}
             />
+            <NewDeviceStepUpAndTrustedDevicesPanel />
           </>
         )}
       </div>

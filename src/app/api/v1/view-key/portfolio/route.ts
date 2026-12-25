@@ -36,7 +36,7 @@ export async function GET(request: NextRequest) {
       );
     }
     const rawToken = authHeader.slice(7).trim();
-    const envelope = await resolveWatchOnlyViewKeyPortfolio(rawToken);
+    const envelope = await resolveWatchOnlyViewKeyPortfolio(rawToken, ip);
     const body = JSON.stringify(envelope, null, 2);
     const download = request.nextUrl.searchParams.get("download") === "1";
 

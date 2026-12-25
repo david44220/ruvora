@@ -234,6 +234,18 @@ export function AdminZeroTrustThreatRadarCard({
       count: summary?.circuitBreakerBlockedCount ?? 0,
       query: "PAYOUT_CIRCUIT_BREAKER_BLOCKED",
     },
+    {
+      key: "canary",
+      label: t("p23ThreatCanaryTile"),
+      count: summary?.canaryHoneypotTrips ?? 0,
+      query: "CANARY_HONEYTOKEN_TRIPPED",
+    },
+    {
+      key: "adminIp",
+      label: t("p23ThreatAdminIpTile"),
+      count: summary?.adminIpBlocks ?? 0,
+      query: "ADMIN_IP_BLOCKED",
+    },
   ];
 
   return (

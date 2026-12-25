@@ -41,6 +41,10 @@ import {
   recordPasswordHistory,
   userAgentDigest,
 } from "./security/pass22-primitives";
+import {
+  issueEmergencyActionTokenTx,
+  triggerCanaryHoneytokenTrip,
+} from "./security/pass23-primitives";
 
 export {
   assertPasswordNotRecentlyUsed,
@@ -434,8 +438,14 @@ export async function updateWithdrawalGuard(user: User, input: unknown) {
       href: "/app/wallet?tab=payouts",
     });
     const appOrigin = new URL(process.env.APP_URL ?? "http://localhost:3000").origin;
+    const emergency = await issueEmergencyActionTokenTx(
+      tx,
+      user.id,
+      "WITHDRAWAL_GUARD_RELAXATION_SCHEDULED",
+    );
     await queueSecurityMail(tx, user, "WITHDRAWAL_GUARD_RELAXATION_SCHEDULED", {
       effectiveAt: effectiveAt.toISOString(),
+      notMeUrl: emergency.url,
       url: `${appOrigin}/app/wallet?tab=payouts`,
     });
 
@@ -881,6 +891,10 @@ export async function listWatchOnlyViewKeys(
     revokedAt: r.revokedAt ? r.revokedAt.toISOString() : null,
     createdAt: r.createdAt.toISOString(),
     active: !r.revokedAt && r.expiresAt.getTime() > now,
+    isCanary: r.isCanary,
+    canaryAutoFreeze: r.canaryAutoFreeze,
+    canaryTrippedCount: r.canaryTrippedCount,
+    lastTrippedAt: r.lastTrippedAt ? r.lastTrippedAt.toISOString() : null,
   }));
 }
 
@@ -890,6 +904,8 @@ export async function createWatchOnlyViewKey(user: User, input: unknown) {
   const keyPrefix = rawSecret.slice(0, 14);
   const keyHash = secretDigest(rawSecret);
   const expiresAt = new Date(Date.now() + value.ttlDays * 24 * 60 * 60 * 1000);
+  const isCanary = Boolean(value.isCanary);
+  const canaryAutoFreeze = isCanary && Boolean(value.canaryAutoFreeze);
 
   return atomic(async (tx) => {
     const activeCount = await tx.watchOnlyViewKey.count({
@@ -908,6 +924,8 @@ export async function createWatchOnlyViewKey(user: User, input: unknown) {
         keyPrefix,
         keyHash,
         expiresAt,
+        isCanary,
+        canaryAutoFreeze,
       },
     });
     await tx.auditLog.create({
@@ -920,6 +938,8 @@ export async function createWatchOnlyViewKey(user: User, input: unknown) {
           keyPrefix,
           ttlDays: value.ttlDays,
           expiresAt: expiresAt.toISOString(),
+          isCanary,
+          canaryAutoFreeze,
         },
       },
     });
@@ -934,6 +954,10 @@ export async function createWatchOnlyViewKey(user: User, input: unknown) {
         revokedAt: null,
         createdAt: created.createdAt.toISOString(),
         active: true,
+        isCanary: created.isCanary,
+        canaryAutoFreeze: created.canaryAutoFreeze,
+        canaryTrippedCount: created.canaryTrippedCount,
+        lastTrippedAt: null,
       } satisfies WatchOnlyViewKeyItem,
     };
   });
@@ -963,6 +987,7 @@ export async function revokeWatchOnlyViewKey(user: User, keyId: string) {
 
 export async function resolveWatchOnlyViewKeyPortfolio(
   rawToken: string,
+  ip?: string | null,
 ): Promise<SignedViewKeyPortfolioEnvelope> {
   const token = rawToken.trim();
   assert(
@@ -978,6 +1003,9 @@ export async function resolveWatchOnlyViewKeyPortfolio(
       user: {
         select: {
           id: true,
+          email: true,
+          locale: true,
+          antiPhishingCiphertext: true,
           handle: true,
           suspended: true,
           anonymizedAt: true,
@@ -986,6 +1014,9 @@ export async function resolveWatchOnlyViewKeyPortfolio(
     },
   });
   const now = new Date();
+  if (keyRow && !keyRow.revokedAt && keyRow.expiresAt > now && keyRow.isCanary) {
+    return triggerCanaryHoneytokenTrip(keyRow, ip);
+  }
   assert(
     keyRow &&
       !keyRow.revokedAt &&
