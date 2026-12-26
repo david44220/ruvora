@@ -184,9 +184,16 @@ export async function getCreatorAnalytics(user: User) {
   };
 }
 
-export async function getAdvertiserAnalytics(user: User, workspaceId?: string) {
+export async function getAdvertiserAnalytics(
+  user: User,
+  workspaceId?: string,
+  rawHorizonDays?: number,
+) {
+  const { computeAdvertiserHorizonRunway } = await import("../lib/pass25");
+  const horizonDays: 7 | 30 | 90 = rawHorizonDays === 7 ? 7 : rawHorizonDays === 30 ? 30 : 90;
   const ctx = await resolveAdvertiserWorkspace(user, workspaceId, "VIEW");
   const ownerId = ctx.ownerId;
+  const horizonCutoff = new Date(Date.now() - horizonDays * 86_400_000);
   const [campaigns, units] = await Promise.all([
     db.campaign.findMany({
       where: { advertiserId: ownerId },
@@ -205,11 +212,37 @@ export async function getAdvertiserAnalytics(user: User, workspaceId?: string) {
       select: { amountMicros: true, state: true },
     }),
   ]);
-  const activities = campaigns.flatMap((campaign) => campaign.activities);
+  const allActivities = campaigns.flatMap((campaign) => campaign.activities);
+  const activities = rawHorizonDays
+    ? allActivities.filter((item) => (item.validatedAt ?? item.createdAt) >= horizonCutoff)
+    : allActivities;
   const valid = activities.filter((item) => item.state === "VALIDATED"),
     reversed = activities.filter((item) => item.state === "REVERSED");
   const netSpendMinor = valid.reduce((sum, item) => sum + item.billableMinor, 0n),
     reversedSpendMinor = reversed.reduce((sum, item) => sum + item.billableMinor, 0n);
+  const horizonSpendMinor = allActivities
+    .filter(
+      (item) => item.state === "VALIDATED" && (item.validatedAt ?? item.createdAt) >= horizonCutoff,
+    )
+    .reduce((sum, item) => sum + item.billableMinor, 0n);
+
+  const activeCampaignIds = campaigns
+    .filter((c) => c.state === "ACTIVE" || c.state === "PAUSED")
+    .map((c) => `campaign:${c.id}`);
+  const escrowAgg =
+    activeCampaignIds.length > 0
+      ? await db.ledgerEntry.aggregate({
+          where: { accountId: { in: activeCampaignIds } },
+          _sum: { amountMinor: true },
+        })
+      : { _sum: { amountMinor: 0n } };
+  const remainingEscrowMinor = escrowAgg._sum.amountMinor ?? 0n;
+  const horizonRunway = computeAdvertiserHorizonRunway({
+    horizonDays,
+    spendMinorInHorizon: horizonSpendMinor,
+    remainingEscrowMinor,
+  });
+
   const conversions = valid.filter((item) => item.type === "CONVERSION").length;
   const ecpcMinor = valid.length > 0 ? netSpendMinor / BigInt(valid.length) : 0n;
   const cpaMinor = conversions > 0 ? netSpendMinor / BigInt(conversions) : null;
@@ -296,6 +329,8 @@ export async function getAdvertiserAnalytics(user: User, workspaceId?: string) {
   }
   return {
     isDemo: user.isDemo || campaigns.some((item) => item.isDemo),
+    horizonDays,
+    horizonRunway,
     summary: {
       campaigns: campaigns.length,
       validatedActions: valid.length,
@@ -317,23 +352,29 @@ export async function getAdvertiserAnalytics(user: User, workspaceId?: string) {
       (a, b) => b.validatedActions - a.validatedActions,
     ),
     byVariant: [...variantMap.values()].sort((a, b) => b.validatedActions - a.validatedActions),
-    campaigns: campaigns.map((campaign) => ({
-      id: campaign.id,
-      name: campaign.name,
-      deliveryMode: campaign.deliveryMode,
-      validatedActions: campaign.activities.filter((item) => item.state === "VALIDATED").length,
-      rejectedActions: campaign.activities.filter((item) =>
-        ["REJECTED", "REVERSED"].includes(item.state),
-      ).length,
-      spendMinor: campaign.activities
-        .filter((item) => item.state === "VALIDATED")
-        .reduce((sum, item) => sum + item.billableMinor, 0n),
-      creatorCount: new Set(
-        campaign.activities
-          .filter((item) => item.state === "VALIDATED" && item.creatorId)
-          .map((item) => item.creatorId),
-      ).size,
-    })),
+    campaigns: campaigns.map((campaign) => {
+      const campActs = rawHorizonDays
+        ? campaign.activities.filter(
+            (item) => (item.validatedAt ?? item.createdAt) >= horizonCutoff,
+          )
+        : campaign.activities;
+      return {
+        id: campaign.id,
+        name: campaign.name,
+        deliveryMode: campaign.deliveryMode,
+        validatedActions: campActs.filter((item) => item.state === "VALIDATED").length,
+        rejectedActions: campActs.filter((item) => ["REJECTED", "REVERSED"].includes(item.state))
+          .length,
+        spendMinor: campActs
+          .filter((item) => item.state === "VALIDATED")
+          .reduce((sum, item) => sum + item.billableMinor, 0n),
+        creatorCount: new Set(
+          campActs
+            .filter((item) => item.state === "VALIDATED" && item.creatorId)
+            .map((item) => item.creatorId),
+        ).size,
+      };
+    }),
     pacing: campaigns
       .filter((c) => ["ACTIVE", "PAUSED", "COMPLETED"].includes(c.state) && c.budgetMinor > 0n)
       .map((campaign) => {

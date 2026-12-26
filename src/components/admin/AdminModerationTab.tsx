@@ -9,16 +9,21 @@ import type { Activity, Campaign } from "@/lib/types";
 import { Empty, Notice, Status } from "../ui";
 import { AdminPass05Queues } from "../pass05-security-admin";
 import { AdminBioVerificationAuditPanel } from "../pass17-visual-ux";
+import { SlaAgingBadge, useQueueKeyboardNav } from "../pass25-clarity-ux";
 import type { AdminData } from "./types";
 
 function ReviewCard({
   item,
   kind,
   reload,
+  focused = false,
+  onSelect,
 }: {
   item: Campaign | Activity;
   kind: "campaigns" | "activities";
   reload: () => Promise<void>;
+  focused?: boolean;
+  onSelect?: () => void;
 }) {
   const { t, locale } = useLocale();
   const action = useAction();
@@ -26,6 +31,7 @@ function ReviewCard({
   const [verified, setVerified] = useState(false);
   const activity = item as Activity & { evidence?: string };
   const presets = ADMIN_MODERATION_REASON_PRESETS[kind];
+  const createdRef = (item as { createdAt?: string }).createdAt ?? (item as Campaign).startAt;
 
   async function review(decision: string) {
     const result = await action.run(
@@ -41,10 +47,19 @@ function ReviewCard({
   }
 
   return (
-    <article className="review-card">
+    <article
+      className={`review-card ${focused ? "p25-queue-item--focused" : ""}`}
+      data-queue-focused={focused ? "true" : undefined}
+      onClick={onSelect}
+    >
       <div className="panel-header">
         <h4>{kind === "campaigns" ? (item as Campaign).name : activity.campaign.name}</h4>
-        <Status value={item.state} />
+        <div className="button-row" style={{ gap: 6 }}>
+          {createdRef && (
+            <SlaAgingBadge createdAt={createdRef} testId={`admin-sla-badge-${item.id}`} />
+          )}
+          <Status value={item.state} />
+        </div>
       </div>
       {kind === "activities" && (
         <>
@@ -166,7 +181,10 @@ function ReversalCard({
     <article className="review-card">
       <div className="panel-header">
         <h4>{activity.campaign.name}</h4>
-        <Status value={activity.state} />
+        <div className="button-row" style={{ gap: 6 }}>
+          <SlaAgingBadge createdAt={activity.validatedAt || activity.createdAt} />
+          <Status value={activity.state} />
+        </div>
       </div>
       <p>
         {activity.user?.displayName}
@@ -221,12 +239,17 @@ export function AdminModerationTab({
 }) {
   const { t } = useLocale();
   const [focus, setFocus] = useState<AdminModerationFocus>("all");
+  const [activeQueueIndex, setActiveQueueIndex] = useState(-1);
 
   const activityQueueCount = data.activities.length + (data.validatedActivities?.length ?? 0);
   const showCampaigns = focus === "all" || focus === "campaigns";
   const showActivities = focus === "all" || focus === "activities";
   const showPayoutsDisputes = focus === "all" || focus === "payouts_disputes";
   const showBio = focus === "all" || focus === "bio";
+
+  const visibleQueueCount =
+    (showCampaigns ? data.campaigns.length : 0) + (showActivities ? data.activities.length : 0);
+  useQueueKeyboardNav(visibleQueueCount, activeQueueIndex, setActiveQueueIndex);
 
   const focusTabs: { id: AdminModerationFocus; label: string; count?: number }[] = [
     { id: "all", label: t("p19AdminModFocusAll") },
@@ -235,6 +258,8 @@ export function AdminModerationTab({
     { id: "payouts_disputes", label: t("p19AdminModFocusPayoutsDisputes") },
     { id: "bio", label: t("p19AdminModFocusBio") },
   ];
+
+  const activitiesOffset = showCampaigns ? data.campaigns.length : 0;
 
   return (
     <div className="admin-tab-panel" data-testid="admin-tab-panel-moderation">
@@ -251,7 +276,10 @@ export function AdminModerationTab({
             role="tab"
             aria-selected={focus === tab.id}
             className={`p19-focus-pill ${focus === tab.id ? "is-active" : ""}`}
-            onClick={() => setFocus(tab.id)}
+            onClick={() => {
+              setFocus(tab.id);
+              setActiveQueueIndex(-1);
+            }}
             data-testid={`admin-mod-focus-${tab.id}`}
           >
             <span>{tab.label}</span>
@@ -260,6 +288,9 @@ export function AdminModerationTab({
             ) : null}
           </button>
         ))}
+        <span className="p25-jk-hint" data-testid="admin-queue-jk-hint">
+          {t("p25QueueJkHint")}
+        </span>
       </div>
 
       {(showCampaigns || showActivities) && (
@@ -271,8 +302,15 @@ export function AdminModerationTab({
               </div>
               <div className="list-stack">
                 {data.campaigns.length ? (
-                  data.campaigns.map((item) => (
-                    <ReviewCard key={item.id} item={item} kind="campaigns" reload={reload} />
+                  data.campaigns.map((item, idx) => (
+                    <ReviewCard
+                      key={item.id}
+                      item={item}
+                      kind="campaigns"
+                      reload={reload}
+                      focused={activeQueueIndex === idx}
+                      onSelect={() => setActiveQueueIndex(idx)}
+                    />
                   ))
                 ) : (
                   <Empty />
@@ -287,8 +325,15 @@ export function AdminModerationTab({
               </div>
               <div className="list-stack">
                 {data.activities.length ? (
-                  data.activities.map((item) => (
-                    <ReviewCard key={item.id} item={item} kind="activities" reload={reload} />
+                  data.activities.map((item, idx) => (
+                    <ReviewCard
+                      key={item.id}
+                      item={item}
+                      kind="activities"
+                      reload={reload}
+                      focused={activeQueueIndex === activitiesOffset + idx}
+                      onSelect={() => setActiveQueueIndex(activitiesOffset + idx)}
+                    />
                   ))
                 ) : (
                   <Empty />

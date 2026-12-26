@@ -130,6 +130,15 @@ export class ResendEmailProvider implements EmailProvider {
       text = isFr
         ? `Bonjour,\n\nNous avons détecté ${count} tentatives de connexion échouées en moins de 15 minutes sur votre compte Ruvora.`
         : `Hello,\n\nWe detected ${count} failed sign-in attempts within 15 minutes on your Ruvora account.`;
+    } else if (message.template === "TRAVEL_LOCK_CHANGED") {
+      subject = isFr
+        ? "SÉCURITÉ RUVORA : Statut du Verrou Voyage mis à jour"
+        : "RUVORA SECURITY: Travel Vault Lock status updated";
+      const state = message.variables.state ?? "UPDATED";
+      const until = message.variables.until ?? "";
+      text = isFr
+        ? `Bonjour,\n\nLe Verrou Voyage de votre compte Ruvora a changé d'état (${state}${until ? ` · échéance ${until}` : ""}). Les actions sensibles sont protégées en lecture seule.`
+        : `Hello,\n\nYour Ruvora Travel Vault Lock status changed (${state}${until ? ` · until ${until}` : ""}). Sensitive mutations are protected in read-only mode.`;
     } else {
       subject =
         message.template === "password_reset" || message.template === "RESET_PASSWORD"

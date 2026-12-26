@@ -409,12 +409,16 @@ export interface ThreatRadarCounts {
   circuitBreakerBlockedCount: number;
   canaryHoneypotTrips?: number;
   adminIpBlocks?: number;
+  withdrawalStructuringBlocks?: number;
+  memberIpBlocks?: number;
 }
 
 export interface ThreatRadarSummary extends ThreatRadarCounts {
   window: ThreatRadarWindow;
   canaryHoneypotTrips: number;
   adminIpBlocks: number;
+  withdrawalStructuringBlocks: number;
+  memberIpBlocks: number;
   totalAlerts: number;
   severity: "CALM" | "ELEVATED" | "CRITICAL";
   circuitBreakerActive: boolean;
@@ -427,6 +431,8 @@ export function summarizeThreatRadar(
 ): ThreatRadarSummary {
   const canaryHoneypotTrips = counts.canaryHoneypotTrips ?? 0;
   const adminIpBlocks = counts.adminIpBlocks ?? 0;
+  const withdrawalStructuringBlocks = counts.withdrawalStructuringBlocks ?? 0;
+  const memberIpBlocks = counts.memberIpBlocks ?? 0;
   const totalAlerts =
     counts.loginBurstCount +
     counts.payoutCooldownBlockedCount +
@@ -435,12 +441,15 @@ export function summarizeThreatRadar(
     counts.panicLockCount +
     counts.circuitBreakerBlockedCount +
     canaryHoneypotTrips +
-    adminIpBlocks;
+    adminIpBlocks +
+    withdrawalStructuringBlocks +
+    memberIpBlocks;
 
   const severity: "CALM" | "ELEVATED" | "CRITICAL" =
     circuitBreakerActive ||
     counts.panicLockCount > 0 ||
     canaryHoneypotTrips > 0 ||
+    withdrawalStructuringBlocks > 0 ||
     counts.loginBurstCount >= 3 ||
     counts.ssrfBlockedCount >= 3 ||
     adminIpBlocks >= 3
@@ -454,6 +463,8 @@ export function summarizeThreatRadar(
     ...counts,
     canaryHoneypotTrips,
     adminIpBlocks,
+    withdrawalStructuringBlocks,
+    memberIpBlocks,
     totalAlerts,
     severity,
     circuitBreakerActive,

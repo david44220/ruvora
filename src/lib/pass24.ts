@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { Ed25519SignatureBlock } from "./pass21";
 import type { MerkleSumStep as ProofOfLiabilitiesStep } from "./pass23";
+import { detectMixedScriptIdnHomoglyph } from "./pass25";
 
 // ============================================================================
 // #1 Passkey-Only Sign-In Lock & #2 Custom Member Idle Timeout (Admin 2h Cap)
@@ -92,6 +93,7 @@ export function classifyAuditSeverity(action: string): number {
     upper.includes("CANARY_HONEYTOKEN") ||
     upper.includes("CIRCUIT_BREAKER") ||
     upper.includes("ADMIN_IP_BLOCKED") ||
+    upper.includes("WITHDRAWAL_STRUCTURING_BLOCKED") ||
     upper.includes("DEVICE_CHALLENGE_LOCKED") ||
     upper.includes("UA_MISMATCH")
   ) {
@@ -104,7 +106,11 @@ export function classifyAuditSeverity(action: string): number {
     upper.includes("GUARD_BLOCKED") ||
     upper.includes("STAFF_SESSION_REVOKED") ||
     upper.includes("PASSKEY_ONLY") ||
-    upper.includes("LOGIN_BLOCKED")
+    upper.includes("LOGIN_BLOCKED") ||
+    upper.includes("TRAVEL_LOCK_ACTION_BLOCKED") ||
+    upper.includes("MEMBER_IP_BLOCKED") ||
+    upper.includes("PAYOUT_LOOKALIKE") ||
+    upper.includes("IDN_HOMOGLYPH")
   ) {
     return 7;
   }
@@ -114,11 +120,19 @@ export function classifyAuditSeverity(action: string): number {
     upper.includes("ALLOWLIST") ||
     upper.includes("WATERMARK") ||
     upper.includes("VIEW_KEY") ||
+    upper.includes("TRAVEL_LOCK") ||
     upper.includes("ADMIN")
   ) {
     return 5;
   }
   return 3;
+}
+
+export function auditSeverityLabel(score: number): "CRITICAL" | "HIGH" | "MEDIUM" | "LOW" {
+  if (score >= 9) return "CRITICAL";
+  if (score >= 7) return "HIGH";
+  if (score >= 5) return "MEDIUM";
+  return "LOW";
 }
 
 /**
@@ -422,6 +436,7 @@ const PRIVATE_OR_LOCAL_HOST_RE =
 
 export function validateUrlPreflightPure(rawUrl: string): UrlPreflightResult {
   const trimmed = rawUrl.trim();
+  const idnCheck = detectMixedScriptIdnHomoglyph(trimmed);
   let parsed: URL;
   try {
     parsed = new URL(trimmed);
@@ -438,13 +453,18 @@ export function validateUrlPreflightPure(rawUrl: string): UrlPreflightResult {
         { id: "cleanUtm", passed: false },
         { id: "mobileFriendly", passed: false },
       ],
-      rejectionReason: "INVALID_URL_SYNTAX",
+      rejectionReason: idnCheck.suspicious ? "SUSPICIOUS_IDN_HOMOGLYPH" : "INVALID_URL_SYNTAX",
     };
   }
 
   const isHttps = parsed.protocol === "https:";
   const host = parsed.hostname.toLowerCase();
-  const isPublicHost = Boolean(host) && host.includes(".") && !PRIVATE_OR_LOCAL_HOST_RE.test(host);
+  const hostIdn = idnCheck.suspicious ? idnCheck : detectMixedScriptIdnHomoglyph(host);
+  const isPublicHost =
+    Boolean(host) &&
+    host.includes(".") &&
+    !PRIVATE_OR_LOCAL_HOST_RE.test(host) &&
+    !hostIdn.suspicious;
   const noCredentials = !parsed.username && !parsed.password;
   const suspiciousParams = ["token", "secret", "password", "apikey", "api_key", "auth"];
   const hasLeakedParam = Array.from(parsed.searchParams.keys()).some((k) =>
@@ -469,10 +489,11 @@ export function validateUrlPreflightPure(rawUrl: string): UrlPreflightResult {
     mobileFriendly: 10,
   };
   const score = checks.reduce((acc, c) => acc + (c.passed ? weights[c.id] : 0), 0);
-  const valid = isHttps && isPublicHost && noCredentials;
+  const valid = isHttps && isPublicHost && noCredentials && !hostIdn.suspicious;
 
   let rejectionReason: string | null = null;
-  if (!isHttps) rejectionReason = "HTTPS_REQUIRED";
+  if (hostIdn.suspicious) rejectionReason = "SUSPICIOUS_IDN_HOMOGLYPH";
+  else if (!isHttps) rejectionReason = "HTTPS_REQUIRED";
   else if (!isPublicHost) rejectionReason = "PRIVATE_OR_LOCAL_HOST_BLOCKED";
   else if (!noCredentials) rejectionReason = "URL_CREDENTIALS_FORBIDDEN";
 

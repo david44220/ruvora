@@ -28,6 +28,7 @@ import { LiveProfilePreview } from "./pass13-creator";
 import { ProfileLinkHealthCard } from "./pass16-clarity";
 import { ProfileBackupRestorePanel } from "./pass20-security-status-ux";
 import { UrlPreflightCheckerWidget } from "./pass24-security-audit-ux";
+import { UnsavedChangesPill } from "./pass25-clarity-ux";
 import { useToast } from "./toast";
 
 type SocialRow = { key: number; platform: string; url: string; followers: string };
@@ -1335,9 +1336,12 @@ export function ProfileForm({ user, onSaved }: { user: User; onSaved?: (user: Us
             aria-label={t("p17UnsavedBarMessage")}
             data-testid="unsaved-profile-changes-bar"
           >
-            <span style={{ fontSize: "0.86rem", color: "#edbd89", fontWeight: 600 }}>
-              {t("p17UnsavedBarMessage")}
-            </span>
+            <div style={{ display: "inline-flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+              <UnsavedChangesPill dirty={isDirty} testId="profile-unsaved-pill" />
+              <span style={{ fontSize: "0.86rem", color: "#edbd89", fontWeight: 600 }}>
+                {t("p17UnsavedBarMessage")}
+              </span>
+            </div>
             <div className="button-row">
               <button
                 type="button"

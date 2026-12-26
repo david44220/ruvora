@@ -764,7 +764,22 @@ export async function unmuteCampaignForUser(user: User, campaignIdRaw: string) {
 export async function evaluateUrlPreflightRequest(user: User, input: unknown) {
   await limitRate("url-preflight", user.id, 40, 900);
   const { url } = urlPreflightInputSchema.parse(input);
-  return runStatelessUrlPreflight(url);
+  const res = runStatelessUrlPreflight(url);
+  if (res.hostname) {
+    const { findMatchingBlockedDomain } = await import("./security/pass25-primitives");
+    const blocked = await findMatchingBlockedDomain(res.hostname);
+    if (blocked) {
+      return {
+        ...res,
+        valid: false,
+        score: Math.min(res.score, 20),
+        normalizedUrl: null,
+        rejectionReason: "DOMAIN_BLOCKED_BY_POLICY",
+        checks: res.checks.map((c) => (c.id === "publicHost" ? { ...c, passed: false } : c)),
+      };
+    }
+  }
+  return res;
 }
 
 // ============================================================================

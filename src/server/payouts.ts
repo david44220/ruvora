@@ -19,6 +19,12 @@ import {
 import { CIRCUIT_BREAKER_BLOCKED_ACTION } from "../lib/pass21";
 import { getWithdrawalsCircuitBreakerState } from "./pass21";
 import { checkWithdrawalGuardForPayout } from "./pass22";
+import {
+  assertNotTravelLocked,
+  checkWithdrawalStructuring,
+  inspectFirstPayLookalike,
+  recordDurableStructuringBlock,
+} from "./security/pass25-primitives";
 
 export const PAYOUT_MIN_MINOR = 500n; // €5.00
 export const PAYOUT_DUAL_APPROVAL_THRESHOLD_MINOR = 10_000n; // €100.00
@@ -28,6 +34,7 @@ const requestPayoutSchema = z
     amountMinor: z.coerce.bigint().min(PAYOUT_MIN_MINOR).max(5_000_000n),
     destinationLabel: z.string().trim().min(4).max(120),
     destinationAccount: z.string().trim().min(8).max(160),
+    confirmLast4: z.string().trim().min(4).max(4).optional(),
     idempotencyKey: z.string().trim().min(6).max(128).optional(),
   })
   .strict();
@@ -88,6 +95,17 @@ export async function requestPayout(user: User, input: unknown) {
       403,
     );
   }
+  const freshTravelUser = await db.user.findUniqueOrThrow({
+    where: { id: user.id },
+    select: {
+      id: true,
+      travelLockUntil: true,
+      travelLockReason: true,
+      travelLockLiftAt: true,
+    },
+  });
+  await assertNotTravelLocked(freshTravelUser, "REQUEST_PAYOUT");
+
   const value = requestPayoutSchema.parse(input);
   const idem = value.idempotencyKey ?? `payout-req:${user.id}:${randomUUID()}`;
   const provider =
@@ -141,6 +159,45 @@ export async function requestPayout(user: User, input: unknown) {
     );
   }
 
+  // Fail-closed Rolling 60m Withdrawal Structuring / Velocity Shield (durable blocked audit!)
+  const preStructuring = await checkWithdrawalStructuring(db, user.id);
+  if (!preStructuring.allowed) {
+    await recordDurableStructuringBlock(user.id, preStructuring.recentCount, value.amountMinor);
+    assert(
+      false,
+      "WITHDRAWAL_STRUCTURING_BLOCKED",
+      `Hourly withdrawal velocity limit reached (${preStructuring.recentCount}/${preStructuring.maxPerHour} in 60 minutes). Please wait before requesting another payout.`,
+      429,
+    );
+  }
+
+  // Fail-closed First-Pay Lookalike Shield (NFKC + homoglyphs + Levenshtein <= 2)
+  const preLookalike = await inspectFirstPayLookalike(
+    db,
+    user.id,
+    value.destinationAccount,
+    value.confirmLast4,
+  );
+  if (preLookalike.blocked) {
+    await db.auditLog.create({
+      data: {
+        actorId: user.id,
+        action: "PAYOUT_LOOKALIKE_CONFIRM_REQUIRED",
+        targetId: user.id,
+        details: jsonValue({
+          matchedMask: preLookalike.matchedMask,
+          distance: preLookalike.distance,
+        }),
+      },
+    });
+    assert(
+      false,
+      "PAYOUT_LOOKALIKE_CONFIRM_REQUIRED",
+      `This destination closely resembles your saved account ${preLookalike.matchedMask}. Confirm the last 4 characters (${preLookalike.requiredLast4}) to proceed safely.`,
+      422,
+    );
+  }
+
   // Fail-closed Personal Withdrawal Guard & Destination Allowlist + 24h Quarantine
   const preGuard = await checkWithdrawalGuardForPayout(
     db,
@@ -167,133 +224,154 @@ export async function requestPayout(user: User, input: unknown) {
     assert(false, code, preGuard.detail, 403);
   }
 
-  return atomic(async (tx) => {
-    // Re-check circuit breaker inside SERIALIZABLE transaction
-    const txBreaker = await getWithdrawalsCircuitBreakerState(tx);
-    assert(
-      !txBreaker.active,
-      "PAYOUT_CIRCUIT_BREAKER_ACTIVE",
-      "Withdrawals are temporarily paused by a platform security circuit breaker.",
-      503,
-    );
-
-    // Re-check inside SERIALIZABLE transaction to close any race with concurrent password change
-    const txRecentCred = await tx.auditLog.findFirst({
-      where: {
-        targetId: user.id,
-        action: { in: [...CREDENTIAL_CHANGE_AUDIT_ACTIONS] },
-        createdAt: { gt: new Date(Date.now() - PAYOUT_COOLDOWN_MS) },
-      },
-      orderBy: { createdAt: "desc" },
-      select: { action: true, createdAt: true },
-    });
-    const txCooldown = computePayoutCooldownState(txRecentCred);
-    assert(
-      !txCooldown.active,
-      "PAYOUT_SECURITY_COOLDOWN",
-      "Payouts are temporarily locked following a recent security credential change.",
-      403,
-    );
-
-    // Re-check personal withdrawal guard + daily limit + destination quarantine inside SERIALIZABLE tx
-    const txGuard = await checkWithdrawalGuardForPayout(
-      tx,
-      user.id,
-      value.amountMinor,
-      value.destinationAccount,
-    );
-    if (!txGuard.allowed) {
-      const code =
-        txGuard.reason === "DESTINATION_QUARANTINED"
-          ? "PAYOUT_DESTINATION_QUARANTINED"
-          : "PAYOUT_PERSONAL_GUARD_BLOCKED";
-      assert(false, code, txGuard.detail, 403);
-    }
-
-    const existing = await tx.payoutRequest.findUnique({ where: { idempotencyKey: idem } });
-    if (existing) {
+  let structuringBlockedInTx: { recentCount: number } | null = null;
+  try {
+    return await atomic(async (tx) => {
+      // Re-check circuit breaker inside SERIALIZABLE transaction
+      const txBreaker = await getWithdrawalsCircuitBreakerState(tx);
       assert(
-        existing.userId === user.id && existing.amountMinor === value.amountMinor,
-        "IDEMPOTENCY_CONFLICT",
-        "Payout request key mismatch.",
+        !txBreaker.active,
+        "PAYOUT_CIRCUIT_BREAKER_ACTIVE",
+        "Withdrawals are temporarily paused by a platform security circuit breaker.",
+        503,
+      );
+
+      // Re-check inside SERIALIZABLE transaction to close any race with concurrent password change
+      const txRecentCred = await tx.auditLog.findFirst({
+        where: {
+          targetId: user.id,
+          action: { in: [...CREDENTIAL_CHANGE_AUDIT_ACTIONS] },
+          createdAt: { gt: new Date(Date.now() - PAYOUT_COOLDOWN_MS) },
+        },
+        orderBy: { createdAt: "desc" },
+        select: { action: true, createdAt: true },
+      });
+      const txCooldown = computePayoutCooldownState(txRecentCred);
+      assert(
+        !txCooldown.active,
+        "PAYOUT_SECURITY_COOLDOWN",
+        "Payouts are temporarily locked following a recent security credential change.",
+        403,
+      );
+
+      // Re-check structuring cap inside SERIALIZABLE tx (idempotent retries bypass cap!)
+      const existing = await tx.payoutRequest.findUnique({ where: { idempotencyKey: idem } });
+      if (existing) {
+        assert(
+          existing.userId === user.id && existing.amountMinor === value.amountMinor,
+          "IDEMPOTENCY_CONFLICT",
+          "Payout request key mismatch.",
+          409,
+        );
+        return serializePayout(existing);
+      }
+
+      const txStructuring = await checkWithdrawalStructuring(tx, user.id);
+      if (!txStructuring.allowed) {
+        structuringBlockedInTx = { recentCount: txStructuring.recentCount };
+        assert(
+          false,
+          "WITHDRAWAL_STRUCTURING_BLOCKED",
+          `Hourly withdrawal velocity limit reached (${txStructuring.recentCount}/${txStructuring.maxPerHour} in 60 minutes).`,
+          429,
+        );
+      }
+
+      // Re-check personal withdrawal guard + single/daily limit + destination quarantine inside SERIALIZABLE tx
+      const txGuard = await checkWithdrawalGuardForPayout(
+        tx,
+        user.id,
+        value.amountMinor,
+        value.destinationAccount,
+      );
+      if (!txGuard.allowed) {
+        const code =
+          txGuard.reason === "DESTINATION_QUARANTINED"
+            ? "PAYOUT_DESTINATION_QUARANTINED"
+            : "PAYOUT_PERSONAL_GUARD_BLOCKED";
+        assert(false, code, txGuard.detail, 403);
+      }
+
+      const userAcc = await account(tx, `user:${user.id}`, "USER_PAYABLE", { userId: user.id });
+      const available = await balance(tx, userAcc.id);
+      assert(
+        available >= value.amountMinor,
+        "INSUFFICIENT_FUNDS",
+        "Requested payout exceeds available ledger balance.",
         409,
       );
-      return serializePayout(existing);
-    }
 
-    const userAcc = await account(tx, `user:${user.id}`, "USER_PAYABLE", { userId: user.id });
-    const available = await balance(tx, userAcc.id);
-    assert(
-      available >= value.amountMinor,
-      "INSUFFICIENT_FUNDS",
-      "Requested payout exceeds available ledger balance.",
-      409,
-    );
-
-    const payoutId = randomUUID();
-    const pendingAcc = await account(tx, `payout:${payoutId}:pending`, "PAYOUT_PENDING", {
-      userId: user.id,
-    });
-
-    // Phase 1: Balanced immutable reservation from USER_PAYABLE -> PAYOUT_PENDING
-    const reserveTx = await postLedger(tx, {
-      key: `payout-reserve:${payoutId}`,
-      kind: "PAYOUT_RESERVE",
-      referenceId: payoutId,
-      description: `Reserve payout ${payoutId}`,
-      isDemo: isDevelopment() || user.isDemo,
-      entries: [
-        { accountId: userAcc.id, amountMinor: -value.amountMinor },
-        { accountId: pendingAcc.id, amountMinor: value.amountMinor },
-      ],
-    });
-
-    const destinationSummary = `${value.destinationLabel} (${maskDestination(value.destinationAccount)})`;
-    const destinationCiphertext = sealSecret(
-      JSON.stringify({ label: value.destinationLabel, account: value.destinationAccount }),
-      `payout:${payoutId}:${user.id}`,
-    );
-
-    const created = await tx.payoutRequest.create({
-      data: {
-        id: payoutId,
+      const payoutId = randomUUID();
+      const pendingAcc = await account(tx, `payout:${payoutId}:pending`, "PAYOUT_PENDING", {
         userId: user.id,
-        amountMinor: value.amountMinor,
-        currency: "EUR",
-        provider,
-        state: "REQUESTED",
-        destinationSummary,
-        destinationCiphertext,
-        idempotencyKey: idem,
-        reserveTransactionId: reserveTx.id,
+      });
+
+      // Phase 1: Balanced immutable reservation from USER_PAYABLE -> PAYOUT_PENDING
+      const reserveTx = await postLedger(tx, {
+        key: `payout-reserve:${payoutId}`,
+        kind: "PAYOUT_RESERVE",
+        referenceId: payoutId,
+        description: `Reserve payout ${payoutId}`,
         isDemo: isDevelopment() || user.isDemo,
-      },
-    });
+        entries: [
+          { accountId: userAcc.id, amountMinor: -value.amountMinor },
+          { accountId: pendingAcc.id, amountMinor: value.amountMinor },
+        ],
+      });
 
-    await tx.auditLog.create({
-      data: {
-        actorId: user.id,
-        action: "PAYOUT_REQUESTED",
-        targetId: created.id,
-        details: jsonValue({
-          amountMinor: value.amountMinor.toString(),
+      const destinationSummary = `${value.destinationLabel} (${maskDestination(value.destinationAccount)})`;
+      const destinationCiphertext = sealSecret(
+        JSON.stringify({ label: value.destinationLabel, account: value.destinationAccount }),
+        `payout:${payoutId}:${user.id}`,
+      );
+
+      const created = await tx.payoutRequest.create({
+        data: {
+          id: payoutId,
+          userId: user.id,
+          amountMinor: value.amountMinor,
+          currency: "EUR",
           provider,
+          state: "REQUESTED",
           destinationSummary,
-          isDemo: created.isDemo,
-        }),
-      },
-    });
+          destinationCiphertext,
+          idempotencyKey: idem,
+          reserveTransactionId: reserveTx.id,
+          isDemo: isDevelopment() || user.isDemo,
+        },
+      });
 
-    await notifyUser(tx, {
-      userId: user.id,
-      kind: "PAYOUT_REQUESTED",
-      titleKey: "p5NotifPayoutRequested",
-      bodyParams: { amountEur: (Number(value.amountMinor) / 100).toFixed(2) },
-      href: "/app/wallet",
-    });
+      await tx.auditLog.create({
+        data: {
+          actorId: user.id,
+          action: "PAYOUT_REQUESTED",
+          targetId: created.id,
+          details: jsonValue({
+            amountMinor: value.amountMinor.toString(),
+            provider,
+            destinationSummary,
+            isDemo: created.isDemo,
+          }),
+        },
+      });
 
-    return serializePayout(created);
-  });
+      await notifyUser(tx, {
+        userId: user.id,
+        kind: "PAYOUT_REQUESTED",
+        titleKey: "p5NotifPayoutRequested",
+        bodyParams: { amountEur: (Number(value.amountMinor) / 100).toFixed(2) },
+        href: "/app/wallet",
+      });
+
+      return serializePayout(created);
+    });
+  } catch (err) {
+    if (structuringBlockedInTx !== null) {
+      const blockedInfo: { recentCount: number } = structuringBlockedInTx;
+      await recordDurableStructuringBlock(user.id, blockedInfo.recentCount, value.amountMinor);
+    }
+    throw err;
+  }
 }
 
 export async function reviewPayout(

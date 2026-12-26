@@ -666,6 +666,44 @@ Delivered all 13 Pass 13 upgrades across Packs A–D without mutating finalized 
 - Playwright E2E (`tests/e2e/*.spec.ts`, including `pass24-passkey-lock-siem-zen-ux.spec.ts`) — **23/23 specs, 45/45 tests PASS** (0 failures, 0 console errors, strict `0px` horizontal overflow on desktop & `390×844` mobile; caught and fixed read-only Admin dashboard MFA gating on `listActiveStaffSessions` + `.status-hero > div { min-width: 0 }` mobile flex guard)
 - Live French visual QA: 17 screenshots captured (`screenshots_v24/`) and visually inspected via `view_file`; 4 real visual polishes caught, fixed, and re-verified (`align="right"` on Passkey Lock `HelpTip` preventing right-edge clip, Obsidian border/padding on standalone `.p24-card` inputs/selects, `.p24-card h3.p24-card-title` specificity fix on `390px` mobile, and understated `button-secondary` style on Mute offer pills).
 
+### 6w. Pass 25: Travel Vault Lock, Member IP/CIDR Allowlist, Structuring/Lookalike Shields, Selective Session Revocation, Blocked Domains & IDN Homoglyph Shield, Closure Pre-Flight, Cold Recovery Kit PDF, Guard Dry-Run, Backup Attestation & Staff Dossier 360, Batch/Anti-Rollback Verifier, Period Delta/Horizon Runway & Pro Tables Clarity UX (`1` forward-only SQL migration #24, `72 -> 73` models, `0 EUR / 0 RU`)
+
+- **Schema & Migration #24 (`prisma/migrations/202612260024_pass25_travel_lock_member_ip_blocked_domains/migration.sql`):** Adds 1 Prisma model (`BlockedDomain`) plus `User.travelLockUntil`, `User.travelLockReason`, `User.travelLockLiftAt`, `User.memberAllowedCidrs` (`String[]`), `User.createdBlockedDomains`, and `WithdrawalGuard.maxSingleMinor`. Verified clean + upgrade via `node scripts/verify-migrations.mjs` (`24/24`).
+- **5 Bank-Grade Zero-Trust Security Hardening Additions:**
+  - **Travel / Vacation Read-Only Vault Lock (`User.travelLockUntil/Reason/LiftAt`, `GET/POST /api/security/travel-lock`, `POST /api/security/travel-lock/lift`):** Blocks fail-closed (`403 ACCOUNT_TRAVEL_LOCKED`) critical mutations (payouts, payout destinations, watch-only view keys, campaign funding, GDPR Art. 17 erasure) for `24h–336h`; early lift requires either a cancellable `12h` ratchet (`SCHEDULE_12H`/`CANCEL_LIFT`) or `IMMEDIATE_STRONG` verification (password + active Passkey + fresh TOTP MFA `< 15 min` verified on `Session.mfaVerifiedAt`).
+  - **Personal Member IP / CIDR Allowlist (`User.memberAllowedCidrs`, `GET/POST /api/security/ip-allowlist`):** Enforces anti-self-lockout guard (`422 MEMBER_CIDR_SELF_LOCKOUT`), uniform zero-enumeration `401 INVALID_CREDENTIALS` on blocked login (`AuditLog` `MEMBER_IP_BLOCKED`), fail-closed `403 MEMBER_IP_NOT_ALLOWED` on authenticated API calls, and automatic clearing upon verified password reset (`redeemPasswordReset`).
+  - **Withdrawal Structuring Shield (`3 / 60 min`, `429 WITHDRAWAL_STRUCTURING_BLOCKED` with durable audit outside rolled-back tx) + Per-Transaction Cap (`WithdrawalGuard.maxSingleMinor` under 24h banking ratchet) + First-Pay Lookalike Shield (NFKC + homoglyph folding + Levenshtein `<= 2`, `422 PAYOUT_LOOKALIKE_CONFIRM_REQUIRED` + `confirmLast4`):** Hardens payout flows and expands the Admin Threat Radar to **10 balanced tiles** (`withdrawalStructuringBlocks`, `memberIpBlocks`).
+  - **Anti-IDOR Selective Session Revocation (`POST /api/security/sessions/revoke-selected`) & High-Risk Audit Filter (`GET /api/security/activity?severity=HIGH`):** Multi-select session checkboxes (excluding current session) in `/app/security?tab=sessions` + `All | High risk` pills in `/app/security?tab=audit`.
+  - **Global Blocked Domains (`BlockedDomain`, `GET/POST/DELETE /api/admin/blocked-domains`) & Mixed-Script IDN Homoglyph Shield (pure RFC 3492 Punycode decoder in `src/server/security/pass25-primitives.ts`):** Fail-closed rejection (`DOMAIN_BLOCKED_BY_POLICY` / `SUSPICIOUS_IDN_HOMOGLYPH`) on campaign creation/funding, profile bio links, and stateless URL pre-flight (`POST /api/tools/url-preflight`).
+- **6 Non-Redundant `0 EUR / 0 RU` Audit & Analytics Upgrades:**
+  - **Read-Only Account Closure Pre-Flight (`GET /api/security/closure-check`, 0 DB writes):** Evaluates 6 deterministic readiness checks before GDPR Art. 17 erasure.
+  - **Archival Offline Cold Recovery Kit (`GET /api/security/recovery-kit.pdf`):** Binary `%PDF-1.4` strictly zero-secret recovery reference stamped with `X-Ruvora-Watermark`.
+  - **Read-Only Personal Withdrawal Guard Dry-Run Simulator (`POST /api/wallet/guard/simulate`, 0 DB writes):** Evaluates 8 real guard/ratchet/quarantine/structuring/lookalike rules without mutating state.
+  - **Signed Backup & Schema Attestation (`GET /api/admin/backup-attestation.json`, 15th verifiable schema `ruvora.backup_attestation.v1`, zero-PII Ed25519) & Zero-Secret Staff User 360° Dossier (`GET /api/admin/users/[idOrHandle]/dossier.json` = 16th verifiable schema `ruvora.user_dossier_360.v1` + `.pdf` `%PDF-1.4`, Admin MFA + CIDR).**
+  - **Offline Batch Multi-Artifact Verifier (`2–20 JSON`, 0 POSTs) & Checkpoint Anti-Rollback Comparator (`A -> B`, 6 chain checks) on `/verify-receipt` across all 16 verifiable schemas.**
+  - **Wallet 30d Period-over-Period `N` vs `N-1` `BigInt` Delta (`GET /api/wallet/period-delta`, strict EUR/RU/XP separation) & Advertiser Multi-Horizon `7d | 30d | 90d` Burn-Rate / Escrow / Runway (`GET /api/analytics/advertiser?days=7|30|90`).**
+- **4 Pro Tables, Focus & Clarity UX Upgrades (`src/app/styles/20-pass25-travel-audit-tables-ux.css`):**
+  - **Sticky Opaque Table Headers (`.table-wrap--sticky` + `tabular-nums`) & Compact/Full Column Toggle (`TableCompactToggle`, `ruvora:table-compact`).**
+  - **Contextual `Reset filters (N)` Chips (`FilterResetChip`)** (`/app/wallet`, `/app/opportunities`, `/explore`, `/admin?tab=audit`) **& Discreet `Unsaved changes` Guard (`UnsavedChangesPill` + `beforeunload`)** (`ProfileForm`, `CampaignForm`, `WithdrawalGuard`, `MemberIpAllowlist`).
+  - **Double-Encoded Admin Queue SLA Aging Badges (`< 6h`, `6–24h`, `> 24h`) & Safe Keyboard `J / K` Navigation (`useQueueKeyboardNav`)** on `/admin?tab=moderation`.
+  - **Command Palette `⌘K` V10** (clickable prefix chips `@sec`, `@wallet`, `@admin`, `@verify`, 5 recent pages `ruvora_recent_pages_v1`, Pass 25 shortcuts & `TOGGLE_TABLE_COMPACT`), strict `0px` mobile overflow at `390px`, and full GDPR Art. 17/20 parity (**33 collections**).
+
+### Verified checks on `feature/pass-25-travel-lock-ip-shield-audit-clarity-ux` (2026-12-26)
+
+- `node scripts/verify-migrations.mjs` — **PASS** (`cleanMigrations: 24`, `upgradeMigrations: 24`, `exactEconomicHistoryPreserved: true`)
+- `pnpm format:check` — **PASS**
+- `pnpm lint` (`eslint . --max-warnings 0`) — **PASS (0 warnings, 0 errors)**
+- `pnpm typecheck` (`prisma generate && next typegen && tsc --noEmit`) — **PASS**
+- `pnpm audit --prod --audit-level=high` — **PASS (0 high/critical production vulnerabilities)**
+- `APP_URL=http://localhost:3000 pnpm test` (Vitest unit + provider contracts) — **36/36 files, 443/443 tests PASS** (including `tests/unit/pass25.test.ts` 6/6 and `tests/unit/i18n.test.ts` 6/6)
+- `DATABASE_URL="$TEST_DATABASE_URL" pnpm test:integration` (isolated PostgreSQL 18.4 `ruvora_test`) — **28/28 files, 183/183 tests PASS** (including `tests/integration/pass25-travel-lock-ip-shield-audit-dossier.test.ts` 6/6)
+- `pnpm worker:once` — **PASS**
+- `pnpm ops:preflight` — **PASS** (`24 migrations applied`, `Ledger balanced (netSum=0, transactions=10, unbalanced=0)`)
+- `pnpm security:audit-report` — **PASS** (`ruvora.security_audit_report.v1`, `zeroPiiGuarantee: true`, `ledgerBalanced: true`, `OPERATIONAL`)
+- `DATABASE_URL=postgresql://build:build@127.0.0.1:5432/build pnpm build` — **PASS**
+- Playwright E2E (`tests/e2e/*.spec.ts`, including `pass25-travel-lock-audit-clarity-ux.spec.ts`) — **24/24 specs, 48/48 tests PASS** (0 failures, 0 unexpected console errors, strict `0px` horizontal overflow on desktop & `390×844` mobile)
+- Live French visual QA: 17 screenshots captured (`screenshots_v25/`) and visually inspected via `view_file`; 3 real visual polishes caught, fixed, and re-verified (`.pill-row` / `.pill-btn` / `.is-active` styling on High-Risk filter pills in `pass14-workspace.tsx`, dropzone schema count updated `14 -> 16` in `src/i18n/pass22.ts` EN & FR, and localized daily burn-rate suffix `/j` vs `/d` in `src/components/growth.tsx`).
+
 ---
 
 ## 7. Remaining Launch Gates (Do Not Claim Production Readiness Before Completion)

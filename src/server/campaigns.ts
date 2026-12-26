@@ -19,6 +19,10 @@ import { getCreatorReliability } from "./risk";
 import { resolveAdvertiserWorkspace } from "./workspaces";
 import { resolveSmartDestination } from "../lib/smart-routing";
 import { recomputeNotifiedThresholdsAfterTopUp } from "../lib/budget-alerts";
+import {
+  assertNotTravelLocked,
+  assertUrlNotBlockedOrHomoglyph,
+} from "./security/pass25-primitives";
 const positiveMinor = minor.refine((v) => v > 0n, "Amount must be positive.");
 export const idempotencyKey = z.string().regex(/^[a-zA-Z0-9:_-]{8,100}$/);
 export const reason = z.string().trim().min(10).max(500);
@@ -171,6 +175,25 @@ export async function createCampaign(user: User, input: unknown, workspaceId?: s
   const ctx = await resolveAdvertiserWorkspace(user, workspaceId, "MANAGE_CAMPAIGNS");
   const ownerId = ctx.ownerId;
   const value = campaignSchema.parse(input);
+  await assertUrlNotBlockedOrHomoglyph(value.destinationUrl, user.id);
+  if (value.abVariants) {
+    for (const variant of value.abVariants) {
+      await assertUrlNotBlockedOrHomoglyph(variant.destinationUrl, user.id);
+    }
+  }
+  if (value.smartRouting) {
+    if (value.smartRouting.iosUrl) {
+      await assertUrlNotBlockedOrHomoglyph(value.smartRouting.iosUrl, user.id);
+    }
+    if (value.smartRouting.androidUrl) {
+      await assertUrlNotBlockedOrHomoglyph(value.smartRouting.androidUrl, user.id);
+    }
+    if (value.smartRouting.localeUrls) {
+      for (const localeUrl of Object.values(value.smartRouting.localeUrls)) {
+        if (localeUrl) await assertUrlNotBlockedOrHomoglyph(localeUrl, user.id);
+      }
+    }
+  }
   assert(
     value.unitCostMinor <= value.dailyBudgetMinor && value.dailyBudgetMinor <= value.budgetMinor,
     "INVALID_BUDGET",
@@ -258,6 +281,16 @@ export async function fundCampaign(
 ) {
   const ctx = await resolveAdvertiserWorkspace(user, workspaceId, "BILLING");
   const ownerId = ctx.ownerId;
+  const travelActor = await db.user.findUniqueOrThrow({
+    where: { id: user.id },
+    select: {
+      id: true,
+      travelLockUntil: true,
+      travelLockReason: true,
+      travelLockLiftAt: true,
+    },
+  });
+  await assertNotTravelLocked(travelActor, "CAMPAIGN_FUND");
   const value = z
     .object({
       amountMinor: positiveMinor,
@@ -413,6 +446,16 @@ export async function topUpCampaign(
 ) {
   const ctx = await resolveAdvertiserWorkspace(user, workspaceId, "BILLING");
   const ownerId = ctx.ownerId;
+  const travelActor = await db.user.findUniqueOrThrow({
+    where: { id: user.id },
+    select: {
+      id: true,
+      travelLockUntil: true,
+      travelLockReason: true,
+      travelLockLiftAt: true,
+    },
+  });
+  await assertNotTravelLocked(travelActor, "CAMPAIGN_TOP_UP");
   const value = z
     .object({
       amountMinor: positiveMinor,

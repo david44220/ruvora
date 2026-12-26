@@ -584,12 +584,16 @@ type SecurityPostureInputCheckId = "email" | "mfa" | "passkey" | "recovery" | "s
  */
 export function SecurityActivityLogPanel({ refreshKey = 0 }: { refreshKey?: number }) {
   const { t, locale } = useLocale();
-  const [events, setEvents] = useState<{ id: string; action: string; createdAt: string }[]>([]);
+  const [highRiskOnly, setHighRiskOnly] = useState(false);
+  const [events, setEvents] = useState<
+    { id: string; action: string; severity?: string; createdAt: string }[]
+  >([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let active = true;
-    api<{ events: { id: string; action: string; createdAt: string }[] }>("/security/activity")
+    const path = highRiskOnly ? "/security/activity?severity=HIGH" : "/security/activity";
+    api<{ events: { id: string; action: string; severity?: string; createdAt: string }[] }>(path)
       .then((res) => {
         if (active) setEvents(res.events);
       })
@@ -600,7 +604,7 @@ export function SecurityActivityLogPanel({ refreshKey = 0 }: { refreshKey?: numb
     return () => {
       active = false;
     };
-  }, [refreshKey]);
+  }, [refreshKey, highRiskOnly]);
 
   return (
     <section
@@ -616,6 +620,26 @@ export function SecurityActivityLogPanel({ refreshKey = 0 }: { refreshKey?: numb
           <p className="panel-description">{t("p14SecActivityDesc")}</p>
         </div>
         <div className="button-row">
+          <div className="pill-row" role="group" aria-label={t("p14SecActivityTitle")}>
+            <button
+              type="button"
+              className={`pill-btn ${!highRiskOnly ? "is-active" : ""}`}
+              aria-pressed={!highRiskOnly}
+              onClick={() => setHighRiskOnly(false)}
+              data-testid="security-activity-filter-all"
+            >
+              {t("p25ActivityFilterAll")}
+            </button>
+            <button
+              type="button"
+              className={`pill-btn ${highRiskOnly ? "is-active" : ""}`}
+              aria-pressed={highRiskOnly}
+              onClick={() => setHighRiskOnly(true)}
+              data-testid="security-activity-filter-high"
+            >
+              {t("p25ActivityFilterHigh")}
+            </button>
+          </div>
           <span className="pill-tag">{events.length}</span>
           <a
             href="/api/security/activity/export?format=csv"
@@ -643,7 +667,14 @@ export function SecurityActivityLogPanel({ refreshKey = 0 }: { refreshKey?: numb
         <div className="compact-list security-activity-list">
           {events.map((ev) => (
             <div key={ev.id}>
-              <code>{ev.action}</code>
+              <span
+                style={{ display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}
+              >
+                <code>{ev.action}</code>
+                {ev.severity && (ev.severity === "HIGH" || ev.severity === "CRITICAL") && (
+                  <span className="p25-sla-badge p25-sla-overdue">{ev.severity}</span>
+                )}
+              </span>
               <time>{new Date(ev.createdAt).toLocaleString(locale)}</time>
             </div>
           ))}

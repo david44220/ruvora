@@ -27,6 +27,7 @@ import {
   queueEncryptedSecurityMailLeafTx,
 } from "./security/pass23-primitives";
 import { isSessionIdleExpired, SESSION_TOUCH_THROTTLE_MS } from "./security/pass24-primitives";
+import { checkMemberIpAllowedForLogin } from "./security/pass25-primitives";
 export const sessionCookieName = () =>
   !isDevelopment() ? "__Host-ruvora_session" : "ruvora_session";
 export const SESSION_COOKIE = sessionCookieName();
@@ -249,6 +250,10 @@ export async function loginInteractive(input: unknown, ip?: string, userAgent?: 
         details: { method: "PASSWORD" },
       },
     });
+    throw new AppError("INVALID_CREDENTIALS", "Email or password is incorrect.", 401);
+  }
+  const memberIpAllowed = await checkMemberIpAllowedForLogin(user, ip);
+  if (!memberIpAllowed) {
     throw new AppError("INVALID_CREDENTIALS", "Email or password is incorrect.", 401);
   }
   const upgradedHash = passwordNeedsRehash(user.passwordHash)

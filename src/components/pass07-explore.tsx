@@ -35,6 +35,7 @@ import { ReachBudgetEstimator } from "./pass14-workspace";
 import { WhatIfBudgetScenariosCard } from "./pass16-clarity";
 import { IndicativeCurrencySelector } from "./pass22-security-merkle-ux";
 import { FloatingBackToTopButton } from "./pass24-clarity-chrome";
+import { FilterResetChip } from "./pass25-clarity-ux";
 import { formatIndicativeCurrencyFromEurMinor, type DisplayCurrencyCode } from "@/lib/pass22";
 import { useToast } from "./toast";
 
@@ -314,6 +315,20 @@ export function ExploreMarketplace({
                 <Filter size={14} />
                 {t("p7ExploreApplyFilters")}
               </button>
+              <FilterResetChip
+                count={
+                  (q.trim() ? 1 : 0) +
+                  (objective ? 1 : 0) +
+                  (platform ? 1 : 0) +
+                  (country.trim() ? 1 : 0) +
+                  (quickFilter !== "all" ? 1 : 0)
+                }
+                onReset={() => {
+                  setQuickFilter("all");
+                  void resetFilters();
+                }}
+                testId="explore-filter-reset-chip"
+              />
               <button
                 type="button"
                 className="button button-small button-secondary"

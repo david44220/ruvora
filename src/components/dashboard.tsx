@@ -105,6 +105,8 @@ import {
 } from "./pass23-security-pol-ux";
 import { HelpTip } from "./pass24-clarity-chrome";
 import { WalletAuditPackCard } from "./pass24-security-audit-ux";
+import { FilterResetChip, TableCompactToggle, useTableCompactMode } from "./pass25-clarity-ux";
+import { WalletPeriodDeltaStrip } from "./pass25-security-audit-ux";
 
 const CreatorInquiriesTab = dynamic(
   () => import("./creator/CreatorInquiriesTab").then((m) => m.CreatorInquiriesTab),
@@ -795,6 +797,7 @@ function parseWalletTab(raw: string | null): WalletTabKey {
 function WalletScreen({ data, reload }: { data: Dashboard; reload: () => Promise<void> }) {
   const { t, locale } = useLocale();
   const privacyHidden = usePrivacyEye();
+  const { compact: tableCompact } = useTableCompactMode();
   const [activeTab, setActiveTab] = useState<WalletTabKey>(() => {
     if (typeof window === "undefined") return "overview";
     return parseWalletTab(new URLSearchParams(window.location.search).get("tab"));
@@ -805,6 +808,20 @@ function WalletScreen({ data, reload }: { data: Dashboard; reload: () => Promise
   const [ledgerSort, setLedgerSort] = useState<LedgerSortMode>("date_desc");
   const [ledgerPage, setLedgerPage] = useState(1);
   const [ruStateFilter, setRuStateFilter] = useState("ALL");
+
+  const walletActiveFiltersCount =
+    (ledgerQuery.trim() ? 1 : 0) +
+    (ledgerKind !== "ALL" ? 1 : 0) +
+    (ledgerDirection !== "ALL" ? 1 : 0) +
+    (ledgerSort !== "date_desc" ? 1 : 0);
+
+  function resetWalletLedgerFilters() {
+    setLedgerQuery("");
+    setLedgerKind("ALL");
+    setLedgerDirection("ALL");
+    setLedgerSort("date_desc");
+    setLedgerPage(1);
+  }
 
   function switchTab(next: WalletTabKey) {
     setActiveTab(next);
@@ -836,6 +853,12 @@ function WalletScreen({ data, reload }: { data: Dashboard; reload: () => Promise
         <div className="panel-header wallet-filter-head">
           <h3>{t("ledger")}</h3>
           <div className="wallet-filter-controls">
+            <TableCompactToggle testId="wallet-table-compact-toggle" />
+            <FilterResetChip
+              count={walletActiveFiltersCount}
+              onReset={resetWalletLedgerFilters}
+              testId="wallet-filter-reset-chip"
+            />
             <input
               type="search"
               className="wallet-filter-input"
@@ -900,14 +923,16 @@ function WalletScreen({ data, reload }: { data: Dashboard; reload: () => Promise
           <Empty />
         ) : (
           <>
-            <div className="table-scroll wallet-ledger">
+            <div
+              className={`table-scroll table-wrap--sticky wallet-ledger ${tableCompact ? "p25-table-compact" : ""}`}
+            >
               <table>
                 <thead>
                   <tr>
                     <th>{t("type")}</th>
-                    <th>{t("date")}</th>
+                    <th className="col-secondary">{t("date")}</th>
                     <th>{t("amount")}</th>
-                    <th className="no-print">{t("p18LedgerReceiptBtn")}</th>
+                    <th className="no-print col-secondary">{t("p18LedgerReceiptBtn")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -941,7 +966,9 @@ function WalletScreen({ data, reload }: { data: Dashboard; reload: () => Promise
                           </div>
                         </div>
                       </td>
-                      <td>{new Date(entry.createdAt).toLocaleDateString(locale)}</td>
+                      <td className="col-secondary">
+                        {new Date(entry.createdAt).toLocaleDateString(locale)}
+                      </td>
                       <td className="number">
                         {maskSensitiveAmount(
                           minorMoney(entry.amountMinor, locale),
@@ -949,7 +976,7 @@ function WalletScreen({ data, reload }: { data: Dashboard; reload: () => Promise
                           "money",
                         )}
                       </td>
-                      <td className="no-print">
+                      <td className="no-print col-secondary">
                         <a
                           href={`/api/wallet/ledger/${encodeURIComponent(entry.id)}/receipt`}
                           className="button button-small button-secondary"
@@ -1024,7 +1051,7 @@ function WalletScreen({ data, reload }: { data: Dashboard; reload: () => Promise
         {!filteredRu.length ? (
           <Empty />
         ) : (
-          <div className="table-scroll">
+          <div className="table-scroll table-wrap--sticky">
             <table className="p21-stacked-table">
               <thead>
                 <tr>
@@ -1105,6 +1132,7 @@ function WalletScreen({ data, reload }: { data: Dashboard; reload: () => Promise
 
       {activeTab === "overview" && (
         <>
+          <WalletPeriodDeltaStrip />
           <WalletBreakdownCharts transactions={data.transactions} rewardUnits={data.rewardUnits} />
           <WalletCryptoProofsPanel />
           <WalletAuditPackCard />
@@ -1117,6 +1145,7 @@ function WalletScreen({ data, reload }: { data: Dashboard; reload: () => Promise
 
       {activeTab === "ledger" && (
         <>
+          <WalletPeriodDeltaStrip />
           <WalletCryptoProofsPanel />
           <WalletAuditPackCard />
           <div style={{ marginTop: 18 }}>

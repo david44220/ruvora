@@ -11,6 +11,8 @@ import { Empty, Notice } from "../ui";
 import { AdminZeroTrustThreatRadarCard } from "../pass21-security-trust-ux";
 import { AdminIpAllowlistAndWatermarkPanel } from "../pass23-security-pol-ux";
 import { AdminSiemAndStaffSessionsPanel } from "../pass24-security-audit-ux";
+import { FilterResetChip, TableCompactToggle, useTableCompactMode } from "../pass25-clarity-ux";
+import { AdminBlockedDomainsAndBackupPanel } from "../pass25-security-audit-ux";
 import type { AdminData } from "./types";
 
 function HoldControl({ user, reload }: { user: User; reload: () => Promise<void> }) {
@@ -83,6 +85,7 @@ export function AdminRiskAuditTab({
   reload: () => Promise<void>;
 }) {
   const { t, locale } = useLocale();
+  const { compact: tableCompact } = useTableCompactMode();
   const [focus, setFocus] = useState<AdminAuditFocus>("all");
   const [categoryFilter, setCategoryFilter] = useState<AdminAuditCategoryFilter>("ALL");
   const [auditQuery, setAuditQuery] = useState("");
@@ -110,6 +113,12 @@ export function AdminRiskAuditTab({
     return true;
   });
 
+  const activeAuditFiltersCount =
+    (categoryFilter !== "ALL" ? 1 : 0) +
+    (auditQuery.trim() ? 1 : 0) +
+    (fromDate ? 1 : 0) +
+    (toDate ? 1 : 0);
+
   const exportParams = new URLSearchParams();
   if (auditQuery.trim()) exportParams.set("action", auditQuery.trim());
   if (fromDate) exportParams.set("from", fromDate);
@@ -130,6 +139,7 @@ export function AdminRiskAuditTab({
         <AdminIpAllowlistAndWatermarkPanel />
       </Suspense>
       <AdminSiemAndStaffSessionsPanel />
+      <AdminBlockedDomainsAndBackupPanel />
       <div className="studio-focus-bar" data-testid="admin-audit-focus-bar">
         {(
           [
@@ -156,6 +166,17 @@ export function AdminRiskAuditTab({
             <h3>{t("audit")}</h3>
             <div className="button-row">
               <span className="tag">{filteredLogs.length}</span>
+              <TableCompactToggle testId="admin-audit-table-compact-toggle" />
+              <FilterResetChip
+                count={activeAuditFiltersCount}
+                onReset={() => {
+                  setCategoryFilter("ALL");
+                  setAuditQuery("");
+                  setFromDate("");
+                  setToDate("");
+                }}
+                testId="admin-audit-filter-reset-chip"
+              />
               <a
                 href={exportHref}
                 className="button button-small button-secondary"
@@ -224,12 +245,14 @@ export function AdminRiskAuditTab({
           {filteredLogs.length === 0 ? (
             <Empty />
           ) : (
-            <div className="table-scroll">
+            <div
+              className={`table-scroll table-wrap--sticky ${tableCompact ? "p25-table-compact" : ""}`}
+            >
               <table className="p21-stacked-table">
                 <thead>
                   <tr>
                     <th>{t("activity")}</th>
-                    <th>{t("date")}</th>
+                    <th className="col-secondary">{t("date")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -239,7 +262,7 @@ export function AdminRiskAuditTab({
                         <strong>{log.action}</strong>
                         <small>{log.targetId}</small>
                       </td>
-                      <td data-label={t("date")}>
+                      <td data-label={t("date")} className="col-secondary">
                         {new Date(log.createdAt).toLocaleString(locale)}
                       </td>
                     </tr>
