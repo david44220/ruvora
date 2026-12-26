@@ -11,6 +11,7 @@ import { pushRecentPaletteId, readRecentPaletteIds } from "@/lib/pass16";
 import { togglePrivacyEyeStore, toggleSidebarCollapsedStore } from "@/lib/pass17";
 import { toggleHighContrastPref, toggleLargeFontPref } from "@/lib/pass22";
 import { parseSmartCommandJump, toggleCockpitMode } from "@/lib/pass23";
+import { toggleZenMode } from "@/lib/pass24";
 import type { Campaign, DashboardPaletteMeta, User } from "@/lib/types";
 import { useToast } from "./toast";
 
@@ -658,7 +659,47 @@ export function CommandPalette({
         href: "/app/creator?tab=monetization",
         keywords: ["monetization", "attestation", "performance", "creator", "mediakit", "g+m"],
       },
+      {
+        id: "action-toggle-zen-mode",
+        section: "action",
+        label: t("p24CmdToggleZen"),
+        subtitle: "Zen [data-zen]",
+        href: pathname || "/guide",
+        actionId: "TOGGLE_ZEN_MODE",
+        keywords: ["zen", "lecture", "reading", "focus", "distraction", "calme"],
+      },
+      {
+        id: "action-download-audit-pack",
+        section: "action",
+        label: t("p24CmdAuditPack"),
+        subtitle: "/api/wallet/audit-pack.json",
+        href: "/api/wallet/audit-pack.json?download=1",
+        actionId: "DOWNLOAD_MONTHLY_ZIP",
+        keywords: ["audit", "pack", "wallet", "pdf", "json", "merkle", "pol", "period"],
+      },
     );
+
+    if (user.roles.includes("ADMIN")) {
+      list.push({
+        id: "action-admin-siem-ndjson",
+        section: "action",
+        label: t("p24CmdSiemNdjson"),
+        subtitle: "/api/admin/exports/audit.jsonl",
+        href: "/api/admin/exports/audit.jsonl",
+        actionId: "DOWNLOAD_MONTHLY_ZIP",
+        keywords: ["siem", "ndjson", "cef", "audit", "soc", "logs", "admin"],
+      });
+    }
+    if (user.roles.includes("ADVERTISER")) {
+      list.push({
+        id: "nav-adv-ab-ztest",
+        section: "nav",
+        label: t("p24CmdAbZTest"),
+        subtitle: "/app/advertiser?tab=analytics#ab-significance-ztest",
+        href: "/app/advertiser?tab=analytics#ab-significance-ztest",
+        keywords: ["ab", "ztest", "significance", "statistique", "p-value", "variant"],
+      });
+    }
 
     return list;
   }, [user, campaigns, paletteMeta, t, locale, pathname]);
@@ -730,6 +771,11 @@ export function CommandPalette({
       if (pathname !== "/app") {
         router.push("/app");
       }
+      return;
+    }
+    if (cmd.actionId === "TOGGLE_ZEN_MODE") {
+      const next = toggleZenMode();
+      showToast(t(next ? "p24ZenEnterBtn" : "p24ZenExitBtn"), "info");
       return;
     }
     if (cmd.actionId === "TOGGLE_HIGH_CONTRAST") {

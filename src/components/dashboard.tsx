@@ -103,6 +103,8 @@ import {
   ProofOfLiabilitiesCard,
   useCockpitViewMode,
 } from "./pass23-security-pol-ux";
+import { HelpTip } from "./pass24-clarity-chrome";
+import { WalletAuditPackCard } from "./pass24-security-audit-ux";
 
 const CreatorInquiriesTab = dynamic(
   () => import("./creator/CreatorInquiriesTab").then((m) => m.CreatorInquiriesTab),
@@ -1002,7 +1004,10 @@ function WalletScreen({ data, reload }: { data: Dashboard; reload: () => Promise
       </div>
       <div className="panel admin-section">
         <div className="panel-header wallet-filter-head">
-          <h3>{t("ruEntries")}</h3>
+          <h3>
+            {t("ruEntries")}
+            <HelpTip textKey="p24HelpRuVsEur" align="left" />
+          </h3>
           <select
             className="wallet-filter-select"
             value={ruStateFilter}
@@ -1102,6 +1107,7 @@ function WalletScreen({ data, reload }: { data: Dashboard; reload: () => Promise
         <>
           <WalletBreakdownCharts transactions={data.transactions} rewardUnits={data.rewardUnits} />
           <WalletCryptoProofsPanel />
+          <WalletAuditPackCard />
           <div style={{ marginTop: 18 }}>
             <ProofOfLiabilitiesCard mode="personal" />
           </div>
@@ -1112,6 +1118,7 @@ function WalletScreen({ data, reload }: { data: Dashboard; reload: () => Promise
       {activeTab === "ledger" && (
         <>
           <WalletCryptoProofsPanel />
+          <WalletAuditPackCard />
           <div style={{ marginTop: 18 }}>
             <ProofOfLiabilitiesCard mode="personal" />
           </div>

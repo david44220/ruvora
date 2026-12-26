@@ -20,6 +20,7 @@ import {
 } from "./pass21-security-trust-ux";
 import { Pass22SecurityZeroTrustPanels } from "./pass22-security-merkle-ux";
 import { NewDeviceStepUpAndTrustedDevicesPanel } from "./pass23-security-pol-ux";
+import { PasskeyOnlyLockAndDrillPanel } from "./pass24-security-audit-ux";
 interface SecurityData {
   development: boolean;
   emailVerified: boolean;
@@ -336,6 +337,13 @@ export function SecurityScreen() {
               </form>
             </section>
             <Pass22SecurityZeroTrustPanels section="auth" />
+            <PasskeyOnlyLockAndDrillPanel
+              mode="auth"
+              onChanged={() => {
+                setActivityRefresh((n) => n + 1);
+                void state.reload();
+              }}
+            />
           </>
         )}
         {showSec("sessions") && (
@@ -434,6 +442,13 @@ export function SecurityScreen() {
             <Pass22SecurityZeroTrustPanels
               section="sessions"
               onSessionsChanged={() => void state.reload()}
+            />
+            <PasskeyOnlyLockAndDrillPanel
+              mode="sessions"
+              onChanged={() => {
+                setActivityRefresh((n) => n + 1);
+                void state.reload();
+              }}
             />
             <NewDeviceStepUpAndTrustedDevicesPanel />
           </>

@@ -9,6 +9,7 @@ import { openSecret, sealSecret, secretDigest } from "./crypto";
 import { createTotpSecret, decodeBase32, encodeBase32, verifyTotp } from "./totp";
 import { verifyPassword } from "./password";
 import { queueSecurityMail } from "./email";
+import { effectiveIdleTimeoutMinutes } from "../../lib/pass24";
 const passwordInput = z.object({ password: z.string().min(12).max(128) }).strict();
 const FRESH_MS = 15 * 60_000;
 async function liveSession(tx: Tx, user: User, token?: string) {
@@ -313,6 +314,7 @@ export async function securityStatus(user: User, token?: string) {
         createdAt: true,
         expiresAt: true,
         authenticatedAt: true,
+        lastActiveAt: true,
         mfaVerifiedAt: true,
       },
       orderBy: { createdAt: "desc" },
@@ -321,6 +323,13 @@ export async function securityStatus(user: User, token?: string) {
       development: isDevelopment(),
       emailVerified: Boolean(session.user.emailVerifiedAt),
       mfaEnabled: Boolean(session.user.mfaEnabledAt),
+      passkeyOnlyLogin: session.user.passkeyOnlyLogin,
+      sessionIdleTimeoutMinutes: session.user.sessionIdleTimeoutMinutes,
+      effectiveIdleTimeoutMinutes: effectiveIdleTimeoutMinutes(
+        session.user.sessionIdleTimeoutMinutes,
+        session.user.roles,
+      ),
+      mfaLastDrillAt: session.user.mfaLastDrillAt?.toISOString() ?? null,
       currentSessionId: session.id,
       freshUntil: session.mfaVerifiedAt
         ? new Date(
@@ -485,6 +494,12 @@ const SAFE_PERSONAL_SECURITY_ACTIONS = [
   "MFA_SUDO_LOCKED",
   "ACCOUNT_PANIC_LOCKED",
   "ACCOUNT_PANIC_UNLOCKED",
+  "PASSKEY_ONLY_LOCK_UPDATED",
+  "LOGIN_BLOCKED_PASSKEY_ONLY",
+  "SESSION_IDLE_TIMEOUT_UPDATED",
+  "SESSION_IDLE_EXPIRED",
+  "MFA_DRILL_PASSED",
+  "ADMIN_STAFF_SESSION_REVOKED",
   "GDPR_ACCOUNT_ANONYMIZED",
 ] as const;
 

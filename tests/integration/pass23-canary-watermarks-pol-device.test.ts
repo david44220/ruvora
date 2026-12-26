@@ -559,13 +559,13 @@ describe("Pass 23 Integration (PostgreSQL + Zero-Trust Attack Vectors): Canary H
     expect(inspected.kind).toBe("CREATOR_PERFORMANCE_ATTESTATION_V1");
   });
 
-  it("9. GDPR Art. 20 V2 includes 31 collections and Art. 17 erasure wipes Pass 23 security records while preserving ledger history", async () => {
+  it("9. GDPR Art. 20 V2 includes 32 collections and Art. 17 erasure wipes Pass 23 security records while preserving ledger history", async () => {
     const gdpr = (await exportUserGdprData(creatorA)) as Record<string, unknown> & {
       integrity: { recordCounts: Record<string, number> };
       forensicWatermarks: unknown[];
       trustedDevices: unknown[];
     };
-    expect(Object.keys(gdpr.integrity.recordCounts)).toHaveLength(31);
+    expect(Object.keys(gdpr.integrity.recordCounts)).toHaveLength(32);
     expect(gdpr.forensicWatermarks.length).toBeGreaterThanOrEqual(1);
     expect(Array.isArray(gdpr.trustedDevices)).toBe(true);
 

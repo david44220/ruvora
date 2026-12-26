@@ -628,6 +628,44 @@ Delivered all 13 Pass 13 upgrades across Packs A–D without mutating finalized 
 - Playwright E2E (`tests/e2e/*.spec.ts`, including `pass23-canary-watermarks-pol-ux.spec.ts`) — **22/22 specs, 42/42 tests PASS** (0 failures, 0 console errors, strict `0px` horizontal overflow across desktop & `390×844` mobile)
 - Live French visual QA: 19 screenshots captured (`screenshots_v23/`) and visually inspected via `view_file`; 8 real contrast/layout polishes caught, fixed, and re-verified (canonical Obsidian dark `--amber`/`--ivory`/`--surface` tokens on `.p23-mono-chip`, gold active `.p23-cockpit-switch`, `#fecaca` Canary/Tripped pills, `padding-top: 112px` clearance under `PublicNav` for `/device-challenge` & `/security-alert/[token]`, centered 3-column `.seq-nav`, balanced `4×2` Threat Radar grid, mobile `clamp()` simulator heading, and "12 schemas" dropzone copy).
 
+### 6v. Pass 24: Passkey-Only Sign-In Lock, Custom Sliding Idle Timeout (Admin 2h Cap), Pull-Based SIEM Exporters, Non-Destructive 2FA Drill, Live Staff Sessions Monitor, Member Consolidated Audit Pack, Unified Transparency Bundle, A/B Z-Test, Personal Muted Offers, Zero-SSRF URL Pre-Flight, Operator CLI & Zen Clarity UX (`1` forward-only SQL migration #23, `71 -> 72` models, `0 EUR / 0 RU`)
+
+- **Schema & Migration #23 (`prisma/migrations/202612250023_pass24_passkey_lock_idle_muted/migration.sql`):** Adds 1 Prisma model (`MutedCampaign`) plus `User.passkeyOnlyLogin`, `User.sessionIdleTimeoutMinutes` (default `10080`), `User.mfaLastDrillAt`, and `Session.lastActiveAt`. Verified clean + upgrade via `node scripts/verify-migrations.mjs` (`23/23`).
+- **5 Bank-Grade Zero-Trust Security Hardening Additions:**
+  - **Passkey-Only Sign-In Lock (`User.passkeyOnlyLogin`, `GET/POST /api/security/passkey-lock`, `src/server/auth.ts`, `src/server/security/passkeys.ts`):** Requires `>= 1` active passkey (`400 PASSKEY_REQUIRED_FOR_LOCK`), rejects password sign-in with uniform zero-enumeration `401 INVALID_CREDENTIALS` (`AuditLog` `LOGIN_BLOCKED_PASSKEY_ONLY`), and prevents deleting the last remaining passkey while locked (`409 LAST_PASSKEY_LOCKED`).
+  - **Custom Sliding Session Idle Timeout (`15m | 1h | 24h | 7d`, `Session.lastActiveAt`, `POST /api/security/session-idle`):** Enforces sliding inactivity expiration in `sessionFromToken` with throttled `lastActiveAt` touches (`60s`), while unconditionally capping every `ADMIN` session at `120 minutes` (`2h`) server-side regardless of user preference.
+  - **Pull-Based Admin SIEM Exporters (`GET /api/admin/exports/audit.jsonl` & `.cef`):** Enforces Admin role, IP/CIDR allowlist, and unconditional fresh MFA; exports zero raw PII (pseudonymized `usr_...` actors, filtered details), escapes CEF control characters (`\`, `|`, `=`, `\r\n`), and stamps Ed25519 signature + `X-Ruvora-Watermark`.
+  - **Non-Destructive 2FA Readiness Drill (`POST /api/security/mfa/drill`):** Strictly read-only verification of live 6-digit TOTP codes (`-1n` without advancing `lastAcceptedCounter`) or case-sensitive base64url recovery codes (without setting `consumedAt`), recording `User.mfaLastDrillAt` and `AuditLog` `MFA_DRILL_PASSED`.
+  - **Live Active Staff Sessions Monitor & 4-Eyes Individual Revocation (`GET /api/admin/staff-sessions`, `POST /api/admin/staff-sessions/[id]/revoke`):** Surfaces live admin sessions (`120m` idle cap, Sudo MFA state) in `#admin-staff-sessions-monitor`, requires unconditional fresh MFA on revocation, enforces anti-self-revocation (`403 SELF_SESSION_REVOKE_FORBIDDEN`), and notifies the revoked peer admin.
+- **7 Non-Redundant `0 EUR / 0 RU` Features & Ops Upgrades:**
+  - **Member Consolidated Period Audit Pack (`GET /api/wallet/audit-pack.json` + `.pdf`):** 13th verifiable schema (`ruvora.member_audit_pack.v1`) computing exact `BigInt` opening + net delta = closing balance, RFC-6962 checkpoint ref, nested PoL Merkle-Sum proof, Ed25519 signature, and `X-Ruvora-Watermark`, paired with a binary `%PDF-1.4` archival export.
+  - **Unified Public Transparency Bundle (`GET /api/public/transparency-bundle.json`):** 14th verifiable schema (`ruvora.transparency_bundle.v1`) combining operational status, ledger solvency, Merkle checkpoint, and PoL root in 1 Ed25519-signed zero-PII bundle mounted on `/status` and `/economy`.
+  - **A/B Statistical Significance Z-Test (`95% / 99%`):** Pure deterministic two-tailed proportion Z-test (`evaluateAbSignificance`) mounted in `/app/advertiser?tab=analytics` (`AbSignificanceZTestCard`).
+  - **Personal Muted Offers (`MutedCampaign`, `GET /api/opportunities/muted`, `POST/DELETE /api/opportunities/mute/[campaignId]`):** User-scoped offer muting across `/app/opportunities` with full GDPR Art. 17/20 parity (**32 collections**).
+  - **`/verify-receipt` V2 & `#ruv-seal-cli-cmd`:** Adds _Paste Raw JSON_ tab alongside Drag & Drop across all **14 verifiable schemas**, plus 1-click copyable offline Node canonical SHA-256 CLI commands inside cryptographic seal modals.
+  - **Stateless Zero-SSRF URL Pre-Flight Diagnostic (`POST /api/tools/url-preflight`):** Zero outbound network requests; scores HTTPS/public host/credentials/UTM/mobile hygiene (`0–100`) and blocks loopback/private/IPv6-mapped SSRF targets inside `/app/settings` and `CampaignForm`.
+  - **Enhanced Admin Ops & Operator CLI (`pnpm security:audit-report`):** Adds `MailOutbox.failedByPurpose` template breakdown + selective retry (`POST /api/admin/ops-health/retry-mail-purpose`) and a zero-PII JSON operator security posture CLI (`scripts/security-audit-report.ts`).
+- **3 Progressive-Disclosure Clarity & Ergonomics Upgrades:**
+  - **Accessible `?` Glossary Tooltips (`HelpTip`):** Mounted on Passkey Lock, Consolidated Audit Pack / Merkle-Sum, RU vs EUR, Withdrawal Guard 24h Ratchet, SIEM/Watermark, and A/B Z-Test to keep screens uncluttered without filler prose.
+  - **Zen Reading Mode (`[data-zen="true"]`) & Zero-CLS Floating Back-to-Top (`#ruv-back-top`):** Distraction-free `780px` reading mode and `prefers-reduced-motion`-aware scroll-to-top across `/guide`, `/economy`, `/privacy`, `/terms`, `/status`, `/verify-receipt`, and `/explore`.
+  - **Zero-Reload Quick-Filter Pills & `⌘K` V9:** 1-click client filter pills (_All_, _A/B Test_, _New (7d)_, _Muted_) on `/app/opportunities` & `/explore` + `TOGGLE_ZEN_MODE`, Audit Pack, SIEM NDJSON, and A/B Z-Test commands in `⌘K` V9 with strict `0px` mobile overflow at `390px`.
+
+### Verified checks on `feature/pass-24-passkey-lock-siem-audit-pack-zen-ux` (2026-12-26)
+
+- `node scripts/verify-migrations.mjs` — **PASS** (`cleanMigrations: 23`, `upgradeMigrations: 23`, `exactEconomicHistoryPreserved: true`)
+- `pnpm format:check` — **PASS**
+- `pnpm lint` (`eslint . --max-warnings 0`) — **PASS (0 warnings, 0 errors)**
+- `pnpm typecheck` (`prisma generate && next typegen && tsc --noEmit`) — **PASS**
+- `pnpm audit --prod --audit-level=high` — **PASS (0 high/critical production vulnerabilities)**
+- `APP_URL=http://localhost:3000 pnpm test` (Vitest unit + provider contracts) — **35/35 files, 437/437 tests PASS** (including `tests/unit/pass24.test.ts` 5/5 and `tests/unit/i18n.test.ts` 6/6)
+- `DATABASE_URL="$TEST_DATABASE_URL" pnpm test:integration` (isolated PostgreSQL 18.4 `ruvora_test`) — **27/27 files, 177/177 tests PASS** (including `tests/integration/pass24-passkey-lock-siem-audit-pack.test.ts` 7/7; caught and fixed `idleCheck.expired` check in `sessionFromToken` during full regression run)
+- `pnpm worker:once` — **PASS**
+- `pnpm ops:preflight` — **PASS** (`23 migrations applied`, `Ledger balanced (netSum=0, unbalanced=0)`)
+- `pnpm security:audit-report` — **PASS** (`ruvora.security_audit_report.v1`, `zeroPiiGuarantee: true`, `ledgerBalanced: true`)
+- `DATABASE_URL=postgresql://build:build@127.0.0.1:5432/build pnpm build` — **PASS**
+- Playwright E2E (`tests/e2e/*.spec.ts`, including `pass24-passkey-lock-siem-zen-ux.spec.ts`) — **23/23 specs, 45/45 tests PASS** (0 failures, 0 console errors, strict `0px` horizontal overflow on desktop & `390×844` mobile; caught and fixed read-only Admin dashboard MFA gating on `listActiveStaffSessions` + `.status-hero > div { min-width: 0 }` mobile flex guard)
+- Live French visual QA: 17 screenshots captured (`screenshots_v24/`) and visually inspected via `view_file`; 4 real visual polishes caught, fixed, and re-verified (`align="right"` on Passkey Lock `HelpTip` preventing right-edge clip, Obsidian border/padding on standalone `.p24-card` inputs/selects, `.p24-card h3.p24-card-title` specificity fix on `390px` mobile, and understated `button-secondary` style on Mute offer pills).
+
 ---
 
 ## 7. Remaining Launch Gates (Do Not Claim Production Readiness Before Completion)

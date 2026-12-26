@@ -279,6 +279,23 @@ import {
   verifyDeviceStepUpChallenge,
 } from "./pass23";
 import { assertAdminIpAllowed, stampForensicWatermark } from "./security/pass23-primitives";
+import {
+  evaluateUrlPreflightRequest,
+  exportAdminAuditSiem,
+  exportMemberAuditPackJson,
+  exportMemberAuditPackPdf,
+  exportPublicTransparencyBundle,
+  getPasskeyLockAndIdlePolicy,
+  listActiveStaffSessions,
+  listMutedCampaignIds,
+  muteCampaignForUser,
+  retryFailedMailOutboxByPurpose,
+  revokeStaffSession,
+  runMfaReadinessDrill,
+  unmuteCampaignForUser,
+  updatePasskeyOnlyLogin,
+  updateSessionIdleTimeout,
+} from "./pass24";
 export async function readJson(request: Request): Promise<unknown> {
   assert(
     request.headers.get("content-type")?.split(";")[0] === "application/json",
@@ -543,6 +560,25 @@ export async function handleApi(request: NextRequest, path: string[]) {
               ? {
                   "content-disposition": `attachment; filename="ruvora-system-status-${statusSnap.checkedAt.slice(0, 10)}.json"`,
                 }
+              : {}),
+          },
+        });
+      }
+      if (route === "public/transparency-bundle.json") {
+        await limitRate("public-transparency-ip", ip, 60, 60);
+        const bundle = await exportPublicTransparencyBundle();
+        const download = request.nextUrl.searchParams.get("download") === "1";
+        return new NextResponse(bundle.body, {
+          status: 200,
+          headers: {
+            "content-type": "application/json; charset=utf-8",
+            "cache-control": "public, max-age=30",
+            "x-content-type-options": "nosniff",
+            "x-canonical-payload-sha256": bundle.canonicalPayloadSha256,
+            "x-ruvora-signature-ed25519": bundle.signatureEd25519,
+            "x-request-id": requestId,
+            ...(download
+              ? { "content-disposition": `attachment; filename="${bundle.filename}"` }
               : {}),
           },
         });
@@ -948,6 +984,84 @@ export async function handleApi(request: NextRequest, path: string[]) {
         const adminUser = await requireUser();
         if (!isDevelopment()) await requireAdminMfaSession(adminUser, sessionToken);
         return response(await listAdminAudienceVerifications(adminUser), requestId);
+      }
+      if (route === "security/passkey-lock")
+        return response(await getPasskeyLockAndIdlePolicy(await requireUser()), requestId);
+      if (route === "opportunities/muted")
+        return response({ mutedIds: await listMutedCampaignIds(await requireUser()) }, requestId);
+      if (route === "wallet/audit-pack.json") {
+        const actor = await requireUser();
+        const sp = request.nextUrl.searchParams;
+        const pack = await exportMemberAuditPackJson(actor, {
+          from: sp.get("from") || undefined,
+          to: sp.get("to") || undefined,
+        });
+        const download = sp.get("download") === "1";
+        return new NextResponse(pack.body, {
+          status: 200,
+          headers: {
+            "content-type": "application/json; charset=utf-8",
+            "cache-control": "private, no-store",
+            pragma: "no-cache",
+            "x-content-type-options": "nosniff",
+            "x-canonical-payload-sha256": pack.canonicalPayloadSha256,
+            "x-ruvora-signature-ed25519": pack.signatureEd25519,
+            "x-ruvora-watermark": pack.watermarkCode,
+            "x-request-id": requestId,
+            ...(download
+              ? { "content-disposition": `attachment; filename="${pack.filename}"` }
+              : {}),
+          },
+        });
+      }
+      if (route === "wallet/audit-pack.pdf") {
+        const actor = await requireUser();
+        const sp = request.nextUrl.searchParams;
+        const pdf = await exportMemberAuditPackPdf(actor, {
+          from: sp.get("from") || undefined,
+          to: sp.get("to") || undefined,
+        });
+        return new NextResponse(new Uint8Array(pdf.buffer), {
+          status: 200,
+          headers: {
+            "content-type": "application/pdf",
+            "content-disposition": `attachment; filename="${pdf.filename}"`,
+            "cache-control": "private, no-store",
+            pragma: "no-cache",
+            "x-content-type-options": "nosniff",
+            "x-content-sha256": pdf.sha256,
+            "x-ruvora-watermark": pdf.watermarkCode,
+            "x-request-id": requestId,
+          },
+        });
+      }
+      if (route === "admin/exports/audit.jsonl" || route === "admin/exports/audit.cef") {
+        const adminUser = await requireUser();
+        const sp = request.nextUrl.searchParams;
+        const fmt = route.endsWith(".cef") ? "cef" : "ndjson";
+        const exported = await exportAdminAuditSiem(adminUser, sessionToken, fmt, {
+          from: sp.get("from") || undefined,
+          to: sp.get("to") || undefined,
+          limit: sp.get("limit") || undefined,
+        });
+        return new NextResponse(exported.body, {
+          status: 200,
+          headers: {
+            "content-type": exported.contentType,
+            "content-disposition": `attachment; filename="${exported.filename}"`,
+            "cache-control": "private, no-store",
+            pragma: "no-cache",
+            "x-content-type-options": "nosniff",
+            "x-content-sha256": exported.sha256,
+            "x-ruvora-signature-ed25519": exported.signatureEd25519,
+            "x-ruvora-watermark": exported.watermarkCode,
+            "x-request-id": requestId,
+          },
+        });
+      }
+      if (route === "admin/staff-sessions") {
+        const adminUser = await requireUser();
+        return response(await listActiveStaffSessions(adminUser, sessionToken), requestId);
       }
       if (route === "security/mailbox")
         return response(await developmentMailbox(await requireUser()), requestId);
@@ -1814,6 +1928,25 @@ export async function handleApi(request: NextRequest, path: string[]) {
         path[3] === "revoke"
       )
         return response(await revokeSavedPayoutDestination(user, path[2]!), requestId);
+      if (route === "security/passkey-lock")
+        return response(await updatePasskeyOnlyLogin(user, sessionToken, input), requestId);
+      if (route === "security/session-idle")
+        return response(await updateSessionIdleTimeout(user, input), requestId);
+      if (route === "security/mfa/drill")
+        return response(await runMfaReadinessDrill(user, input), requestId);
+      if (route === "tools/url-preflight")
+        return response(await evaluateUrlPreflightRequest(user, input), requestId);
+      if (path[0] === "opportunities" && path[1] === "mute" && path.length === 3)
+        return response(await muteCampaignForUser(user, path[2]!), requestId);
+      if (
+        path[0] === "admin" &&
+        path[1] === "staff-sessions" &&
+        path.length === 4 &&
+        path[3] === "revoke"
+      )
+        return response(await revokeStaffSession(user, sessionToken, path[2]!, input), requestId);
+      if (route === "admin/ops-health/retry-mail-purpose")
+        return response(await retryFailedMailOutboxByPurpose(user, sessionToken, input), requestId);
       if (route === "admin/ip-allowlist")
         return response(await updateAdminIpAllowlist(user, sessionToken, ip, input), requestId);
       if (route === "admin/circuit-breaker/withdrawals")
@@ -1939,6 +2072,8 @@ export async function handleApi(request: NextRequest, path: string[]) {
       }
       if (path[0] === "security" && path[1] === "trusted-devices" && path.length === 3)
         return response(await revokeTrustedDevice(user, path[2]!), requestId);
+      if (path[0] === "opportunities" && path[1] === "mute" && path.length === 3)
+        return response(await unmuteCampaignForUser(user, path[2]!), requestId);
     }
     return response(
       { error: { code: "NOT_FOUND", message: "Endpoint not found." }, requestId },

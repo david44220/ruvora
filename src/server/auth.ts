@@ -26,6 +26,7 @@ import {
   issueEmergencyActionTokenTx,
   queueEncryptedSecurityMailLeafTx,
 } from "./security/pass23-primitives";
+import { isSessionIdleExpired, SESSION_TOUCH_THROTTLE_MS } from "./security/pass24-primitives";
 export const sessionCookieName = () =>
   !isDevelopment() ? "__Host-ruvora_session" : "ruvora_session";
 export const SESSION_COOKIE = sessionCookieName();
@@ -239,6 +240,17 @@ export async function loginInteractive(input: unknown, ip?: string, userAgent?: 
     }
     throw new AppError("INVALID_CREDENTIALS", "Email or password is incorrect.", 401);
   }
+  if (user.passkeyOnlyLogin) {
+    await db.auditLog.create({
+      data: {
+        actorId: user.id,
+        action: "LOGIN_BLOCKED_PASSKEY_ONLY",
+        targetId: user.id,
+        details: { method: "PASSWORD" },
+      },
+    });
+    throw new AppError("INVALID_CREDENTIALS", "Email or password is incorrect.", 401);
+  }
   const upgradedHash = passwordNeedsRehash(user.passwordHash)
     ? await hashPassword(value.password)
     : null;
@@ -247,6 +259,7 @@ export async function loginInteractive(input: unknown, ip?: string, userAgent?: 
     assert(
       current.passwordHash === user.passwordHash &&
         !current.suspended &&
+        !current.passkeyOnlyLogin &&
         (isDevelopment() || !current.isDemo),
       "INVALID_CREDENTIALS",
       "Email or password is incorrect.",
@@ -377,6 +390,29 @@ export async function sessionFromToken(token?: string, requestUserAgent?: string
   ) {
     return null;
   }
+  const now = new Date();
+  const idleCheck = isSessionIdleExpired(
+    session.lastActiveAt,
+    session.user.sessionIdleTimeoutMinutes,
+    session.user.roles,
+    now.getTime(),
+  );
+  if (idleCheck.expired) {
+    await db.session.deleteMany({ where: { id: session.id } });
+    await db.auditLog.create({
+      data: {
+        actorId: session.userId,
+        action: "SESSION_IDLE_EXPIRED",
+        targetId: session.id,
+        details: {
+          configuredMinutes: session.user.sessionIdleTimeoutMinutes,
+          effectiveMinutes: idleCheck.effectiveMinutes,
+          isAdmin: session.user.roles.includes("ADMIN"),
+        },
+      },
+    });
+    return null;
+  }
   if (session.user.strictUserAgentBinding && session.userAgentHash) {
     const incomingHash = userAgentDigest(requestUserAgent);
     if (incomingHash && incomingHash !== session.userAgentHash) {
@@ -398,6 +434,12 @@ export async function sessionFromToken(token?: string, requestUserAgent?: string
       });
       return null;
     }
+  }
+  if (now.getTime() - session.lastActiveAt.getTime() >= SESSION_TOUCH_THROTTLE_MS) {
+    await db.session.updateMany({
+      where: { id: session.id },
+      data: { lastActiveAt: now },
+    });
   }
   return session;
 }

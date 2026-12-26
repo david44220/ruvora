@@ -53,6 +53,7 @@ export async function exportUserGdprData(user: User) {
     watchOnlyViewKeys,
     forensicWatermarks,
     trustedDevices,
+    mutedCampaigns,
   ] = await Promise.all([
     db.user.findUniqueOrThrow({
       where: { id: user.id },
@@ -91,6 +92,9 @@ export async function exportUserGdprData(user: User) {
         maxConcurrentSessions: true,
         strictUserAgentBinding: true,
         requireNewDeviceStepUp: true,
+        passkeyOnlyLogin: true,
+        sessionIdleTimeoutMinutes: true,
+        mfaLastDrillAt: true,
         createdAt: true,
       },
     }),
@@ -405,6 +409,12 @@ export async function exportUserGdprData(user: User) {
       orderBy: { createdAt: "desc" },
       take: 50,
     }),
+    db.mutedCampaign.findMany({
+      where: { userId: user.id },
+      select: { campaignId: true, createdAt: true },
+      orderBy: { createdAt: "desc" },
+      take: 200,
+    }),
   ]);
 
   const rawBody = jsonValue({
@@ -455,6 +465,7 @@ export async function exportUserGdprData(user: User) {
     watchOnlyViewKeys,
     forensicWatermarks,
     trustedDevices,
+    mutedCampaigns,
   }) as Record<string, unknown>;
 
   const canonicalPayloadSha256 = createHash("sha256")
@@ -493,6 +504,7 @@ export async function exportUserGdprData(user: User) {
     watchOnlyViewKeys: watchOnlyViewKeys.length,
     forensicWatermarks: forensicWatermarks.length,
     trustedDevices: trustedDevices.length,
+    mutedCampaigns: mutedCampaigns.length,
   };
 
   return jsonValue({
@@ -593,6 +605,7 @@ export async function anonymizeUserAccount(
     });
     await tx.savedOpportunityFilter.deleteMany({ where: { userId: user.id } });
     await tx.savedCampaign.deleteMany({ where: { userId: user.id } });
+    await tx.mutedCampaign.deleteMany({ where: { userId: user.id } });
     await tx.ugcMessage.deleteMany({ where: { authorId: user.id } });
     await tx.shareLink.updateMany({ where: { ownerId: user.id }, data: { active: false } });
     await tx.promoCode.updateMany({ where: { creatorId: user.id }, data: { active: false } });
@@ -633,6 +646,9 @@ export async function anonymizeUserAccount(
         maxConcurrentSessions: null,
         strictUserAgentBinding: false,
         requireNewDeviceStepUp: false,
+        passkeyOnlyLogin: false,
+        sessionIdleTimeoutMinutes: 10080,
+        mfaLastDrillAt: null,
         adminAllowedCidrs: jsonValue(null),
         suspended: true,
         anonymizedAt: new Date(),

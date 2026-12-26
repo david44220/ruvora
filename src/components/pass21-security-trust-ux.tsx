@@ -33,6 +33,8 @@ import type {
 } from "@/lib/pass21";
 import { SecurePasswordInput } from "./pass20-security-status-ux";
 import { ArchivalPrintCartouche, ReadingProgressBar } from "./pass22-a11y-chrome";
+import { buildOfflineCliVerifyCommand } from "@/lib/pass24";
+import { FloatingBackToTopButton, ZenModeToggle } from "./pass24-clarity-chrome";
 import { ButtonLink, Empty, Eyebrow, Footer, Notice, PublicNav } from "./ui";
 
 // ============================================================================
@@ -789,6 +791,39 @@ export function CryptoSealInspectorModal({
           )}
         </dl>
 
+        <div className="p24-cli-box">
+          <div className="p24-inline-row" style={{ justifyContent: "space-between" }}>
+            <small className="field-hint">{t("p24SealCliLabel")}</small>
+            <button
+              type="button"
+              id="ruv-seal-cli-copy-btn"
+              className="button button-ghost button-small"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(
+                    buildOfflineCliVerifyCommand({
+                      filename: "ruvora-artifact.json",
+                      expectedSha256: sha256 || "",
+                      keyId,
+                    }),
+                  );
+                } catch {
+                  // Clipboard fallback
+                }
+              }}
+            >
+              <Copy size={12} aria-hidden="true" /> {t("p24SealCliCopy")}
+            </button>
+          </div>
+          <code id="ruv-seal-cli-cmd" className="p24-mono-code" data-testid="ruv-seal-cli-cmd">
+            {buildOfflineCliVerifyCommand({
+              filename: "ruvora-artifact.json",
+              expectedSha256: sha256 || "",
+              keyId,
+            })}
+          </code>
+        </div>
+
         {copied && <Notice message={t("p21SealCopiedNotice")} />}
 
         <div className="form-actions" style={{ marginTop: 14 }}>
@@ -805,7 +840,7 @@ export function CryptoSealInspectorModal({
             )}
             {t("p21SealCopyBtn")}
           </button>
-          <Link href="/economy#sha256-verifier" className="button button-small" onClick={onClose}>
+          <Link href="/verify-receipt" className="button button-small" onClick={onClose}>
             <ShieldCheck size={14} aria-hidden="true" />
             {t("p21SealOpenVerifierBtn")}
           </Link>
@@ -889,7 +924,7 @@ export function EnrichedLegalDocumentPage({ kind }: { kind: "privacy" | "terms" 
     <>
       <ReadingProgressBar />
       <PublicNav />
-      <main className="public-page" id="main" data-testid={`legal-page-${kind}`}>
+      <main className="public-page legal-page" id="main" data-testid={`legal-page-${kind}`}>
         <div className="wrap p21-legal-shell">
           <ArchivalPrintCartouche documentTitle={t(isPrivacy ? "privacyTitle" : "termsTitle")} />
           <header className="p21-legal-header">
@@ -901,6 +936,7 @@ export function EnrichedLegalDocumentPage({ kind }: { kind: "privacy" | "terms" 
               </p>
             </div>
             <div className="form-actions no-print">
+              <ZenModeToggle />
               <span className="pill-tag">{t("p21LegalUpdatedBadge")}</span>
               <button
                 type="button"
@@ -1015,6 +1051,7 @@ export function EnrichedLegalDocumentPage({ kind }: { kind: "privacy" | "terms" 
           </div>
         </div>
       </main>
+      <FloatingBackToTopButton />
       <Footer />
     </>
   );

@@ -51,6 +51,7 @@ import {
   ArchivalPrintCartouche,
   ReadingProgressBar,
 } from "./pass22-a11y-chrome";
+import { FloatingBackToTopButton, HelpTip, ZenModeToggle } from "./pass24-clarity-chrome";
 import { useToast } from "./toast";
 import { Empty, Eyebrow, Footer, Notice, Orb, PublicNav } from "./ui";
 
@@ -658,7 +659,10 @@ export function WithdrawalGuardAndDestinationsPanel() {
       <section className="panel" data-testid="withdrawal-guard-panel">
         <div className="panel-header">
           <div>
-            <h3>{t("p22GuardTitle")}</h3>
+            <h3>
+              {t("p22GuardTitle")}
+              <HelpTip textKey="p24HelpRatchet" align="left" />
+            </h3>
             <p className="panel-description">{t("p22GuardDesc")}</p>
           </div>
           <span
@@ -1457,7 +1461,7 @@ export function PublicZeroTrustGuidePage() {
     <>
       <ReadingProgressBar />
       <PublicNav />
-      <main id="main" className="public-page" data-testid="public-guide-page">
+      <main id="main" className="public-page guide-page" data-testid="public-guide-page">
         <section className="wrap explore-hero">
           <div className="explore-hero-copy">
             <Eyebrow>{t("p22GuideEyebrow")}</Eyebrow>
@@ -1470,6 +1474,7 @@ export function PublicZeroTrustGuidePage() {
               <Link href="/audit-view" className="button button-small button-secondary">
                 <Eye size={14} /> {t("p22GuideCtaAudit")}
               </Link>
+              <ZenModeToggle />
               <Link href="/economy" className="text-link">
                 {t("p22GuideCtaEconomy")} <ArrowUpRight size={14} />
               </Link>
@@ -1741,6 +1746,7 @@ export function PublicZeroTrustGuidePage() {
           </div>
         </section>
       </main>
+      <FloatingBackToTopButton />
       <Footer />
     </>
   );
@@ -1785,6 +1791,7 @@ export function PublicVerifyReceiptPage() {
         <OfflineSha256VerifierCard />
         <LedgerMerkleCheckpointCard />
       </main>
+      <FloatingBackToTopButton />
       <Footer />
     </>
   );

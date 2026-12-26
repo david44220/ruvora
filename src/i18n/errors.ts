@@ -686,6 +686,30 @@ const errors: Record<string, [string, string]> = {
     "This emergency security link is invalid, expired, or has already been used.",
     "Ce lien d'urgence de sécurité est invalide, expiré ou a déjà été utilisé.",
   ],
+  LAST_PASSKEY_LOCKED: [
+    "Disable Passkey-Only Sign-In Lock or register another Passkey before deleting your last Passkey.",
+    "Désactivez le verrouillage Passkey uniquement ou ajoutez une autre Passkey avant de supprimer votre dernière Passkey.",
+  ],
+  PASSKEY_REQUIRED_FOR_LOCK: [
+    "Register at least one FIDO2 Passkey before enabling Passkey-Only Sign-In Lock.",
+    "Enregistrez au moins une Passkey FIDO2 avant d’activer le mode Passkey uniquement.",
+  ],
+  SELF_SESSION_REVOKE_FORBIDDEN: [
+    "Administrators cannot revoke their own session via the staff monitor (Four-Eyes separation). Use your Security Center.",
+    "Un administrateur ne peut pas révoquer sa propre session depuis le moniteur staff (séparation 4-Yeux). Utilisez votre Centre Sécurité.",
+  ],
+  SESSION_NOT_FOUND: [
+    "This active session could not be found or has already expired.",
+    "Cette session active est introuvable ou a déjà expiré.",
+  ],
+  STEP_UP_REQUIRED: [
+    "Confirm with your current password or an active 15-minute MFA verification.",
+    "Confirmez avec votre mot de passe actuel ou une vérification MFA active (< 15 min).",
+  ],
+  INVALID_DATE_RANGE: [
+    "The end date must be on or after the start date.",
+    "La date de fin doit être postérieure ou égale à la date de début.",
+  ],
 };
 export function errorMessage(code: string, locale: Locale) {
   return (

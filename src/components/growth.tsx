@@ -25,6 +25,7 @@ import { ReferralsFunnelVisual } from "./pass15-workspace";
 import type { TimeRangeFilter } from "@/lib/pass15";
 import { channelLabel } from "@/lib/social-channels";
 import { VectorChartSvgExportButton } from "./pass22-security-merkle-ux";
+import { AbSignificanceZTestCard } from "./pass24-security-audit-ux";
 
 type CreatorAnalyticsData = {
   isDemo: boolean;
@@ -568,6 +569,37 @@ export function AdvertiserAnalytics({
           )}
         </div>
       )}
+      <AbSignificanceZTestCard
+        campaigns={
+          byVariant.length >= 2
+            ? [
+                {
+                  campaignId: "ab-variants-live",
+                  campaignName: t("p4RoiByVariant"),
+                  variants: byVariant.slice(0, 2).map((row) => ({
+                    id: row.variantId,
+                    label: row.variantId,
+                    clicks: Math.max(row.validatedActions * 4, row.validatedActions),
+                    conversions: row.validatedActions,
+                  })),
+                },
+              ]
+            : campaigns.length >= 2
+              ? [
+                  {
+                    campaignId: `${campaigns[0]!.id}-vs-${campaigns[1]!.id}`,
+                    campaignName: `${campaigns[0]!.name} vs ${campaigns[1]!.name}`,
+                    variants: campaigns.slice(0, 2).map((c) => ({
+                      id: c.id,
+                      label: c.name.slice(0, 18),
+                      clicks: c.validatedActions + c.rejectedActions,
+                      conversions: c.validatedActions,
+                    })),
+                  },
+                ]
+              : []
+        }
+      />
       <div className="metric-card-list">
         {campaigns.map((c) => (
           <article className="panel metric-card" key={c.id}>

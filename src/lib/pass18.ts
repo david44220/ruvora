@@ -177,6 +177,8 @@ export interface ParsedVerifiableArtifact {
     | "LEDGER_MERKLE_PROOF_V1"
     | "POL_MERKLE_SUM_V1"
     | "CREATOR_PERFORMANCE_ATTESTATION_V1"
+    | "MEMBER_AUDIT_PACK_V1"
+    | "TRANSPARENCY_BUNDLE_V1"
     | "VIEW_KEY_PORTFOLIO_V1"
     | "BALANCE_ATTESTATION_V1"
     | "RECEIPTS_BUNDLE_V1"
@@ -573,6 +575,121 @@ export function inspectVerifiableJsonArtifact(rawText: string): ParsedVerifiable
         zeroSumVerified: null,
         environmentLabel: typeof payload.environment === "string" ? payload.environment : null,
         summaryLabel: `Creator Performance · ${handle} (Trust ${String(payload.trustScore ?? 0)}/100)`,
+      };
+    }
+
+    if (
+      parsed &&
+      typeof parsed === "object" &&
+      parsed.payload &&
+      typeof parsed.payload === "object" &&
+      (parsed.schema === "ruvora.member_audit_pack.v1" ||
+        (parsed.payload as Record<string, unknown>).schema === "ruvora.member_audit_pack.v1")
+    ) {
+      const payload = parsed.payload as Record<string, unknown>;
+      const embedded =
+        typeof parsed.canonicalPayloadSha256 === "string"
+          ? normalizeSha256Hex(parsed.canonicalPayloadSha256)
+          : null;
+      let balanceIdentityOk = false;
+      try {
+        const opening = BigInt(String(payload.openingBalanceMinor ?? ""));
+        const delta = BigInt(String(payload.periodNetDeltaMinor ?? ""));
+        const closing = BigInt(String(payload.closingBalanceMinor ?? ""));
+        balanceIdentityOk = opening + delta === closing && payload.balanceIdentityVerified === true;
+      } catch {
+        balanceIdentityOk = false;
+      }
+      const pol =
+        payload.proofOfLiabilities && typeof payload.proofOfLiabilities === "object"
+          ? (payload.proofOfLiabilities as Record<string, unknown>)
+          : null;
+      const stepsRaw = pol && Array.isArray(pol.steps) ? pol.steps : [];
+      const steps = stepsRaw
+        .filter(
+          (s): s is { position: "left" | "right"; siblingHash: string; siblingSumMinor: string } =>
+            Boolean(
+              s &&
+              typeof s === "object" &&
+              ((s as Record<string, unknown>).position === "left" ||
+                (s as Record<string, unknown>).position === "right") &&
+              typeof (s as Record<string, unknown>).siblingHash === "string" &&
+              typeof (s as Record<string, unknown>).siblingSumMinor === "string",
+            ),
+        )
+        .map((s) => ({
+          position: s.position,
+          siblingHash: s.siblingHash,
+          siblingSumMinor: s.siblingSumMinor,
+        }));
+      const handle =
+        typeof payload.holderHandle === "string" && payload.holderHandle
+          ? `@${payload.holderHandle}`
+          : String(payload.holderPseudonym ?? "member");
+      return {
+        kind: "MEMBER_AUDIT_PACK_V1",
+        canonicalTextToHash: canonicalizeJson(payload),
+        embeddedSha256: embedded,
+        ed25519Signature,
+        merkleSumProof:
+          pol &&
+          typeof pol.accountCommitment === "string" &&
+          typeof pol.leafBalanceMinor === "string" &&
+          typeof pol.rootHash === "string" &&
+          typeof pol.totalLiabilitiesMinor === "string"
+            ? {
+                accountCommitment: pol.accountCommitment,
+                leafBalanceMinor: pol.leafBalanceMinor,
+                expectedLeafHash: typeof pol.leafHash === "string" ? pol.leafHash : undefined,
+                rootHash: pol.rootHash,
+                totalLiabilitiesMinor: pol.totalLiabilitiesMinor,
+                includedAccountsCount: Number(pol.includedAccountsCount ?? 0),
+                steps,
+              }
+            : null,
+        zeroSumVerified: balanceIdentityOk,
+        environmentLabel: typeof payload.environment === "string" ? payload.environment : null,
+        summaryLabel: `Member Audit Pack · ${handle} (${String(payload.entriesCount ?? 0)} entries)`,
+      };
+    }
+
+    if (
+      parsed &&
+      typeof parsed === "object" &&
+      parsed.payload &&
+      typeof parsed.payload === "object" &&
+      (parsed.schema === "ruvora.transparency_bundle.v1" ||
+        (parsed.payload as Record<string, unknown>).schema === "ruvora.transparency_bundle.v1")
+    ) {
+      const payload = parsed.payload as Record<string, unknown>;
+      const embedded =
+        typeof parsed.canonicalPayloadSha256 === "string"
+          ? normalizeSha256Hex(parsed.canonicalPayloadSha256)
+          : null;
+      const solvency =
+        payload.solvency && typeof payload.solvency === "object"
+          ? (payload.solvency as Record<string, unknown>)
+          : null;
+      const checkpoint =
+        payload.merkleCheckpoint && typeof payload.merkleCheckpoint === "object"
+          ? (payload.merkleCheckpoint as Record<string, unknown>)
+          : null;
+      const zeroSumOk = Boolean(
+        solvency &&
+        solvency.balanced === true &&
+        solvency.netSumMinor === "0" &&
+        solvency.unbalancedTransactions === 0 &&
+        checkpoint &&
+        checkpoint.ledgerZeroSumVerified === true,
+      );
+      return {
+        kind: "TRANSPARENCY_BUNDLE_V1",
+        canonicalTextToHash: canonicalizeJson(payload),
+        embeddedSha256: embedded,
+        ed25519Signature,
+        zeroSumVerified: zeroSumOk,
+        environmentLabel: typeof payload.environment === "string" ? payload.environment : null,
+        summaryLabel: `Transparency Bundle · Checkpoint #${String(checkpoint?.sequence ?? 0)}`,
       };
     }
 

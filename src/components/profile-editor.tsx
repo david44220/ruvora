@@ -27,6 +27,7 @@ import { SocialOgPreviewCard } from "./pass12-visibility";
 import { LiveProfilePreview } from "./pass13-creator";
 import { ProfileLinkHealthCard } from "./pass16-clarity";
 import { ProfileBackupRestorePanel } from "./pass20-security-status-ux";
+import { UrlPreflightCheckerWidget } from "./pass24-security-audit-ux";
 import { useToast } from "./toast";
 
 type SocialRow = { key: number; platform: string; url: string; followers: string };
@@ -1032,6 +1033,7 @@ export function ProfileForm({ user, onSaved }: { user: User; onSaved?: (user: Us
               {t("addLink")}
             </button>
           </div>
+          <UrlPreflightCheckerWidget initialUrl={links[0]?.url || ""} compact />
         </div>
 
         <div
