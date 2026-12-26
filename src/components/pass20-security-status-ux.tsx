@@ -58,6 +58,9 @@ import {
 import type { PublicOperationalStatus } from "@/server/pass20";
 import { Eyebrow, Footer, Notice, Orb, PublicNav } from "./ui";
 import { ArchivalPrintCartouche, ReadingProgressBar } from "./pass22-a11y-chrome";
+import { buildOfflineCliVerifyCommand } from "@/lib/pass24";
+import { FloatingBackToTopButton } from "./pass24-clarity-chrome";
+import { UnifiedTransparencyBundleButton } from "./pass24-security-audit-ux";
 import { useToast } from "./toast";
 
 // ============================================================================
@@ -649,6 +652,9 @@ export function PublicOperationalStatusPage({ initial }: { initial: PublicOperat
                 <RefreshCw size={14} /> {t("p11OpsRefreshBtn")}
               </button>
             </div>
+            <div style={{ marginTop: 12 }}>
+              <UnifiedTransparencyBundleButton />
+            </div>
           </div>
           <Orb className="explore-hero-orb" size={200} priority />
         </section>
@@ -863,6 +869,42 @@ export function PublicOperationalStatusPage({ initial }: { initial: PublicOperat
                   </dd>
                 </div>
               </dl>
+              <div className="p24-cli-box">
+                <div className="p24-inline-row" style={{ justifyContent: "space-between" }}>
+                  <small className="field-hint">{t("p24SealCliLabel")}</small>
+                  <button
+                    type="button"
+                    id="ruv-seal-cli-copy-btn"
+                    className="button button-ghost button-small"
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(
+                          buildOfflineCliVerifyCommand({
+                            filename: "ruvora-system-status.json",
+                            expectedSha256: status.integrity.canonicalPayloadSha256,
+                            keyId: status.integrity.ed25519KeyId,
+                          }),
+                        );
+                      } catch {
+                        // Clipboard fallback
+                      }
+                    }}
+                  >
+                    <Copy size={12} aria-hidden="true" /> {t("p24SealCliCopy")}
+                  </button>
+                </div>
+                <code
+                  id="ruv-seal-cli-cmd"
+                  className="p24-mono-code"
+                  data-testid="ruv-seal-cli-cmd"
+                >
+                  {buildOfflineCliVerifyCommand({
+                    filename: "ruvora-system-status.json",
+                    expectedSha256: status.integrity.canonicalPayloadSha256,
+                    keyId: status.integrity.ed25519KeyId,
+                  })}
+                </code>
+              </div>
               {sealCopied && <Notice message={t("p21SealCopiedNotice")} />}
               <div className="form-actions" style={{ marginTop: 14 }}>
                 <button
@@ -874,7 +916,7 @@ export function PublicOperationalStatusPage({ initial }: { initial: PublicOperat
                   {sealCopied ? <Check size={14} /> : <Copy size={14} />} {t("p21SealCopyBtn")}
                 </button>
                 <Link
-                  href="/economy#sha256-verifier"
+                  href="/verify-receipt"
                   className="button button-small"
                   onClick={() => setSealOpen(false)}
                 >
@@ -885,6 +927,7 @@ export function PublicOperationalStatusPage({ initial }: { initial: PublicOperat
           </div>
         )}
       </main>
+      <FloatingBackToTopButton />
       <Footer />
     </>
   );

@@ -29,6 +29,7 @@ interface AdminOpsHealthData {
   mailOutbox: {
     counts: { pending: number; processing: number; delivered: number; failed: number };
     oldestPendingAt?: string | null;
+    failedByPurpose?: { purpose: string; count: number }[];
     recentFailed: {
       id: string;
       purpose: string;
@@ -65,6 +66,14 @@ export function AdminOpsHealthPanel() {
     const res = await retryAction.run(
       () => api(`/admin/mail-outbox/${encodeURIComponent(mailId)}/retry`, {}),
       t("p11OpsRetriedMail"),
+    );
+    if (res) void healthRes.reload();
+  }
+
+  async function retryMailPurpose(purpose: string) {
+    const res = await retryAction.run(
+      () => api<{ retriedCount: number }>("/admin/ops-health/retry-mail-purpose", { purpose }),
+      `${t("p24MailTemplateRetriedMsg")}: ${purpose}`,
     );
     if (res) void healthRes.reload();
   }
@@ -195,6 +204,30 @@ export function AdminOpsHealthPanel() {
                     >
                       {t("p11OpsStatusFailed")}: <strong>{h.mailOutbox.counts.failed}</strong>
                     </span>
+                  </div>
+                  <div style={{ marginTop: 12 }} data-testid="p24-mail-purpose-breakdown">
+                    <small className="field-hint" style={{ display: "block", marginBottom: 6 }}>
+                      {t("p24MailBreakdownTitle")}
+                    </small>
+                    {!h.mailOutbox.failedByPurpose || h.mailOutbox.failedByPurpose.length === 0 ? (
+                      <span className="p24-badge p24-badge-ok">{t("p24MailBreakdownEmpty")}</span>
+                    ) : (
+                      <div className="p24-inline-row">
+                        {h.mailOutbox.failedByPurpose.map((row) => (
+                          <span key={row.purpose} className="p24-template-pill">
+                            <strong>{row.purpose}</strong> ({row.count})
+                            <button
+                              type="button"
+                              className="button button-small button-secondary"
+                              disabled={retryAction.busy}
+                              onClick={() => void retryMailPurpose(row.purpose)}
+                            >
+                              {t("p24MailRetryTemplateBtn")}
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   </div>
                   <h4 style={{ marginTop: 14 }}>{t("p11OpsFailedMailTitle")}</h4>
                   {h.mailOutbox.recentFailed.length === 0 ? (

@@ -18,6 +18,8 @@ import {
   FileText,
   Search,
   Bookmark,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import Link from "next/link";
 import { useLocale } from "@/i18n/provider";
@@ -45,6 +47,7 @@ import {
   CampaignPreflightReadinessCard,
   type CampaignPreflightCardInput,
 } from "./pass23-security-pol-ux";
+import { UrlPreflightCheckerWidget } from "./pass24-security-audit-ux";
 
 const AdvertiserCampaignsTab = dynamic(
   () => import("./advertiser/AdvertiserCampaignsTab").then((m) => m.AdvertiserCampaignsTab),
@@ -564,6 +567,9 @@ export function CampaignForm({
               {t("destination")}
               <input name="destinationUrl" type="url" required pattern="https://.*" />
             </label>
+            <div className="full-width">
+              <UrlPreflightCheckerWidget initialUrl={preflightInput.destinationUrl} compact />
+            </div>
             <label className="field">
               {t("budget")}
               <input
@@ -1330,7 +1336,15 @@ export function AdvertiserScreen({
     </>
   );
 }
-function Opportunity({ campaign }: { campaign: Campaign }) {
+function Opportunity({
+  campaign,
+  isMuted = false,
+  onToggleMute,
+}: {
+  campaign: Campaign;
+  isMuted?: boolean;
+  onToggleMute?: () => void;
+}) {
   const { t, locale } = useLocale();
   const { data, reload } = useDashboard();
   const action = useAction();
@@ -1402,7 +1416,7 @@ function Opportunity({ campaign }: { campaign: Campaign }) {
       : targetUrl;
 
   return (
-    <article className="campaign-card">
+    <article className="campaign-card" data-testid={`opp-card-${campaign.id}`}>
       <div className="panel-header">
         <div className="profile-badge-row" style={{ margin: 0 }}>
           <span className="tag">
@@ -1421,7 +1435,20 @@ function Opportunity({ campaign }: { campaign: Campaign }) {
             </span>
           )}
         </div>
-        <Status value={campaign.state} />
+        <div className="p24-inline-row">
+          {onToggleMute ? (
+            <button
+              type="button"
+              className="button button-small button-secondary"
+              onClick={onToggleMute}
+              data-testid={`opp-mute-btn-${campaign.id}`}
+            >
+              {isMuted ? <Eye size={13} /> : <EyeOff size={13} />}
+              {t(isMuted ? "p24UnmuteOfferBtn" : "p24MuteOfferBtn")}
+            </button>
+          ) : null}
+          <Status value={campaign.state} />
+        </div>
       </div>
       <h3>{campaign.name}</h3>
       <p className="panel-description">
@@ -1684,12 +1711,16 @@ export function OpportunitiesScreen({ preferredCampaignId }: { preferredCampaign
   const [searchQuery, setSearchQuery] = useState("");
   const [deliveryMode, setDeliveryMode] = useState("");
   const [savedOnly, setSavedOnly] = useState(false);
+  const [quickFilter, setQuickFilter] = useState<"all" | "ab" | "new" | "muted">("all");
   const [sortBy, setSortBy] = useState<OpportunitySortKey>("SMART_MATCH");
+  const [mutedOverride, setMutedOverride] = useState<string[] | null>(null);
+  const [mountNowMs] = useState(() => Date.now());
 
   const result = useResource<{ campaigns: Campaign[] }>(
     `/campaigns?objective=${encodeURIComponent(objective)}&category=${encodeURIComponent(category)}`,
   );
   const savedRes = useResource<{ savedIds: string[] }>("/saved-campaigns");
+  const mutedRes = useResource<{ mutedIds: string[] }>("/opportunities/muted");
   const invCountRes = useResource<{ items: { id: string; state: string }[] }>("/invitations");
   const ugcCountRes = useResource<{ items: { id: string }[] }>("/ugc?scope=creator");
 
@@ -1703,19 +1734,44 @@ export function OpportunitiesScreen({ preferredCampaignId }: { preferredCampaign
   }
 
   const savedSet = new Set(savedRes.data?.savedIds ?? []);
+  const mutedIds = mutedOverride ?? mutedRes.data?.mutedIds ?? [];
+  const mutedSet = new Set(mutedIds);
   const pendingInvCount = (invCountRes.data?.items ?? []).filter(
     (i) => i.state === "PENDING",
   ).length;
   const ugcCount = (ugcCountRes.data?.items ?? []).length;
 
+  async function toggleMuteOffer(campaignId: string) {
+    const currentlyMuted = mutedSet.has(campaignId);
+    const res = await api<{ mutedIds: string[] }>(
+      `/opportunities/mute/${encodeURIComponent(campaignId)}`,
+      currentlyMuted ? undefined : {},
+      currentlyMuted ? "DELETE" : "POST",
+    );
+    setMutedOverride(res.mutedIds);
+  }
+
   const eligibleBase = (result.data?.campaigns ?? []).filter((c) => c.canParticipate === true);
-  const eligible = filterAndSortOpportunities(eligibleBase, {
+  const sortedBase = filterAndSortOpportunities(eligibleBase, {
     query: searchQuery,
     deliveryMode,
     savedOnly,
     savedIds: savedSet,
     sortBy,
     preferredCampaignId,
+  });
+
+  const sevenDaysAgo = mountNowMs - 7 * 86_400_000;
+  const eligible = sortedBase.filter((c) => {
+    const isMuted = mutedSet.has(c.id);
+    if (quickFilter === "muted") return isMuted;
+    if (isMuted) return false;
+    if (quickFilter === "ab") return Boolean(c.abVariants && c.abVariants.length >= 2);
+    if (quickFilter === "new") {
+      const created = (c as { createdAt?: string }).createdAt;
+      return created ? new Date(created).getTime() >= sevenDaysAgo : true;
+    }
+    return true;
   });
 
   return (
@@ -1765,6 +1821,52 @@ export function OpportunitiesScreen({ preferredCampaignId }: { preferredCampaign
 
       {activeTab === "offers" && (
         <div data-testid="opp-panel-offers">
+          <div
+            className="p24-quick-pills"
+            style={{ marginBottom: 12 }}
+            data-testid="opp-quick-filter-pills"
+          >
+            <button
+              type="button"
+              className="p24-pill-btn"
+              aria-pressed={quickFilter === "all"}
+              onClick={() => setQuickFilter("all")}
+              data-testid="opp-pill-all"
+            >
+              {t("p24QuickFilterAll")}
+            </button>
+            <button
+              type="button"
+              className="p24-pill-btn"
+              aria-pressed={quickFilter === "ab"}
+              onClick={() => setQuickFilter("ab")}
+              data-testid="opp-pill-ab"
+            >
+              {t("p24QuickFilterAb")}
+            </button>
+            <button
+              type="button"
+              className="p24-pill-btn"
+              aria-pressed={quickFilter === "new"}
+              onClick={() => setQuickFilter("new")}
+              data-testid="opp-pill-new"
+            >
+              {t("p24QuickFilterNew")}
+            </button>
+            <button
+              type="button"
+              className="p24-pill-btn"
+              aria-pressed={quickFilter === "muted"}
+              onClick={() => setQuickFilter("muted")}
+              data-testid="opp-pill-muted"
+            >
+              <EyeOff size={12} /> {t("p24MutedTabPill")} ({mutedSet.size})
+            </button>
+            <span className="p24-count-chip" data-testid="opp-visible-count">
+              {eligible.length} {t("p24OfferCountSuffix")}
+            </span>
+          </div>
+
           <div className="panel discovery-filters opportunities-filter-grid">
             <label className="field">
               <span className="sr-only">{t("p14OppSearchPlaceholder")}</span>
@@ -1853,7 +1955,12 @@ export function OpportunitiesScreen({ preferredCampaignId }: { preferredCampaign
           ) : (
             <div className="campaign-grid">
               {eligible.map((c) => (
-                <Opportunity key={c.id} campaign={c} />
+                <Opportunity
+                  key={c.id}
+                  campaign={c}
+                  isMuted={mutedSet.has(c.id)}
+                  onToggleMute={() => void toggleMuteOffer(c.id)}
+                />
               ))}
             </div>
           )}

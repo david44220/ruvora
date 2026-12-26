@@ -43,6 +43,7 @@ import {
 import type { User } from "@/lib/types";
 import { Eyebrow, Footer, Notice, PublicNav } from "./ui";
 import { IndicativeCurrencySelector } from "./pass22-security-merkle-ux";
+import { HelpTip } from "./pass24-clarity-chrome";
 
 export type CampaignPreflightCardInput = Parameters<typeof evaluateCampaignPreflightReadiness>[0];
 
@@ -626,6 +627,7 @@ export function AdminIpAllowlistAndWatermarkPanel() {
             <h3 className="inline-flex-gap">
               <Fingerprint size={18} aria-hidden="true" />
               {t("p23WatermarkSectionTitle")}
+              <HelpTip textKey="p24HelpWatermark" align="left" />
             </h3>
             <p className="panel-description">{t("p23WatermarkSectionSub")}</p>
           </div>

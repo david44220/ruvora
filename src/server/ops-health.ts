@@ -24,6 +24,7 @@ export interface AdminOpsHealth {
   mailOutbox: {
     counts: { pending: number; processing: number; delivered: number; failed: number };
     oldestPendingAt: string | null;
+    failedByPurpose: { purpose: string; count: number }[];
     recentFailed: {
       id: string;
       purpose: string;
@@ -62,6 +63,7 @@ export async function getAdminOpsHealth(admin: User): Promise<AdminOpsHealth> {
     ledgerRows,
     migrationRows,
     mailGrouped,
+    mailFailedByPurpose,
     failedMails,
     oldestPendingMail,
     webhookGrouped,
@@ -91,6 +93,11 @@ export async function getAdminOpsHealth(admin: User): Promise<AdminOpsHealth> {
     `,
     db.mailOutbox.groupBy({
       by: ["status"],
+      _count: { _all: true },
+    }),
+    db.mailOutbox.groupBy({
+      by: ["purpose"],
+      where: { status: { in: ["DEAD_LETTER", "RETRY"] } },
       _count: { _all: true },
     }),
     db.mailOutbox.findMany({
@@ -171,6 +178,9 @@ export async function getAdminOpsHealth(admin: User): Promise<AdminOpsHealth> {
         failed: (mailMap.get("DEAD_LETTER") ?? 0) + (mailMap.get("RETRY") ?? 0),
       },
       oldestPendingAt: oldestPendingMail?.createdAt.toISOString() ?? null,
+      failedByPurpose: mailFailedByPurpose
+        .map((row) => ({ purpose: row.purpose, count: row._count._all }))
+        .sort((a, b) => b.count - a.count || a.purpose.localeCompare(b.purpose)),
       recentFailed: failedMails.map((m) => ({
         id: m.id,
         purpose: m.purpose,

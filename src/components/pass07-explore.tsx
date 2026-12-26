@@ -34,6 +34,7 @@ import { AvatarBadge, Empty, Eyebrow, Footer, Notice, Orb, PublicNav } from "./u
 import { ReachBudgetEstimator } from "./pass14-workspace";
 import { WhatIfBudgetScenariosCard } from "./pass16-clarity";
 import { IndicativeCurrencySelector } from "./pass22-security-merkle-ux";
+import { FloatingBackToTopButton } from "./pass24-clarity-chrome";
 import { formatIndicativeCurrencyFromEurMinor, type DisplayCurrencyCode } from "@/lib/pass22";
 import { useToast } from "./toast";
 
@@ -53,6 +54,7 @@ export function ExploreMarketplace({
 }) {
   const { t, locale } = useLocale();
   const { showToast } = useToast();
+  const [quickFilter, setQuickFilter] = useState<"all" | "smart" | "brief">("all");
   const [data, setData] = useState<ExploreMarketplaceData>(initialData);
   const [tab, setTab] = useState<"campaigns" | "creators">("campaigns");
   const [displayCurrency, setDisplayCurrency] = useState<DisplayCurrencyCode>("EUR");
@@ -504,104 +506,158 @@ export function ExploreMarketplace({
 
         <section className="wrap explore-results">
           {tab === "campaigns" ? (
-            data.campaigns.length === 0 ? (
-              <Empty>{t("p7ExploreNoCampaigns")}</Empty>
-            ) : (
-              <div className="campaign-grid">
-                {data.campaigns.map((camp) => {
-                  const isSaved = savedIds?.includes(camp.id) ?? false;
-                  const isCompared = compareIds.includes(camp.id);
-                  return (
-                    <article key={camp.id} className="campaign-card explore-card">
-                      <div className="profile-badge-row" style={{ justifyContent: "flex-start" }}>
-                        <span className="tag">
-                          <Check size={12} />
-                          {t("verified")}
-                        </span>
-                        <span className="tag">{t(`objective${camp.objective}` as MessageKey)}</span>
-                        {camp.hasSmartRouting && (
-                          <span className="tag tag-verified">
-                            <Smartphone size={12} />
-                            {t("p7ExploreSmartRoutingBadge")}
-                          </span>
-                        )}
-                        {camp.hasBrief && (
-                          <span className="tag">
-                            <Sparkles size={12} />
-                            {t("p7ExploreBriefBadge")}
-                          </span>
-                        )}
-                      </div>
-                      <h3>{camp.name}</h3>
-                      <p className="field-hint" style={{ margin: "0 0 8px" }}>
-                        {camp.advertiserName}
-                        {camp.allowedCountries.length > 0
-                          ? ` · ${camp.allowedCountries.slice(0, 4).join(", ")}`
-                          : ""}
-                      </p>
-                      <p className="panel-description">{camp.description}</p>
-                      <div className="budget-meter">
-                        <div className="budget-meter-label">
-                          <small>{t("p4BudgetRemaining")}</small>
-                          <small className="number">{camp.budgetRemainingPct}%</small>
-                        </div>
-                        <div className="progress-track">
-                          <span style={{ width: `${camp.budgetRemainingPct}%` }} />
-                        </div>
-                      </div>
-                      <div className="profile-badge-row" style={{ justifyContent: "flex-start" }}>
-                        <span className="tag">
-                          {t("p7ExploreMinFollowers")}:{" "}
-                          {camp.minimumCreatorFollowers.toLocaleString(locale)}
-                        </span>
-                        {camp.allowedPlatforms.slice(0, 3).map((p) => (
-                          <span key={p} className="tag">
-                            {p}
-                          </span>
-                        ))}
-                      </div>
-                      <div className="explore-card-footer">
-                        <Link
-                          href={`/app/promote?campaign=${encodeURIComponent(camp.id)}`}
-                          className="button button-small"
-                        >
-                          <Megaphone size={14} />
-                          {t("p7ExplorePromoteBtn")}
-                          <ArrowUpRight size={15} />
-                        </Link>
-                        <Link
-                          href={`/offers/${encodeURIComponent(camp.id)}`}
-                          className="button button-small button-secondary"
-                        >
-                          {t("p8OfferViewDetails")}
-                        </Link>
-                        <button
-                          type="button"
-                          className={`button button-small button-secondary ${isCompared ? "button-saved-active" : ""}`}
-                          aria-pressed={isCompared}
-                          onClick={() => toggleCompare(camp.id)}
-                        >
-                          <Scale size={13} />
-                          {t(isCompared ? "p9CompareAddedBtn" : "p9CompareAddBtn")}
-                        </button>
-                        {savedIds !== null && (
-                          <button
-                            type="button"
-                            className={`button button-small button-secondary ${isSaved ? "button-saved-active" : ""}`}
-                            aria-pressed={isSaved}
-                            onClick={() => void toggleSaved(camp.id)}
-                          >
-                            <Bookmark size={13} />
-                            {t(isSaved ? "p9SavedBtn" : "p9SaveBtn")}
-                          </button>
-                        )}
-                        {camp.isDemo && <small className="field-hint">{t("development")}</small>}
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
-            )
+            (() => {
+              const visibleCampaigns = data.campaigns.filter((camp) => {
+                if (quickFilter === "smart") return camp.hasSmartRouting;
+                if (quickFilter === "brief") return camp.hasBrief;
+                return true;
+              });
+              return (
+                <>
+                  <div
+                    className="p24-quick-pills"
+                    style={{ marginBottom: 14 }}
+                    data-testid="explore-quick-filter-pills"
+                  >
+                    <button
+                      type="button"
+                      className="p24-pill-btn"
+                      aria-pressed={quickFilter === "all"}
+                      onClick={() => setQuickFilter("all")}
+                    >
+                      {t("p24QuickFilterAll")}
+                    </button>
+                    <button
+                      type="button"
+                      className="p24-pill-btn"
+                      aria-pressed={quickFilter === "smart"}
+                      onClick={() => setQuickFilter("smart")}
+                    >
+                      <Smartphone size={12} /> {t("p7ExploreSmartRoutingBadge")}
+                    </button>
+                    <button
+                      type="button"
+                      className="p24-pill-btn"
+                      aria-pressed={quickFilter === "brief"}
+                      onClick={() => setQuickFilter("brief")}
+                    >
+                      <Sparkles size={12} /> {t("p7ExploreBriefBadge")}
+                    </button>
+                    <span className="p24-count-chip">
+                      {visibleCampaigns.length} {t("p24OfferCountSuffix")}
+                    </span>
+                  </div>
+                  {visibleCampaigns.length === 0 ? (
+                    <Empty>{t("p7ExploreNoCampaigns")}</Empty>
+                  ) : (
+                    <div className="campaign-grid">
+                      {visibleCampaigns.map((camp) => {
+                        const isSaved = savedIds?.includes(camp.id) ?? false;
+                        const isCompared = compareIds.includes(camp.id);
+                        return (
+                          <article key={camp.id} className="campaign-card explore-card">
+                            <div
+                              className="profile-badge-row"
+                              style={{ justifyContent: "flex-start" }}
+                            >
+                              <span className="tag">
+                                <Check size={12} />
+                                {t("verified")}
+                              </span>
+                              <span className="tag">
+                                {t(`objective${camp.objective}` as MessageKey)}
+                              </span>
+                              {camp.hasSmartRouting && (
+                                <span className="tag tag-verified">
+                                  <Smartphone size={12} />
+                                  {t("p7ExploreSmartRoutingBadge")}
+                                </span>
+                              )}
+                              {camp.hasBrief && (
+                                <span className="tag">
+                                  <Sparkles size={12} />
+                                  {t("p7ExploreBriefBadge")}
+                                </span>
+                              )}
+                            </div>
+                            <h3>{camp.name}</h3>
+                            <p className="field-hint" style={{ margin: "0 0 8px" }}>
+                              {camp.advertiserName}
+                              {camp.allowedCountries.length > 0
+                                ? ` · ${camp.allowedCountries.slice(0, 4).join(", ")}`
+                                : ""}
+                            </p>
+                            <p className="panel-description">{camp.description}</p>
+                            <div className="budget-meter">
+                              <div className="budget-meter-label">
+                                <small>{t("p4BudgetRemaining")}</small>
+                                <small className="number">{camp.budgetRemainingPct}%</small>
+                              </div>
+                              <div className="progress-track">
+                                <span style={{ width: `${camp.budgetRemainingPct}%` }} />
+                              </div>
+                            </div>
+                            <div
+                              className="profile-badge-row"
+                              style={{ justifyContent: "flex-start" }}
+                            >
+                              <span className="tag">
+                                {t("p7ExploreMinFollowers")}:{" "}
+                                {camp.minimumCreatorFollowers.toLocaleString(locale)}
+                              </span>
+                              {camp.allowedPlatforms.slice(0, 3).map((p) => (
+                                <span key={p} className="tag">
+                                  {p}
+                                </span>
+                              ))}
+                            </div>
+                            <div className="explore-card-footer">
+                              <Link
+                                href={`/app/promote?campaign=${encodeURIComponent(camp.id)}`}
+                                className="button button-small"
+                              >
+                                <Megaphone size={14} />
+                                {t("p7ExplorePromoteBtn")}
+                                <ArrowUpRight size={15} />
+                              </Link>
+                              <Link
+                                href={`/offers/${encodeURIComponent(camp.id)}`}
+                                className="button button-small button-secondary"
+                              >
+                                {t("p8OfferViewDetails")}
+                              </Link>
+                              <button
+                                type="button"
+                                className={`button button-small button-secondary ${isCompared ? "button-saved-active" : ""}`}
+                                aria-pressed={isCompared}
+                                onClick={() => toggleCompare(camp.id)}
+                              >
+                                <Scale size={13} />
+                                {t(isCompared ? "p9CompareAddedBtn" : "p9CompareAddBtn")}
+                              </button>
+                              {savedIds !== null && (
+                                <button
+                                  type="button"
+                                  className={`button button-small button-secondary ${isSaved ? "button-saved-active" : ""}`}
+                                  aria-pressed={isSaved}
+                                  onClick={() => void toggleSaved(camp.id)}
+                                >
+                                  <Bookmark size={13} />
+                                  {t(isSaved ? "p9SavedBtn" : "p9SaveBtn")}
+                                </button>
+                              )}
+                              {camp.isDemo && (
+                                <small className="field-hint">{t("development")}</small>
+                              )}
+                            </div>
+                          </article>
+                        );
+                      })}
+                    </div>
+                  )}
+                </>
+              );
+            })()
           ) : data.creators.length === 0 ? (
             <Empty>{t("p7ExploreNoCreators")}</Empty>
           ) : (
@@ -839,6 +895,7 @@ export function ExploreMarketplace({
           />
         </section>
       </main>
+      <FloatingBackToTopButton />
       <Footer />
     </>
   );

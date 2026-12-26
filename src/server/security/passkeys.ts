@@ -10,6 +10,7 @@ import { z } from "zod";
 import { atomic, db, jsonValue } from "../db";
 import { assert } from "../errors";
 import { passkeyRenameSchema } from "../../lib/pass21";
+import { assertPasskeyDeletableWithLock } from "./pass24-primitives";
 
 const CHALLENGE_TTL_MS = 5 * 60 * 1000;
 
@@ -453,6 +454,12 @@ export async function deleteUserPasskey(user: User, passkeyId: string) {
   await atomic(async (tx) => {
     const fresh = await tx.passkeyCredential.findUnique({ where: { id: passkeyId } });
     assert(fresh && fresh.userId === user.id, "PASSKEY_NOT_FOUND", "Passkey not found.", 404);
+    const owner = await tx.user.findUniqueOrThrow({
+      where: { id: user.id },
+      select: { passkeyOnlyLogin: true },
+    });
+    const remainingCount = await tx.passkeyCredential.count({ where: { userId: user.id } });
+    assertPasskeyDeletableWithLock(owner.passkeyOnlyLogin, remainingCount);
     await tx.passkeyCredential.delete({ where: { id: passkeyId } });
     await tx.auditLog.create({
       data: {

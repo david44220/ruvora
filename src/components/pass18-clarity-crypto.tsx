@@ -257,6 +257,8 @@ export function OfflineSha256VerifierCard() {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [fileName, setFileName] = useState<string | null>(null);
   const [computedSha256, setComputedSha256] = useState<string | null>(null);
+  const [inputMode, setInputMode] = useState<"drop" | "paste">("drop");
+  const [pastedJson, setPastedJson] = useState("");
   const [expectedInput, setExpectedInput] = useState("");
   const [dragging, setDragging] = useState(false);
   const [permalinkFragment, setPermalinkFragment] = useState<{
@@ -301,6 +303,63 @@ export function OfflineSha256VerifierCard() {
     return () => window.removeEventListener("hashchange", syncHash);
   }, []);
 
+  async function inspectJsonText(text: string, displayName: string): Promise<boolean> {
+    const inspected = inspectVerifiableJsonArtifact(text);
+    if (!inspected.canonicalTextToHash) return false;
+    const canonicalBytes = new TextEncoder().encode(inspected.canonicalTextToHash);
+    const hash = await webCryptoSha256Hex(canonicalBytes);
+    setFileName(displayName);
+    setComputedSha256(hash);
+    if (inspected.embeddedSha256 && !permalinkFragment.sha256) {
+      setExpectedInput(inspected.embeddedSha256);
+    } else if (inspected.embeddedSha256 && !expectedInput) {
+      setExpectedInput(inspected.embeddedSha256);
+    }
+    if (inspected.ed25519Signature) {
+      const verified = await verifyEd25519SignatureWebCrypto(
+        inspected.canonicalTextToHash,
+        inspected.ed25519Signature,
+      );
+      setEd25519Result(verified);
+    }
+    if (inspected.merkleProof) {
+      const mp = await verifyMerkleInclusionProofWebCrypto({
+        leafCanonical: inspected.merkleProof.leafCanonical,
+        rootHash: inspected.merkleProof.rootHash,
+        steps: inspected.merkleProof.steps,
+      });
+      setMerkleResult({
+        valid: mp.valid,
+        stepsCount: inspected.merkleProof.steps.length,
+        leafIndex: inspected.merkleProof.leafIndex,
+      });
+    }
+    if (inspected.merkleSumProof) {
+      const polRes = await verifyMerkleSumProofWebCrypto({
+        accountCommitment: inspected.merkleSumProof.accountCommitment,
+        leafBalanceMinor: inspected.merkleSumProof.leafBalanceMinor,
+        expectedLeafHash: inspected.merkleSumProof.expectedLeafHash,
+        expectedRootHash: inspected.merkleSumProof.rootHash,
+        expectedTotalLiabilitiesMinor: inspected.merkleSumProof.totalLiabilitiesMinor,
+        steps: inspected.merkleSumProof.steps,
+      });
+      setPolMerkleSumResult({
+        valid: polRes.valid,
+        stepsCount: inspected.merkleSumProof.steps.length,
+        leafBalanceMinor: inspected.merkleSumProof.leafBalanceMinor,
+        totalLiabilitiesMinor: inspected.merkleSumProof.totalLiabilitiesMinor,
+      });
+    }
+    setArtifactMeta({
+      kind: inspected.kind,
+      zeroSumVerified: inspected.zeroSumVerified,
+      reserveConservedVerified: inspected.reserveConservedVerified ?? null,
+      environmentLabel: inspected.environmentLabel,
+      summaryLabel: inspected.summaryLabel,
+    });
+    return true;
+  }
+
   async function processFile(file: File) {
     setFileName(file.name);
     setEd25519Result(null);
@@ -312,60 +371,7 @@ export function OfflineSha256VerifierCard() {
     const isLikelyJson = file.name.toLowerCase().endsWith(".json") || file.type.includes("json");
     if (isLikelyJson && rawBytes.byteLength <= 2_000_000) {
       const text = new TextDecoder("utf-8").decode(rawBytes);
-      const inspected = inspectVerifiableJsonArtifact(text);
-      if (inspected.canonicalTextToHash) {
-        const canonicalBytes = new TextEncoder().encode(inspected.canonicalTextToHash);
-        const hash = await webCryptoSha256Hex(canonicalBytes);
-        setComputedSha256(hash);
-        if (inspected.embeddedSha256 && !permalinkFragment.sha256) {
-          setExpectedInput(inspected.embeddedSha256);
-        } else if (inspected.embeddedSha256 && !expectedInput) {
-          setExpectedInput(inspected.embeddedSha256);
-        }
-        if (inspected.ed25519Signature) {
-          const verified = await verifyEd25519SignatureWebCrypto(
-            inspected.canonicalTextToHash,
-            inspected.ed25519Signature,
-          );
-          setEd25519Result(verified);
-        }
-        if (inspected.merkleProof) {
-          const mp = await verifyMerkleInclusionProofWebCrypto({
-            leafCanonical: inspected.merkleProof.leafCanonical,
-            rootHash: inspected.merkleProof.rootHash,
-            steps: inspected.merkleProof.steps,
-          });
-          setMerkleResult({
-            valid: mp.valid,
-            stepsCount: inspected.merkleProof.steps.length,
-            leafIndex: inspected.merkleProof.leafIndex,
-          });
-        }
-        if (inspected.merkleSumProof) {
-          const polRes = await verifyMerkleSumProofWebCrypto({
-            accountCommitment: inspected.merkleSumProof.accountCommitment,
-            leafBalanceMinor: inspected.merkleSumProof.leafBalanceMinor,
-            expectedLeafHash: inspected.merkleSumProof.expectedLeafHash,
-            expectedRootHash: inspected.merkleSumProof.rootHash,
-            expectedTotalLiabilitiesMinor: inspected.merkleSumProof.totalLiabilitiesMinor,
-            steps: inspected.merkleSumProof.steps,
-          });
-          setPolMerkleSumResult({
-            valid: polRes.valid,
-            stepsCount: inspected.merkleSumProof.steps.length,
-            leafBalanceMinor: inspected.merkleSumProof.leafBalanceMinor,
-            totalLiabilitiesMinor: inspected.merkleSumProof.totalLiabilitiesMinor,
-          });
-        }
-        setArtifactMeta({
-          kind: inspected.kind,
-          zeroSumVerified: inspected.zeroSumVerified,
-          reserveConservedVerified: inspected.reserveConservedVerified ?? null,
-          environmentLabel: inspected.environmentLabel,
-          summaryLabel: inspected.summaryLabel,
-        });
-        return;
-      }
+      if (await inspectJsonText(text, file.name)) return;
     }
 
     const hash = await webCryptoSha256Hex(rawBytes);
@@ -376,6 +382,26 @@ export function OfflineSha256VerifierCard() {
       reserveConservedVerified: null,
       environmentLabel: null,
       summaryLabel: `${file.name} (${rawBytes.byteLength.toLocaleString()} bytes)`,
+    });
+  }
+
+  async function verifyPastedJson() {
+    const trimmed = pastedJson.trim();
+    if (!trimmed) return;
+    setEd25519Result(null);
+    setMerkleResult(null);
+    setPolMerkleSumResult(null);
+    if (await inspectJsonText(trimmed, "pasted-artifact.json")) return;
+    const rawBytes = new TextEncoder().encode(trimmed);
+    const hash = await webCryptoSha256Hex(rawBytes);
+    setFileName("pasted-payload.json");
+    setComputedSha256(hash);
+    setArtifactMeta({
+      kind: "RAW_BYTES",
+      zeroSumVerified: null,
+      reserveConservedVerified: null,
+      environmentLabel: null,
+      summaryLabel: `pasted-payload.json (${rawBytes.byteLength.toLocaleString()} bytes)`,
     });
   }
 
@@ -421,6 +447,7 @@ export function OfflineSha256VerifierCard() {
   function resetVerifier() {
     setFileName(null);
     setComputedSha256(null);
+    setPastedJson("");
     setExpectedInput(permalinkFragment.sha256 || "");
     setEd25519Result(null);
     setMerkleResult(null);
@@ -469,26 +496,73 @@ export function OfflineSha256VerifierCard() {
           </div>
         )}
 
-        <div
-          className={`p22-dropzone ${dragging ? "is-dragging" : ""}`}
-          onDragOver={handleDragOver}
-          onDragLeave={handleDragLeave}
-          onDrop={(e) => void handleDrop(e)}
-          onClick={() => inputRef.current?.click()}
-          role="button"
-          tabIndex={0}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault();
-              inputRef.current?.click();
-            }
-          }}
-          data-testid="sha256-verifier-dropzone"
-        >
-          <Upload size={20} className="accent-icon" aria-hidden="true" />
-          <span className="p22-dropzone-title">{t("p22VerifyDropTitle")}</span>
-          <span className="p22-dropzone-hint">{t("p22VerifyDropHint")}</span>
+        <div className="p24-seg-tabs" role="tablist" style={{ marginBottom: 12 }}>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={inputMode === "drop"}
+            className="p24-seg-tab"
+            onClick={() => setInputMode("drop")}
+            data-testid="p24-verify-tab-drop"
+          >
+            {t("p24VerifyTabDrop")}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={inputMode === "paste"}
+            className="p24-seg-tab"
+            onClick={() => setInputMode("paste")}
+            data-testid="p24-verify-tab-paste"
+          >
+            {t("p24VerifyTabPaste")}
+          </button>
         </div>
+
+        {inputMode === "drop" ? (
+          <div
+            className={`p22-dropzone ${dragging ? "is-dragging" : ""}`}
+            onDragOver={handleDragOver}
+            onDragLeave={handleDragLeave}
+            onDrop={(e) => void handleDrop(e)}
+            onClick={() => inputRef.current?.click()}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                inputRef.current?.click();
+              }
+            }}
+            data-testid="sha256-verifier-dropzone"
+          >
+            <Upload size={20} className="accent-icon" aria-hidden="true" />
+            <span className="p22-dropzone-title">{t("p22VerifyDropTitle")}</span>
+            <span className="p22-dropzone-hint">{t("p22VerifyDropHint")}</span>
+          </div>
+        ) : (
+          <div className="stack" style={{ gap: 10, marginBottom: 14 }}>
+            <textarea
+              className="p24-paste-area"
+              value={pastedJson}
+              onChange={(e) => setPastedJson(e.target.value)}
+              placeholder={t("p24VerifyPastePlaceholder")}
+              spellCheck={false}
+              data-testid="p24-verify-paste-textarea"
+            />
+            <div>
+              <button
+                type="button"
+                className="button button-small"
+                disabled={!pastedJson.trim()}
+                onClick={() => void verifyPastedJson()}
+                data-testid="p24-verify-paste-btn"
+              >
+                <ShieldCheck size={14} /> {t("p24VerifyPasteBtn")}
+              </button>
+            </div>
+          </div>
+        )}
 
         <div className="verifier-controls-grid">
           <label className="field">
@@ -609,6 +683,22 @@ export function OfflineSha256VerifierCard() {
                   data-testid="sha256-creator-perf-ok"
                 >
                   <ShieldCheck size={13} /> {t("p23CreatorAttZeroEurBadge")}
+                </span>
+              )}
+              {artifactMeta?.kind === "MEMBER_AUDIT_PACK_V1" && (
+                <span
+                  className="pill-tag report-status-active"
+                  data-testid="sha256-audit-pack-v1-ok"
+                >
+                  <ShieldCheck size={13} /> {t("p24SchemaAuditPack")}
+                </span>
+              )}
+              {artifactMeta?.kind === "TRANSPARENCY_BUNDLE_V1" && (
+                <span
+                  className="pill-tag report-status-active"
+                  data-testid="sha256-transparency-bundle-v1-ok"
+                >
+                  <ShieldCheck size={13} /> {t("p24SchemaTransparencyBundle")}
                 </span>
               )}
               {polMerkleSumResult && (

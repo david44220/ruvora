@@ -10,6 +10,7 @@ import type { User } from "@/lib/types";
 import { Empty, Notice } from "../ui";
 import { AdminZeroTrustThreatRadarCard } from "../pass21-security-trust-ux";
 import { AdminIpAllowlistAndWatermarkPanel } from "../pass23-security-pol-ux";
+import { AdminSiemAndStaffSessionsPanel } from "../pass24-security-audit-ux";
 import type { AdminData } from "./types";
 
 function HoldControl({ user, reload }: { user: User; reload: () => Promise<void> }) {
@@ -128,6 +129,7 @@ export function AdminRiskAuditTab({
       <Suspense fallback={null}>
         <AdminIpAllowlistAndWatermarkPanel />
       </Suspense>
+      <AdminSiemAndStaffSessionsPanel />
       <div className="studio-focus-bar" data-testid="admin-audit-focus-bar">
         {(
           [

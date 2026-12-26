@@ -45,6 +45,8 @@ import {
   LedgerMerkleCheckpointCard,
 } from "./pass22-security-merkle-ux";
 import { ProofOfLiabilitiesCard } from "./pass23-security-pol-ux";
+import { FloatingBackToTopButton, ZenModeToggle } from "./pass24-clarity-chrome";
+import { UnifiedTransparencyBundleButton } from "./pass24-security-audit-ux";
 import { formatIndicativeCurrencyFromEurMinor, type DisplayCurrencyCode } from "@/lib/pass22";
 import { useToast } from "./toast";
 
@@ -96,7 +98,7 @@ export function PublicEconomyTrustCenter({ metrics }: { metrics: PublicTrustMetr
     <>
       <ReadingProgressBar />
       <PublicNav />
-      <main id="main" className="public-page" data-testid="economy-trust-page">
+      <main id="main" className="public-page economy-page" data-testid="economy-trust-page">
         <section className="wrap explore-hero">
           <div className="explore-hero-copy">
             <Eyebrow>{t("p15EconomyEyebrow")}</Eyebrow>
@@ -127,9 +129,13 @@ export function PublicEconomyTrustCenter({ metrics }: { metrics: PublicTrustMetr
                 <Download size={14} aria-hidden="true" />
                 {t("p20SolvencyProofBtn")}
               </a>
+              <ZenModeToggle />
               <Link href="/status" className="text-link">
                 {t("p20StatusNavLabel")} <ArrowUpRight size={14} aria-hidden="true" />
               </Link>
+            </div>
+            <div style={{ marginTop: 12 }}>
+              <UnifiedTransparencyBundleButton />
             </div>
           </div>
           <Orb className="explore-hero-orb" size={210} priority />
@@ -349,6 +355,7 @@ export function PublicEconomyTrustCenter({ metrics }: { metrics: PublicTrustMetr
           </div>
         </section>
       </main>
+      <FloatingBackToTopButton />
       <Footer />
     </>
   );
