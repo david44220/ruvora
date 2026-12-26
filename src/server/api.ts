@@ -748,14 +748,23 @@ export async function handleApi(request: NextRequest, path: string[]) {
       }
       if (route === "events/manage")
         return response(await listManagedEvents(await requireUser()), requestId);
-      if (route === "security")
+      if (route === "security") {
+        const user = await requireUser();
+        const [secStatus, travelLock, memberIpAllowlist] = await Promise.all([
+          securityStatus(user, sessionToken),
+          getTravelLockStatus(user),
+          getMemberIpAllowlist(user, ip),
+        ]);
         return response(
           {
-            ...(await securityStatus(await requireUser(), sessionToken)),
+            ...secStatus,
+            travelLock,
+            memberIpAllowlist,
             development: isDevelopment(),
           },
           requestId,
         );
+      }
       if (route === "security/activity") {
         const highRiskOnly = request.nextUrl.searchParams.get("severity") === "HIGH";
         return response(

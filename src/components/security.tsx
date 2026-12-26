@@ -26,6 +26,7 @@ import {
   MemberIpAllowlistPanel,
   TravelVaultLockPanel,
 } from "./pass25-security-audit-ux";
+import type { MemberIpAllowlistView, TravelLockStateView } from "@/lib/pass25";
 interface SecurityData {
   development: boolean;
   emailVerified: boolean;
@@ -33,6 +34,8 @@ interface SecurityData {
   currentSessionId: string;
   recoveryCodesRemaining: number;
   passkeysCount?: number;
+  travelLock?: TravelLockStateView;
+  memberIpAllowlist?: MemberIpAllowlistView;
   sessions: { id: string; createdAt: string; expiresAt: string; mfaVerifiedAt: string | null }[];
 }
 type SecurityTabKey = "all" | "auth" | "sessions" | "passkeys" | "audit";
@@ -489,8 +492,8 @@ export function SecurityScreen() {
                 </button>
               </form>
             </section>
-            <TravelVaultLockPanel />
-            <MemberIpAllowlistPanel />
+            <TravelVaultLockPanel initialState={state.data.travelLock} />
+            <MemberIpAllowlistPanel initialInfo={state.data.memberIpAllowlist} />
             <Pass22SecurityZeroTrustPanels
               section="sessions"
               onSessionsChanged={() => void state.reload()}

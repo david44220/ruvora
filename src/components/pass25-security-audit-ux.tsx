@@ -77,9 +77,13 @@ async function sha256HexClient(text: string): Promise<string> {
 // #1 Travel / Vacation Vault Lock Panel (/app/security)
 // ============================================================================
 
-export function TravelVaultLockPanel() {
+export function TravelVaultLockPanel({
+  initialState,
+}: {
+  initialState?: TravelLockStateView;
+} = {}) {
   const { locale, t } = useLocale();
-  const [state, setState] = useState<TravelLockStateView | null>(null);
+  const [state, setState] = useState<TravelLockStateView | null>(initialState ?? null);
   const [hours, setHours] = useState<number>(72);
   const [reason, setReason] = useState("");
   const [password, setPassword] = useState("");
@@ -87,6 +91,7 @@ export function TravelVaultLockPanel() {
   const [notice, setNotice] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
 
   useEffect(() => {
+    if (initialState) return;
     let active = true;
     void api<TravelLockStateView>("/security/travel-lock")
       .then((data) => {
@@ -98,7 +103,7 @@ export function TravelVaultLockPanel() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [initialState]);
 
   async function handleActivate(e: React.FormEvent) {
     e.preventDefault();
@@ -297,16 +302,22 @@ export function TravelVaultLockPanel() {
 // #2 Member Personal IP/CIDR Allowlist Panel (/app/security)
 // ============================================================================
 
-export function MemberIpAllowlistPanel() {
+export function MemberIpAllowlistPanel({
+  initialInfo,
+}: {
+  initialInfo?: MemberIpAllowlistView;
+} = {}) {
   const { locale, t } = useLocale();
-  const [info, setInfo] = useState<MemberIpAllowlistView | null>(null);
-  const [entries, setEntries] = useState("");
-  const [savedSnapshot, setSavedSnapshot] = useState("");
+  const initialJoined = initialInfo ? initialInfo.cidrs.join("\n") : "";
+  const [info, setInfo] = useState<MemberIpAllowlistView | null>(initialInfo ?? null);
+  const [entries, setEntries] = useState(initialJoined);
+  const [savedSnapshot, setSavedSnapshot] = useState(initialJoined);
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
 
   useEffect(() => {
+    if (initialInfo) return;
     let active = true;
     void api<MemberIpAllowlistView>("/security/ip-allowlist")
       .then((data) => {
@@ -322,7 +333,7 @@ export function MemberIpAllowlistPanel() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [initialInfo]);
 
   const dirty = entries.trim() !== savedSnapshot.trim();
 

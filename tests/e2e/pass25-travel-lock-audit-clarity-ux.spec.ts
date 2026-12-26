@@ -374,7 +374,7 @@ test.describe("Pass 25 — Travel Lock, Member IP Allowlist, Structuring/Lookali
 
     // Delete blocked domain cleanly
     await page.getByTestId(`admin-blocked-domain-del-${testDomain}`).click();
-    await expect(page.getByTestId("admin-blocked-domains-list")).not.toContainText(testDomain);
+    await expect(page.getByTestId("admin-blocked-domains-panel")).not.toContainText(testDomain);
 
     // 4. Signed Backup & Schema Attestation (.json) + Staff User 360 Dossier (.json & .pdf)
     const [attRes, dossierJsonRes, dossierPdfRes] = await Promise.all([
