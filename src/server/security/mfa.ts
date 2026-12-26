@@ -9,7 +9,11 @@ import { openSecret, sealSecret, secretDigest } from "./crypto";
 import { createTotpSecret, decodeBase32, encodeBase32, verifyTotp } from "./totp";
 import { verifyPassword } from "./password";
 import { queueSecurityMail } from "./email";
-import { effectiveIdleTimeoutMinutes } from "../../lib/pass24";
+import {
+  auditSeverityLabel,
+  classifyAuditSeverity,
+  effectiveIdleTimeoutMinutes,
+} from "../../lib/pass24";
 const passwordInput = z.object({ password: z.string().min(12).max(128) }).strict();
 const FRESH_MS = 15 * 60_000;
 async function liveSession(tx: Tx, user: User, token?: string) {
@@ -500,6 +504,18 @@ const SAFE_PERSONAL_SECURITY_ACTIONS = [
   "SESSION_IDLE_EXPIRED",
   "MFA_DRILL_PASSED",
   "ADMIN_STAFF_SESSION_REVOKED",
+  "TRAVEL_LOCK_ACTIVATED",
+  "TRAVEL_LOCK_LIFT_SCHEDULED",
+  "TRAVEL_LOCK_LIFT_CANCELLED",
+  "TRAVEL_LOCK_LIFTED_IMMEDIATE",
+  "TRAVEL_LOCK_ACTION_BLOCKED",
+  "MEMBER_IP_ALLOWLIST_UPDATED",
+  "MEMBER_IP_ALLOWLIST_CLEARED",
+  "MEMBER_IP_BLOCKED",
+  "SESSIONS_SELECTIVELY_REVOKED",
+  "WITHDRAWAL_STRUCTURING_BLOCKED",
+  "PAYOUT_LOOKALIKE_CONFIRM_REQUIRED",
+  "COLD_RECOVERY_KIT_EXPORTED",
   "GDPR_ACCOUNT_ANONYMIZED",
 ] as const;
 
@@ -534,26 +550,35 @@ export async function lockAdminMfaSession(user: User, token: string | undefined)
  * Scoped, sanitized personal security activity log for the currently authenticated user.
  * Never exposes internal admin notes, tokens, or other users' details.
  */
-export async function listPersonalSecurityActivity(user: User) {
+export async function listPersonalSecurityActivity(
+  user: User,
+  options?: { highRiskOnly?: boolean },
+) {
+  const highRiskOnly = Boolean(options?.highRiskOnly);
   const rows = await db.auditLog.findMany({
     where: {
       action: { in: [...SAFE_PERSONAL_SECURITY_ACTIONS] },
       OR: [{ actorId: user.id }, { targetId: user.id }],
     },
     orderBy: { createdAt: "desc" },
-    take: 25,
+    take: highRiskOnly ? 60 : 25,
     select: {
       id: true,
       action: true,
       createdAt: true,
     },
   });
+  const mapped = rows.map((row) => ({
+    id: row.id,
+    action: row.action,
+    severity: auditSeverityLabel(classifyAuditSeverity(row.action)),
+    createdAt: row.createdAt.toISOString(),
+  }));
+  const filtered = highRiskOnly
+    ? mapped.filter((e) => e.severity === "HIGH" || e.severity === "CRITICAL").slice(0, 25)
+    : mapped;
   return {
-    events: rows.map((row) => ({
-      id: row.id,
-      action: row.action,
-      createdAt: row.createdAt.toISOString(),
-    })),
+    events: filtered,
   };
 }
 export function developmentTotpSecret(userId: string): string {

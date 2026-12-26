@@ -45,6 +45,7 @@ import {
   issueEmergencyActionTokenTx,
   triggerCanaryHoneytokenTrip,
 } from "./security/pass23-primitives";
+import { assertNotTravelLocked, inspectFirstPayLookalike } from "./security/pass25-primitives";
 
 export {
   assertPasswordNotRecentlyUsed,
@@ -227,6 +228,7 @@ function defaultGuard(): NormalizedWithdrawalGuard {
   return {
     paused: false,
     dailyLimitMinor: null,
+    maxSingleMinor: null,
     blockedStartHourUtc: null,
     blockedEndHourUtc: null,
     allowlistOnly: false,
@@ -243,6 +245,10 @@ function parsePendingGuardJson(raw: unknown): NormalizedWithdrawalGuard | null {
         typeof obj.dailyLimitMinor === "string" && /^\d+$/.test(obj.dailyLimitMinor)
           ? BigInt(obj.dailyLimitMinor)
           : null,
+      maxSingleMinor:
+        typeof obj.maxSingleMinor === "string" && /^\d+$/.test(obj.maxSingleMinor)
+          ? BigInt(obj.maxSingleMinor)
+          : null,
       blockedStartHourUtc:
         typeof obj.blockedStartHourUtc === "number" ? obj.blockedStartHourUtc : null,
       blockedEndHourUtc: typeof obj.blockedEndHourUtc === "number" ? obj.blockedEndHourUtc : null,
@@ -257,6 +263,10 @@ function serializeGuardJson(g: NormalizedWithdrawalGuard) {
   return {
     paused: g.paused,
     dailyLimitMinor: g.dailyLimitMinor !== null ? g.dailyLimitMinor.toString() : null,
+    maxSingleMinor:
+      g.maxSingleMinor !== null && g.maxSingleMinor !== undefined
+        ? g.maxSingleMinor.toString()
+        : null,
     blockedStartHourUtc: g.blockedStartHourUtc,
     blockedEndHourUtc: g.blockedEndHourUtc,
     allowlistOnly: g.allowlistOnly,
@@ -291,6 +301,7 @@ async function resolveEffectiveGuard(
         data: {
           paused: parsedPending.paused,
           dailyLimitMinor: parsedPending.dailyLimitMinor,
+          maxSingleMinor: parsedPending.maxSingleMinor ?? null,
           blockedStartHourUtc: parsedPending.blockedStartHourUtc,
           blockedEndHourUtc: parsedPending.blockedEndHourUtc,
           allowlistOnly: parsedPending.allowlistOnly,
@@ -321,6 +332,7 @@ async function resolveEffectiveGuard(
   const effective: NormalizedWithdrawalGuard = {
     paused: row.paused,
     dailyLimitMinor: row.dailyLimitMinor,
+    maxSingleMinor: row.maxSingleMinor,
     blockedStartHourUtc: row.blockedStartHourUtc,
     blockedEndHourUtc: row.blockedEndHourUtc,
     allowlistOnly: row.allowlistOnly,
@@ -350,10 +362,29 @@ export async function updateWithdrawalGuard(user: User, input: unknown) {
       parsed.dailyLimitMinor !== null && parsed.dailyLimitMinor !== undefined
         ? BigInt(parsed.dailyLimitMinor)
         : null,
+    maxSingleMinor:
+      parsed.maxSingleMinor !== null && parsed.maxSingleMinor !== undefined
+        ? BigInt(parsed.maxSingleMinor)
+        : null,
     blockedStartHourUtc: parsed.blockedStartHourUtc ?? null,
     blockedEndHourUtc: parsed.blockedEndHourUtc ?? null,
     allowlistOnly: parsed.allowlistOnly,
   };
+
+  // Pre-check Travel Lock before allowing relaxation
+  const preUser = await db.user.findUniqueOrThrow({
+    where: { id: user.id },
+    select: {
+      id: true,
+      travelLockUntil: true,
+      travelLockReason: true,
+      travelLockLiftAt: true,
+    },
+  });
+  const { effective: preCurrent } = await resolveEffectiveGuard(db, user.id);
+  if (isGuardRelaxation(preCurrent, next)) {
+    await assertNotTravelLocked(preUser, "WITHDRAWAL_GUARD_RELAX");
+  }
 
   return atomic(async (tx) => {
     const now = new Date();
@@ -367,6 +398,7 @@ export async function updateWithdrawalGuard(user: User, input: unknown) {
           userId: user.id,
           paused: next.paused,
           dailyLimitMinor: next.dailyLimitMinor,
+          maxSingleMinor: next.maxSingleMinor ?? null,
           blockedStartHourUtc: next.blockedStartHourUtc,
           blockedEndHourUtc: next.blockedEndHourUtc,
           allowlistOnly: next.allowlistOnly,
@@ -374,6 +406,7 @@ export async function updateWithdrawalGuard(user: User, input: unknown) {
         update: {
           paused: next.paused,
           dailyLimitMinor: next.dailyLimitMinor,
+          maxSingleMinor: next.maxSingleMinor ?? null,
           blockedStartHourUtc: next.blockedStartHourUtc,
           blockedEndHourUtc: next.blockedEndHourUtc,
           allowlistOnly: next.allowlistOnly,
@@ -408,6 +441,7 @@ export async function updateWithdrawalGuard(user: User, input: unknown) {
         userId: user.id,
         paused: current.paused,
         dailyLimitMinor: current.dailyLimitMinor,
+        maxSingleMinor: current.maxSingleMinor ?? null,
         blockedStartHourUtc: current.blockedStartHourUtc,
         blockedEndHourUtc: current.blockedEndHourUtc,
         allowlistOnly: current.allowlistOnly,
@@ -505,12 +539,33 @@ export async function listSavedPayoutDestinations(
 export async function addSavedPayoutDestination(user: User, input: unknown) {
   const value = savedDestinationCreateSchema.parse(input);
   const loaded = await db.user.findUniqueOrThrow({ where: { id: user.id } });
+  await assertNotTravelLocked(loaded, "PAYOUT_DESTINATION_ADD");
   assert(
     await verifyPassword(value.currentPassword, loaded.passwordHash),
     "INVALID_CREDENTIALS",
     "Current password is incorrect.",
     401,
   );
+  const lookalike = await inspectFirstPayLookalike(db, user.id, value.account, value.confirmLast4);
+  if (lookalike.blocked) {
+    await db.auditLog.create({
+      data: {
+        actorId: user.id,
+        action: "PAYOUT_LOOKALIKE_CONFIRM_REQUIRED",
+        targetId: user.id,
+        details: jsonValue({
+          stage: "SAVE_DESTINATION",
+          matchedMask: lookalike.matchedMask,
+          distance: lookalike.distance,
+        }),
+      },
+    });
+    throw new AppError(
+      "PAYOUT_LOOKALIKE_CONFIRM_REQUIRED",
+      `This destination closely resembles ${lookalike.matchedMask}. Confirm the last 4 characters (${lookalike.requiredLast4}) to add it.`,
+      422,
+    );
+  }
   const digest = computeDestinationDigest(user.id, value.account);
   const mask = maskPayoutAccount(value.account);
   const quarantineEndsAt = new Date(Date.now() + PAYOUT_DESTINATION_QUARANTINE_MS);
@@ -583,6 +638,16 @@ export async function addSavedPayoutDestination(user: User, input: unknown) {
 }
 
 export async function revokeSavedPayoutDestination(user: User, destinationId: string) {
+  const loaded = await db.user.findUniqueOrThrow({
+    where: { id: user.id },
+    select: {
+      id: true,
+      travelLockUntil: true,
+      travelLockReason: true,
+      travelLockLiftAt: true,
+    },
+  });
+  await assertNotTravelLocked(loaded, "PAYOUT_DESTINATION_REVOKE");
   return atomic(async (tx) => {
     const existing = await tx.savedPayoutDestination.findFirst({
       where: { id: destinationId, userId: user.id, revokedAt: null },
@@ -899,6 +964,16 @@ export async function listWatchOnlyViewKeys(
 }
 
 export async function createWatchOnlyViewKey(user: User, input: unknown) {
+  const loaded = await db.user.findUniqueOrThrow({
+    where: { id: user.id },
+    select: {
+      id: true,
+      travelLockUntil: true,
+      travelLockReason: true,
+      travelLockLiftAt: true,
+    },
+  });
+  await assertNotTravelLocked(loaded, "VIEW_KEY_CREATE");
   const value = watchOnlyViewKeyCreateSchema.parse(input);
   const rawSecret = `${VIEW_KEY_PREFIX}${randomBytes(24).toString("base64url")}`;
   const keyPrefix = rawSecret.slice(0, 14);

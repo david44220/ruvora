@@ -296,6 +296,25 @@ import {
   updatePasskeyOnlyLogin,
   updateSessionIdleTimeout,
 } from "./pass24";
+import { assertMemberIpAllowed } from "./security/pass25-primitives";
+import {
+  activateTravelLock,
+  addBlockedDomain,
+  deleteBlockedDomain,
+  exportAdminBackupAttestationJson,
+  exportAdminUserDossierJson,
+  exportAdminUserDossierPdf,
+  exportColdRecoveryKitPdf,
+  getAccountClosurePreflight,
+  getMemberIpAllowlist,
+  getTravelLockStatus,
+  getWalletPeriodDelta,
+  liftTravelLock,
+  listBlockedDomains,
+  revokeSelectedSessions,
+  simulateWithdrawalGuard,
+  updateMemberIpAllowlist,
+} from "./pass25";
 export async function readJson(request: Request): Promise<unknown> {
   assert(
     request.headers.get("content-type")?.split(";")[0] === "application/json",
@@ -370,6 +389,36 @@ export async function handleApi(request: NextRequest, path: string[]) {
       if (path[0] === "admin") {
         const adminCandidate = await requireUser();
         await assertAdminIpAllowed(adminCandidate, ip);
+      }
+      if (
+        sessionToken &&
+        [
+          "dashboard",
+          "security",
+          "wallet",
+          "payouts",
+          "disputes",
+          "evidence",
+          "analytics",
+          "advertiser",
+          "creator",
+          "promote",
+          "opportunities",
+          "campaigns",
+          "invitations",
+          "ugc",
+          "workspaces",
+          "quests",
+          "notifications",
+          "directory",
+          "admin",
+        ].includes(path[0] ?? "") &&
+        !route.startsWith("security/emergency-lock/")
+      ) {
+        const memberCandidate = await getCurrentUser();
+        if (memberCandidate) {
+          await assertMemberIpAllowed(memberCandidate, ip);
+        }
       }
       if (route === "health") return response({ status: "ok", service: "ruvora" }, requestId);
       if (route === "ready") {
@@ -707,8 +756,13 @@ export async function handleApi(request: NextRequest, path: string[]) {
           },
           requestId,
         );
-      if (route === "security/activity")
-        return response(await listPersonalSecurityActivity(await requireUser()), requestId);
+      if (route === "security/activity") {
+        const highRiskOnly = request.nextUrl.searchParams.get("severity") === "HIGH";
+        return response(
+          await listPersonalSecurityActivity(await requireUser(), { highRiskOnly }),
+          requestId,
+        );
+      }
       if (route === "security/activity/export") {
         await limitRate("sec-export-ip", ip, 20, 60);
         const rawFmt = request.nextUrl.searchParams.get("format");
@@ -1063,6 +1117,111 @@ export async function handleApi(request: NextRequest, path: string[]) {
         const adminUser = await requireUser();
         return response(await listActiveStaffSessions(adminUser, sessionToken), requestId);
       }
+      if (route === "security/travel-lock")
+        return response(await getTravelLockStatus(await requireUser()), requestId);
+      if (route === "security/ip-allowlist")
+        return response(await getMemberIpAllowlist(await requireUser(), ip), requestId);
+      if (route === "security/closure-check")
+        return response(await getAccountClosurePreflight(await requireUser()), requestId);
+      if (route === "security/recovery-kit.pdf") {
+        const actor = await requireUser();
+        const pdf = await exportColdRecoveryKitPdf(actor);
+        return new NextResponse(new Uint8Array(pdf.buffer), {
+          status: 200,
+          headers: {
+            "content-type": "application/pdf",
+            "content-disposition": `attachment; filename="${pdf.filename}"`,
+            "cache-control": "private, no-store",
+            pragma: "no-cache",
+            "x-content-type-options": "nosniff",
+            "x-content-sha256": pdf.sha256,
+            "x-ruvora-watermark": pdf.watermarkCode,
+            "x-request-id": requestId,
+          },
+        });
+      }
+      if (route === "wallet/period-delta")
+        return response(await getWalletPeriodDelta(await requireUser()), requestId);
+      if (route === "admin/blocked-domains") {
+        const adminUser = await requireUser();
+        if (!isDevelopment()) await requireAdminMfaSession(adminUser, sessionToken);
+        return response({ items: await listBlockedDomains(adminUser) }, requestId);
+      }
+      if (route === "admin/backup-attestation.json") {
+        const adminUser = await requireUser();
+        const att = await exportAdminBackupAttestationJson(adminUser, sessionToken);
+        const download = request.nextUrl.searchParams.get("download") === "1";
+        return new NextResponse(JSON.stringify(att.envelope, null, 2), {
+          status: 200,
+          headers: {
+            "content-type": "application/json; charset=utf-8",
+            "cache-control": "private, no-store",
+            pragma: "no-cache",
+            "x-content-type-options": "nosniff",
+            "x-canonical-payload-sha256": att.canonicalPayloadSha256,
+            "x-ruvora-signature-ed25519": att.signatureEd25519,
+            "x-ruvora-key-id": att.ed25519KeyId,
+            "x-ruvora-watermark": att.watermarkCode,
+            "x-request-id": requestId,
+            ...(download
+              ? {
+                  "content-disposition": `attachment; filename="ruvora-backup-attestation-${att.envelope.payload.generatedAt.slice(0, 10)}.json"`,
+                }
+              : {}),
+          },
+        });
+      }
+      if (
+        path[0] === "admin" &&
+        path[1] === "users" &&
+        path.length === 4 &&
+        path[3] === "dossier.json"
+      ) {
+        const adminUser = await requireUser();
+        const dossier = await exportAdminUserDossierJson(adminUser, sessionToken, path[2]!);
+        const download = request.nextUrl.searchParams.get("download") === "1";
+        return new NextResponse(JSON.stringify(dossier.envelope, null, 2), {
+          status: 200,
+          headers: {
+            "content-type": "application/json; charset=utf-8",
+            "cache-control": "private, no-store",
+            pragma: "no-cache",
+            "x-content-type-options": "nosniff",
+            "x-canonical-payload-sha256": dossier.canonicalPayloadSha256,
+            "x-ruvora-signature-ed25519": dossier.signatureEd25519,
+            "x-ruvora-key-id": dossier.ed25519KeyId,
+            "x-ruvora-watermark": dossier.watermarkCode,
+            "x-request-id": requestId,
+            ...(download
+              ? {
+                  "content-disposition": `attachment; filename="ruvora-dossier-${dossier.envelope.payload.account.handle || dossier.envelope.payload.account.id.slice(0, 10)}.json"`,
+                }
+              : {}),
+          },
+        });
+      }
+      if (
+        path[0] === "admin" &&
+        path[1] === "users" &&
+        path.length === 4 &&
+        path[3] === "dossier.pdf"
+      ) {
+        const adminUser = await requireUser();
+        const pdf = await exportAdminUserDossierPdf(adminUser, sessionToken, path[2]!);
+        return new NextResponse(new Uint8Array(pdf.buffer), {
+          status: 200,
+          headers: {
+            "content-type": "application/pdf",
+            "content-disposition": `attachment; filename="${pdf.filename}"`,
+            "cache-control": "private, no-store",
+            pragma: "no-cache",
+            "x-content-type-options": "nosniff",
+            "x-content-sha256": pdf.sha256,
+            "x-ruvora-watermark": pdf.watermarkCode,
+            "x-request-id": requestId,
+          },
+        });
+      }
       if (route === "security/mailbox")
         return response(await developmentMailbox(await requireUser()), requestId);
       if (route === "admin/approvals") {
@@ -1080,8 +1239,18 @@ export async function handleApi(request: NextRequest, path: string[]) {
 
       if (route === "analytics/creator")
         return response(await getCreatorAnalytics(await requireUser()), requestId);
-      if (route === "analytics/advertiser")
-        return response(await getAdvertiserAnalytics(await requireUser(), workspaceId), requestId);
+      if (route === "analytics/advertiser") {
+        const daysParam = request.nextUrl.searchParams.get("days");
+        const daysNum = daysParam ? Number.parseInt(daysParam, 10) : undefined;
+        return response(
+          await getAdvertiserAnalytics(
+            await requireUser(),
+            workspaceId,
+            daysNum === 7 || daysNum === 30 || daysNum === 90 ? daysNum : undefined,
+          ),
+          requestId,
+        );
+      }
       if (route === "advertiser/analytics/cohorts") {
         return response(
           await getAdvertiserCohortsAnalytics(await requireUser(), workspaceId),
@@ -1557,6 +1726,7 @@ export async function handleApi(request: NextRequest, path: string[]) {
         return output;
       }
       const user = await requireUser();
+      await assertMemberIpAllowed(user, ip);
       if (path[0] === "admin") {
         await assertAdminIpAllowed(user, ip);
       }
@@ -1934,6 +2104,18 @@ export async function handleApi(request: NextRequest, path: string[]) {
         return response(await updateSessionIdleTimeout(user, input), requestId);
       if (route === "security/mfa/drill")
         return response(await runMfaReadinessDrill(user, input), requestId);
+      if (route === "security/travel-lock")
+        return response(await activateTravelLock(user, input), requestId);
+      if (route === "security/travel-lock/lift")
+        return response(await liftTravelLock(user, sessionToken, input), requestId);
+      if (route === "security/ip-allowlist")
+        return response(await updateMemberIpAllowlist(user, input, ip), requestId);
+      if (route === "security/sessions/revoke-selected")
+        return response(await revokeSelectedSessions(user, sessionToken, input), requestId);
+      if (route === "wallet/guard/simulate" || route === "wallet/withdrawal-guard/simulate")
+        return response(await simulateWithdrawalGuard(user, input), requestId);
+      if (route === "admin/blocked-domains")
+        return response(await addBlockedDomain(user, sessionToken, input), requestId, 201);
       if (route === "tools/url-preflight")
         return response(await evaluateUrlPreflightRequest(user, input), requestId);
       if (path[0] === "opportunities" && path[1] === "mute" && path.length === 3)
@@ -2058,6 +2240,7 @@ export async function handleApi(request: NextRequest, path: string[]) {
       assertOrigin(request);
       const input = await readJson(request);
       const user = await requireUser();
+      await assertMemberIpAllowed(user, ip);
       if (path[0] === "admin") {
         await assertAdminIpAllowed(user, ip);
       }
@@ -2067,6 +2250,7 @@ export async function handleApi(request: NextRequest, path: string[]) {
     if (request.method === "DELETE") {
       assertOrigin(request);
       const user = await requireUser();
+      await assertMemberIpAllowed(user, ip);
       if (path[0] === "admin") {
         await assertAdminIpAllowed(user, ip);
       }
@@ -2074,6 +2258,8 @@ export async function handleApi(request: NextRequest, path: string[]) {
         return response(await revokeTrustedDevice(user, path[2]!), requestId);
       if (path[0] === "opportunities" && path[1] === "mute" && path.length === 3)
         return response(await unmuteCampaignForUser(user, path[2]!), requestId);
+      if (path[0] === "admin" && path[1] === "blocked-domains" && path.length === 3)
+        return response(await deleteBlockedDomain(user, sessionToken, path[2]!), requestId);
     }
     return response(
       { error: { code: "NOT_FOUND", message: "Endpoint not found." }, requestId },

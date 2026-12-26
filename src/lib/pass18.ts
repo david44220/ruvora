@@ -179,6 +179,8 @@ export interface ParsedVerifiableArtifact {
     | "CREATOR_PERFORMANCE_ATTESTATION_V1"
     | "MEMBER_AUDIT_PACK_V1"
     | "TRANSPARENCY_BUNDLE_V1"
+    | "BACKUP_ATTESTATION_V1"
+    | "USER_DOSSIER_360_V1"
     | "VIEW_KEY_PORTFOLIO_V1"
     | "BALANCE_ATTESTATION_V1"
     | "RECEIPTS_BUNDLE_V1"
@@ -690,6 +692,68 @@ export function inspectVerifiableJsonArtifact(rawText: string): ParsedVerifiable
         zeroSumVerified: zeroSumOk,
         environmentLabel: typeof payload.environment === "string" ? payload.environment : null,
         summaryLabel: `Transparency Bundle · Checkpoint #${String(checkpoint?.sequence ?? 0)}`,
+      };
+    }
+
+    if (
+      parsed &&
+      typeof parsed === "object" &&
+      parsed.payload &&
+      typeof parsed.payload === "object" &&
+      (parsed.schema === "ruvora.backup_attestation.v1" ||
+        (parsed.payload as Record<string, unknown>).schema === "ruvora.backup_attestation.v1")
+    ) {
+      const payload = parsed.payload as Record<string, unknown>;
+      const embedded =
+        typeof parsed.canonicalPayloadSha256 === "string"
+          ? normalizeSha256Hex(parsed.canonicalPayloadSha256)
+          : null;
+      const zeroSumOk = Boolean(
+        payload.ledgerBalanced === true &&
+        payload.ledgerNetSumMinor === "0" &&
+        payload.ledgerUnbalancedTransactions === 0 &&
+        payload.zeroPiiGuarantee === true,
+      );
+      return {
+        kind: "BACKUP_ATTESTATION_V1",
+        canonicalTextToHash: canonicalizeJson(payload),
+        embeddedSha256: embedded,
+        ed25519Signature,
+        zeroSumVerified: zeroSumOk,
+        environmentLabel: typeof payload.environment === "string" ? payload.environment : null,
+        summaryLabel: `Backup & Schema Attestation · ${String(payload.prismaMigrationsCount ?? 0)} migrations`,
+      };
+    }
+
+    if (
+      parsed &&
+      typeof parsed === "object" &&
+      parsed.payload &&
+      typeof parsed.payload === "object" &&
+      (parsed.schema === "ruvora.user_dossier_360.v1" ||
+        (parsed.payload as Record<string, unknown>).schema === "ruvora.user_dossier_360.v1")
+    ) {
+      const payload = parsed.payload as Record<string, unknown>;
+      const embedded =
+        typeof parsed.canonicalPayloadSha256 === "string"
+          ? normalizeSha256Hex(parsed.canonicalPayloadSha256)
+          : null;
+      const acc =
+        payload.account && typeof payload.account === "object"
+          ? (payload.account as Record<string, unknown>)
+          : null;
+      const handle =
+        acc && typeof acc.handle === "string" && acc.handle
+          ? `@${acc.handle}`
+          : String(acc?.id ?? "user");
+      return {
+        kind: "USER_DOSSIER_360_V1",
+        canonicalTextToHash: canonicalizeJson(payload),
+        embeddedSha256: embedded,
+        ed25519Signature,
+        zeroSumVerified: null,
+        environmentLabel: typeof payload.environment === "string" ? payload.environment : null,
+        summaryLabel: `Staff User 360° Dossier · ${handle}`,
       };
     }
 

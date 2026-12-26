@@ -238,6 +238,8 @@ const THREAT_RADAR_ACTIONS = [
   CIRCUIT_BREAKER_BLOCKED_ACTION,
   "CANARY_HONEYTOKEN_TRIPPED",
   "ADMIN_IP_BLOCKED",
+  "WITHDRAWAL_STRUCTURING_BLOCKED",
+  "MEMBER_IP_BLOCKED",
 ] as const;
 
 export async function getAdminThreatRadar(admin: User, rawWindow?: string) {
@@ -281,6 +283,8 @@ export async function getAdminThreatRadar(admin: User, rawWindow?: string) {
       circuitBreakerBlockedCount: byAction.get(CIRCUIT_BREAKER_BLOCKED_ACTION) ?? 0,
       canaryHoneypotTrips: byAction.get("CANARY_HONEYTOKEN_TRIPPED") ?? 0,
       adminIpBlocks: byAction.get("ADMIN_IP_BLOCKED") ?? 0,
+      withdrawalStructuringBlocks: byAction.get("WITHDRAWAL_STRUCTURING_BLOCKED") ?? 0,
+      memberIpBlocks: byAction.get("MEMBER_IP_BLOCKED") ?? 0,
     },
     circuitBreaker.active,
   );

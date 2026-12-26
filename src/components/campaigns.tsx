@@ -48,6 +48,7 @@ import {
   type CampaignPreflightCardInput,
 } from "./pass23-security-pol-ux";
 import { UrlPreflightCheckerWidget } from "./pass24-security-audit-ux";
+import { FilterResetChip, UnsavedChangesPill } from "./pass25-clarity-ux";
 
 const AdvertiserCampaignsTab = dynamic(
   () => import("./advertiser/AdvertiserCampaignsTab").then((m) => m.AdvertiserCampaignsTab),
@@ -115,6 +116,7 @@ export function CampaignForm({
     () => initialPersonalTemplate?.targetPlatforms ?? [],
   );
   const [estimate, setEstimate] = useState<AudienceEstimate | null>(null);
+  const [formDirty, setFormDirty] = useState(false);
   const [preflightInput, setPreflightInput] = useState<CampaignPreflightCardInput>(() => {
     const bMinor = Number(
       whatIfPreset?.budgetMinor || initialPersonalTemplate?.suggestedBudgetMinor || 0,
@@ -145,6 +147,7 @@ export function CampaignForm({
   const wsQuery = workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : "";
 
   function syncPreflightFromForm() {
+    setFormDirty(true);
     const form = formRef.current;
     if (!form) return;
     const f = new FormData(form);
@@ -473,7 +476,10 @@ export function CampaignForm({
         }),
       t("campaignCreated"),
     );
-    if (result) onCreated();
+    if (result) {
+      setFormDirty(false);
+      onCreated();
+    }
   }
 
   return (
@@ -973,6 +979,7 @@ export function CampaignForm({
                 {t("p16CampNextStep")}
               </button>
             )}
+            <UnsavedChangesPill dirty={formDirty} testId="campaign-form-unsaved-pill" />
           </div>
           <button className="button" disabled={action.busy}>
             {t(action.busy ? "working" : "submitDraft")}
@@ -1774,6 +1781,25 @@ export function OpportunitiesScreen({ preferredCampaignId }: { preferredCampaign
     return true;
   });
 
+  const oppActiveFiltersCount =
+    (searchQuery.trim() ? 1 : 0) +
+    (objective ? 1 : 0) +
+    (deliveryMode ? 1 : 0) +
+    (category.trim() ? 1 : 0) +
+    (savedOnly ? 1 : 0) +
+    (quickFilter !== "all" ? 1 : 0) +
+    (sortBy !== "SMART_MATCH" ? 1 : 0);
+
+  function resetOppFilters() {
+    setSearchQuery("");
+    setObjective("");
+    setDeliveryMode("");
+    setCategory("");
+    setSavedOnly(false);
+    setQuickFilter("all");
+    setSortBy("SMART_MATCH");
+  }
+
   return (
     <>
       <PageTitle title={t("opportunities")} description={t("activityDisclaimer")} />
@@ -1865,6 +1891,11 @@ export function OpportunitiesScreen({ preferredCampaignId }: { preferredCampaign
             <span className="p24-count-chip" data-testid="opp-visible-count">
               {eligible.length} {t("p24OfferCountSuffix")}
             </span>
+            <FilterResetChip
+              count={oppActiveFiltersCount}
+              onReset={resetOppFilters}
+              testId="opp-filter-reset-chip"
+            />
           </div>
 
           <div className="panel discovery-filters opportunities-filter-grid">

@@ -198,7 +198,15 @@ export async function redeemPasswordReset(input: unknown) {
       where: { userId: user.id, purpose: "RESET_PASSWORD", consumedAt: null },
       data: { consumedAt: now },
     });
-    await tx.user.update({ where: { id: user.id }, data: { passwordHash } });
+    const hadMemberIpAllowlist =
+      Array.isArray(user.memberAllowedCidrs) && user.memberAllowedCidrs.length > 0;
+    await tx.user.update({
+      where: { id: user.id },
+      data: { passwordHash },
+    });
+    if (hadMemberIpAllowlist) {
+      await tx.$executeRaw`UPDATE "User" SET "memberAllowedCidrs" = NULL WHERE "id" = ${user.id}`;
+    }
     await recordPasswordHistory(tx, user.id, value.password);
     await tx.session.deleteMany({ where: { userId: user.id } });
     await queueSecurityMail(tx, user, "PASSWORD_CHANGED", { url: appUrl("/login") });
@@ -207,7 +215,7 @@ export async function redeemPasswordReset(input: unknown) {
         actorId: user.id,
         action: "PASSWORD_RESET_SESSIONS_REVOKED",
         targetId: user.id,
-        details: {},
+        details: { memberIpAllowlistCleared: hadMemberIpAllowlist },
       },
     });
     return { ok: true, signInRequired: true };

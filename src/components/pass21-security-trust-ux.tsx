@@ -248,6 +248,18 @@ export function AdminZeroTrustThreatRadarCard({
       count: summary?.adminIpBlocks ?? 0,
       query: "ADMIN_IP_BLOCKED",
     },
+    {
+      key: "structuring",
+      label: t("p25RadarStructuringLabel"),
+      count: summary?.withdrawalStructuringBlocks ?? 0,
+      query: "WITHDRAWAL_STRUCTURING_BLOCKED",
+    },
+    {
+      key: "memberIp",
+      label: t("p25RadarMemberIpLabel"),
+      count: summary?.memberIpBlocks ?? 0,
+      query: "MEMBER_IP_BLOCKED",
+    },
   ];
 
   return (

@@ -33,6 +33,7 @@ export const withdrawalGuardInputSchema = z
   .object({
     paused: z.boolean(),
     dailyLimitMinor: z.string().trim().regex(/^\d+$/).nullable().optional(),
+    maxSingleMinor: z.string().trim().regex(/^\d+$/).nullable().optional(),
     blockedStartHourUtc: z.number().int().min(0).max(23).nullable().optional(),
     blockedEndHourUtc: z.number().int().min(0).max(23).nullable().optional(),
     allowlistOnly: z.boolean(),
@@ -58,6 +59,16 @@ export const withdrawalGuardInputSchema = z
         });
       }
     }
+    if (val.maxSingleMinor !== null && val.maxSingleMinor !== undefined) {
+      const single = BigInt(val.maxSingleMinor);
+      if (single < 500n || single > 5_000_000n) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Single-withdrawal cap must be between €5.00 (500) and €50,000.00 (5000000).",
+          path: ["maxSingleMinor"],
+        });
+      }
+    }
   });
 
 export const savedDestinationCreateSchema = z
@@ -65,6 +76,7 @@ export const savedDestinationCreateSchema = z
     label: z.string().trim().min(3).max(80),
     account: z.string().trim().min(8).max(160),
     currentPassword: z.string().min(12).max(128),
+    confirmLast4: z.string().trim().min(4).max(4).optional(),
   })
   .strict();
 
@@ -84,6 +96,7 @@ export const watchOnlyViewKeyCreateSchema = z
 export interface NormalizedWithdrawalGuard {
   paused: boolean;
   dailyLimitMinor: bigint | null;
+  maxSingleMinor?: bigint | null;
   blockedStartHourUtc: number | null;
   blockedEndHourUtc: number | null;
   allowlistOnly: boolean;
@@ -92,12 +105,14 @@ export interface NormalizedWithdrawalGuard {
 export interface WithdrawalGuardView {
   paused: boolean;
   dailyLimitMinor: string | null;
+  maxSingleMinor?: string | null;
   blockedStartHourUtc: number | null;
   blockedEndHourUtc: number | null;
   allowlistOnly: boolean;
   pendingRelaxation: {
     paused: boolean;
     dailyLimitMinor: string | null;
+    maxSingleMinor?: string | null;
     blockedStartHourUtc: number | null;
     blockedEndHourUtc: number | null;
     allowlistOnly: boolean;
@@ -168,6 +183,12 @@ export function isGuardRelaxation(
     if (next.dailyLimitMinor === null) return true;
     if (next.dailyLimitMinor > current.dailyLimitMinor) return true;
   }
+  const curSingle = current.maxSingleMinor ?? null;
+  const nextSingle = next.maxSingleMinor ?? null;
+  if (curSingle !== null) {
+    if (nextSingle === null) return true;
+    if (nextSingle > curSingle) return true;
+  }
   if (current.blockedStartHourUtc !== null && current.blockedEndHourUtc !== null) {
     if (next.blockedStartHourUtc === null || next.blockedEndHourUtc === null) return true;
     for (let h = 0; h < 24; h++) {
@@ -190,6 +211,7 @@ export function isGuardRelaxation(
 export type WithdrawalGuardBlockReason =
   | "PAUSED"
   | "OVERNIGHT_WINDOW"
+  | "SINGLE_LIMIT_EXCEEDED"
   | "DAILY_LIMIT_EXCEEDED"
   | "DESTINATION_NOT_ALLOWLISTED"
   | "DESTINATION_QUARANTINED";
@@ -216,6 +238,14 @@ export function evaluateWithdrawalGuardForPayout(
       allowed: false,
       reason: "OVERNIGHT_WINDOW",
       detail: `Withdrawals are blocked during your configured UTC quiet window (${guard.blockedStartHourUtc}:00–${guard.blockedEndHourUtc}:00 UTC).`,
+    };
+  }
+  const maxSingle = guard.maxSingleMinor ?? null;
+  if (maxSingle !== null && ctx.amountMinor > maxSingle) {
+    return {
+      allowed: false,
+      reason: "SINGLE_LIMIT_EXCEEDED",
+      detail: `Requested payout exceeds your per-transaction single withdrawal cap (${(Number(maxSingle) / 100).toFixed(2)} EUR).`,
     };
   }
   if (guard.dailyLimitMinor !== null) {

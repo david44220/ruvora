@@ -26,6 +26,7 @@ import { useLocale } from "@/i18n/provider";
 import type { MessageKey } from "@/i18n/messages";
 import { minorMoney, ruNumber } from "@/lib/api";
 import { verifyEd25519SignatureWebCrypto, type Ed25519VerifyStatus } from "@/lib/pass21";
+import { OfflineBatchAndRollbackVerifier } from "./pass25-security-audit-ux";
 import {
   buildVerifyReceiptPermalink,
   parseVerifyReceiptFragment,
@@ -789,6 +790,7 @@ export function OfflineSha256VerifierCard() {
           </div>
         )}
       </div>
+      <OfflineBatchAndRollbackVerifier />
     </section>
   );
 }

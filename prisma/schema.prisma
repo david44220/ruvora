@@ -192,6 +192,10 @@ model User {
   passkeyOnlyLogin             Boolean              @default(false)
   sessionIdleTimeoutMinutes    Int                  @default(10080)
   mfaLastDrillAt               DateTime?
+  travelLockUntil              DateTime?
+  travelLockReason             String?
+  travelLockLiftAt             DateTime?
+  memberAllowedCidrs           Json?
   passwordHistories            PasswordHistory[]
   withdrawalGuard              WithdrawalGuard?
   savedPayoutDestinations      SavedPayoutDestination[]
@@ -201,6 +205,7 @@ model User {
   deviceStepUpChallenges       DeviceStepUpChallenge[]
   emergencyActionTokens        EmergencyActionToken[]
   mutedCampaigns               MutedCampaign[]
+  createdBlockedDomains        BlockedDomain[]      @relation("BlockedDomainCreator")
 }
 
 model Session {
@@ -1382,6 +1387,7 @@ model WithdrawalGuard {
   userId              String    @id
   paused              Boolean   @default(false)
   dailyLimitMinor     BigInt?
+  maxSingleMinor      BigInt?
   blockedStartHourUtc Int?
   blockedEndHourUtc   Int?
   allowlistOnly       Boolean   @default(false)
@@ -1513,6 +1519,17 @@ model MutedCampaign {
   @@unique([userId, campaignId])
   @@index([userId, createdAt])
   @@index([campaignId])
+}
+
+model BlockedDomain {
+  id          String   @id @default(cuid())
+  domain      String   @unique
+  reason      String
+  createdById String?
+  createdAt   DateTime @default(now())
+  createdBy   User?    @relation("BlockedDomainCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
 }
 
 

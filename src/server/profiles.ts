@@ -17,6 +17,7 @@ import { publicEvent } from "./events";
 import { listCampaigns } from "./campaigns";
 import { userAvatarUrl } from "./avatars";
 import { safeUrl } from "./validation";
+import { assertUrlNotBlockedOrHomoglyph } from "./security/pass25-primitives";
 import {
   creatorServiceOfferSchema,
   isSpotlightActive,
@@ -138,6 +139,12 @@ const profileSchema = z
   .strict();
 export async function saveProfile(user: User, input: unknown) {
   const value = profileSchema.parse(input);
+  for (const social of value.socials) {
+    await assertUrlNotBlockedOrHomoglyph(social.url, user.id);
+  }
+  for (const link of value.links) {
+    await assertUrlNotBlockedOrHomoglyph(link.url, user.id);
+  }
   return atomic(async (tx) => {
     const conflict = await tx.user.findUnique({ where: { handle: value.handle } });
     assert(

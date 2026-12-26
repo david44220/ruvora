@@ -43,6 +43,8 @@ import {
   type WatchOnlyViewKeyItem,
   type WithdrawalGuardView,
 } from "@/lib/pass22";
+import { UnsavedChangesPill } from "./pass25-clarity-ux";
+import { WithdrawalGuardSimulatorCard } from "./pass25-security-audit-ux";
 import type { CockpitSummary } from "@/lib/types";
 import { OfflineSha256VerifierCard } from "./pass18-clarity-crypto";
 import { SecurePasswordInput } from "./pass20-security-status-ux";
@@ -558,12 +560,14 @@ export function WithdrawalGuardAndDestinationsPanel() {
   const [pausedDraft, setPausedDraft] = useState<boolean | null>(null);
   const [allowlistDraft, setAllowlistDraft] = useState<boolean | null>(null);
   const [dailyEurDraft, setDailyEurDraft] = useState<string | null>(null);
+  const [maxSingleEurDraft, setMaxSingleEurDraft] = useState<string | null>(null);
   const [startHourDraft, setStartHourDraft] = useState<string | null>(null);
   const [endHourDraft, setEndHourDraft] = useState<string | null>(null);
 
   // Destination form state
   const [destLabel, setDestLabel] = useState("");
   const [destAccount, setDestAccount] = useState("");
+  const [destConfirmLast4, setDestConfirmLast4] = useState("");
   const [destPassword, setDestPassword] = useState("");
 
   const g = state.data?.guard;
@@ -571,6 +575,8 @@ export function WithdrawalGuardAndDestinationsPanel() {
   const allowlistOnly = allowlistDraft ?? Boolean(g?.allowlistOnly);
   const dailyEur =
     dailyEurDraft ?? (g?.dailyLimitMinor ? (Number(g.dailyLimitMinor) / 100).toFixed(2) : "");
+  const maxSingleEur =
+    maxSingleEurDraft ?? (g?.maxSingleMinor ? (Number(g.maxSingleMinor) / 100).toFixed(2) : "");
   const startHour =
     startHourDraft ??
     (g?.blockedStartHourUtc !== null && g?.blockedStartHourUtc !== undefined
@@ -581,6 +587,13 @@ export function WithdrawalGuardAndDestinationsPanel() {
     (g?.blockedEndHourUtc !== null && g?.blockedEndHourUtc !== undefined
       ? String(g.blockedEndHourUtc)
       : "");
+  const guardDirty =
+    pausedDraft !== null ||
+    allowlistDraft !== null ||
+    dailyEurDraft !== null ||
+    maxSingleEurDraft !== null ||
+    startHourDraft !== null ||
+    endHourDraft !== null;
 
   async function saveGuard(e: FormEvent) {
     e.preventDefault();
@@ -588,6 +601,11 @@ export function WithdrawalGuardAndDestinationsPanel() {
     const dailyLimitMinor =
       cleanedDaily.length > 0 && Number.isFinite(Number(cleanedDaily))
         ? String(Math.max(100, Math.round(Number(cleanedDaily) * 100)))
+        : null;
+    const cleanedMaxSingle = maxSingleEur.trim().replace(",", ".");
+    const maxSingleMinor =
+      cleanedMaxSingle.length > 0 && Number.isFinite(Number(cleanedMaxSingle))
+        ? String(Math.max(100, Math.round(Number(cleanedMaxSingle) * 100)))
         : null;
     const blockedStartHourUtc = startHour !== "" ? Number.parseInt(startHour, 10) : null;
     const blockedEndHourUtc = endHour !== "" ? Number.parseInt(endHour, 10) : null;
@@ -598,6 +616,7 @@ export function WithdrawalGuardAndDestinationsPanel() {
           paused,
           allowlistOnly,
           dailyLimitMinor,
+          maxSingleMinor,
           blockedStartHourUtc,
           blockedEndHourUtc,
         }),
@@ -607,6 +626,7 @@ export function WithdrawalGuardAndDestinationsPanel() {
       setPausedDraft(null);
       setAllowlistDraft(null);
       setDailyEurDraft(null);
+      setMaxSingleEurDraft(null);
       setStartHourDraft(null);
       setEndHourDraft(null);
       await state.reload();
@@ -631,12 +651,14 @@ export function WithdrawalGuardAndDestinationsPanel() {
           label: destLabel.trim(),
           account: destAccount.trim(),
           currentPassword: destPassword,
+          ...(destConfirmLast4.trim() ? { confirmLast4: destConfirmLast4.trim() } : {}),
         }),
       t("p22DestAddedMsg"),
     );
     if (res) {
       setDestLabel("");
       setDestAccount("");
+      setDestConfirmLast4("");
       setDestPassword("");
       await state.reload();
     }
@@ -666,14 +688,17 @@ export function WithdrawalGuardAndDestinationsPanel() {
             <p className="panel-description">{t("p22GuardDesc")}</p>
           </div>
           <span
-            className={`pill-tag ${paused ? "report-status-revoked" : allowlistOnly || g?.dailyLimitMinor ? "report-status-active" : ""}`}
+            className={`pill-tag ${paused ? "report-status-revoked" : allowlistOnly || g?.dailyLimitMinor || g?.maxSingleMinor ? "report-status-active" : ""}`}
             data-testid="withdrawal-guard-status-pill"
           >
             <Shield size={13} aria-hidden="true" />
             {t(
               paused
                 ? "p22GuardStatusPaused"
-                : allowlistOnly || g?.dailyLimitMinor || g?.blockedStartHourUtc !== null
+                : allowlistOnly ||
+                    g?.dailyLimitMinor ||
+                    g?.maxSingleMinor ||
+                    g?.blockedStartHourUtc !== null
                   ? "p22GuardStatusProtected"
                   : "p22GuardStatusStandard",
             )}
@@ -735,7 +760,19 @@ export function WithdrawalGuardAndDestinationsPanel() {
               data-testid="guard-daily-limit-input"
             />
           </label>
-          <div className="grid-2">
+          <label className="field">
+            <span>{t("p25GuardMaxSingleLabel")}</span>
+            <input
+              type="number"
+              min="1"
+              step="0.01"
+              value={maxSingleEur}
+              onChange={(e) => setMaxSingleEurDraft(e.target.value)}
+              placeholder={t("p25GuardMaxSinglePlaceholder")}
+              data-testid="guard-max-single-input"
+            />
+          </label>
+          <div className="grid-2 full-width">
             <label className="field">
               <span>{t("p22GuardBlockStartLabel")}</span>
               <input
@@ -778,6 +815,7 @@ export function WithdrawalGuardAndDestinationsPanel() {
             >
               <Clock size={14} aria-hidden="true" /> {t("p23GuardIcsBtn")}
             </a>
+            <UnsavedChangesPill dirty={guardDirty} testId="guard-unsaved-pill" />
           </div>
           <p className="field-hint full-width" style={{ margin: 0 }}>
             {t("p23GuardIcsHint")}
@@ -785,6 +823,8 @@ export function WithdrawalGuardAndDestinationsPanel() {
         </form>
         {guardAction.notice && <Notice message={guardAction.notice} error={guardAction.failed} />}
       </section>
+
+      <WithdrawalGuardSimulatorCard />
 
       <section className="panel admin-section" data-testid="saved-destinations-panel">
         <div className="panel-header">
@@ -818,6 +858,16 @@ export function WithdrawalGuardAndDestinationsPanel() {
               maxLength={160}
               required
               data-testid="dest-account-input"
+            />
+          </label>
+          <label className="field">
+            <span>{t("p25LookalikeConfirmLabel")}</span>
+            <input
+              value={destConfirmLast4}
+              onChange={(e) => setDestConfirmLast4(e.target.value)}
+              placeholder={t("p25LookalikeConfirmPlaceholder")}
+              maxLength={4}
+              data-testid="dest-confirm-last4-input"
             />
           </label>
           <div className="full-width">

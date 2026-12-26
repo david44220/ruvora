@@ -710,6 +710,46 @@ const errors: Record<string, [string, string]> = {
     "The end date must be on or after the start date.",
     "La date de fin doit être postérieure ou égale à la date de début.",
   ],
+  ACCOUNT_TRAVEL_LOCKED: [
+    "Travel Vault Lock is active. Sensitive mutations are paused in read-only mode until the lock expires or is lifted.",
+    "Le Verrou Voyage est actif. Les actions sensibles sont gelées en lecture seule jusqu'à son expiration ou sa levée.",
+  ],
+  TRAVEL_LOCK_NOT_ACTIVE: [
+    "Travel Vault Lock is not currently active.",
+    "Le Verrou Voyage n’est pas actif actuellement.",
+  ],
+  TRAVEL_LOCK_STRONG_LIFT_REQUIRED: [
+    "Immediate lift requires both fresh TOTP MFA and a verified FIDO2 Passkey within 15 minutes, or use the 12-hour lift.",
+    "La levée immédiate exige MFA TOTP récent ET Passkey FIDO2 vérifiée (< 15 min), ou utilisez la levée planifiée sous 12 h.",
+  ],
+  MEMBER_CIDR_SELF_LOCKOUT: [
+    "Your current IP address must be included in your allowlist to avoid locking yourself out.",
+    "Votre adresse IP actuelle doit figurer dans la liste pour éviter tout auto-blocage.",
+  ],
+  MEMBER_IP_NOT_ALLOWED: [
+    "This network address is not permitted by your personal IP/CIDR allowlist.",
+    "Cette adresse réseau n’est pas autorisée par votre liste blanche IP/CIDR personnelle.",
+  ],
+  WITHDRAWAL_STRUCTURING_BLOCKED: [
+    "Hourly withdrawal velocity limit reached (max 3 requests per 60 minutes). Please wait before retrying.",
+    "Limite de fréquence des retraits atteinte (3 demandes max par 60 min). Patientez avant de réessayer.",
+  ],
+  PAYOUT_LOOKALIKE_CONFIRM_REQUIRED: [
+    "This destination closely resembles one of your saved accounts. Enter its last 4 characters to confirm safely.",
+    "Cette destination ressemble fortement à un compte enregistré. Saisissez ses 4 derniers caractères pour confirmer.",
+  ],
+  SUSPICIOUS_IDN_HOMOGLYPH: [
+    "This URL contains mixed-script IDN homoglyph characters and was rejected for security.",
+    "Cette URL contient des caractères homoglyphes IDN à scripts mélangés et a été bloquée par sécurité.",
+  ],
+  DOMAIN_BLOCKED_BY_POLICY: [
+    "This domain is blocked by platform security policy.",
+    "Ce domaine est bloqué par la politique de sécurité de la plateforme.",
+  ],
+  INVALID_DOMAIN: [
+    "Enter a valid public domain name (for example: domain.example).",
+    "Saisissez un nom de domaine public valide (ex. domaine.example).",
+  ],
 };
 export function errorMessage(code: string, locale: Locale) {
   return (

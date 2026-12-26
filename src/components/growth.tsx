@@ -26,6 +26,12 @@ import type { TimeRangeFilter } from "@/lib/pass15";
 import { channelLabel } from "@/lib/social-channels";
 import { VectorChartSvgExportButton } from "./pass22-security-merkle-ux";
 import { AbSignificanceZTestCard } from "./pass24-security-audit-ux";
+import { TableCompactToggle, useTableCompactMode } from "./pass25-clarity-ux";
+import {
+  ADVERTISER_HORIZON_DAYS,
+  type AdvertiserHorizonDays,
+  type AdvertiserHorizonRunway,
+} from "@/lib/pass25";
 
 type CreatorAnalyticsData = {
   isDemo: boolean;
@@ -78,6 +84,7 @@ type AdvertiserAnalyticsData = {
     cpaMinor?: string | null;
     advertiserRuMicros: string;
   };
+  horizonRunway?: AdvertiserHorizonRunway;
   daily?: { date: string; validatedActions: number; spendMinor: string }[];
   byCountry?: { country: string; validatedActions: number; spendMinor: string }[];
   byPlatform?: { platform: string; validatedActions: number; spendMinor: string }[];
@@ -385,11 +392,14 @@ export function AdvertiserAnalytics({
   onJumpToCampaigns,
 }: { onJumpToCampaigns?: () => void } = {}) {
   const { t, locale } = useLocale();
-  const result = useResource<AdvertiserAnalyticsData>("/analytics/advertiser");
-  if (result.loading) return <Loading />;
+  const [horizonDays, setHorizonDays] = useState<AdvertiserHorizonDays>(30);
+  const { compact: tableCompact } = useTableCompactMode();
+  const result = useResource<AdvertiserAnalyticsData>(`/analytics/advertiser?days=${horizonDays}`);
+  if (result.loading && !result.data) return <Loading />;
   if (!result.data) return <Notice error message={t("unavailable")} />;
   const {
     summary: s,
+    horizonRunway,
     campaigns,
     creators,
     daily = [],
@@ -406,6 +416,7 @@ export function AdvertiserAnalytics({
       <div className="panel-header">
         <h2>{t("p2ByCampaign")}</h2>
         <div className="button-row">
+          <TableCompactToggle testId="adv-analytics-table-compact-toggle" />
           <VectorChartSvgExportButton
             title={t("p2ByCampaign")}
             subtitle={`${s.validatedActions} ${t("p2Validated")} · ${minorMoney(s.netSpendMinor, locale)}`}
@@ -437,6 +448,49 @@ export function AdvertiserAnalytics({
           </a>
         </div>
       </div>
+
+      <div className="p25-horizon-bar" data-testid="adv-horizon-runway-bar">
+        <div className="p25-horizon-pills" role="group" aria-label={t("p25HorizonRunway")}>
+          {ADVERTISER_HORIZON_DAYS.map((d) => (
+            <button
+              key={d}
+              type="button"
+              className={`pill-btn ${horizonDays === d ? "is-active" : ""}`}
+              aria-pressed={horizonDays === d}
+              onClick={() => setHorizonDays(d)}
+              data-testid={`adv-horizon-${d}d`}
+            >
+              {d === 7 ? t("p25Horizon7d") : d === 30 ? t("p25Horizon30d") : t("p25Horizon90d")}
+            </button>
+          ))}
+        </div>
+        {horizonRunway && (
+          <div className="p25-horizon-metrics">
+            <span>
+              {t("p25HorizonBurnRate")}:{" "}
+              <strong data-testid="adv-burn-rate-value">
+                {minorMoney(horizonRunway.burnRateDailyMinor, locale)}
+                {locale === "fr" ? "/j" : "/d"}
+              </strong>
+            </span>
+            <span>
+              {t("p25HorizonEscrow")}:{" "}
+              <strong data-testid="adv-escrow-value">
+                {minorMoney(horizonRunway.remainingEscrowMinor, locale)}
+              </strong>
+            </span>
+            <span>
+              {t("p25HorizonRunway")}:{" "}
+              <strong data-testid="adv-runway-days-value">
+                {horizonRunway.estimatedRunwayDays !== null
+                  ? `${horizonRunway.estimatedRunwayDays} ${t("p25HorizonRunwayDays")}`
+                  : t("p25HorizonRunwayIdle")}
+              </strong>
+            </span>
+          </div>
+        )}
+      </div>
+
       <div className="stats-grid">
         <Stat label={t("p2MediaSpend")} value={minorMoney(s.netSpendMinor, locale)} />
         <Stat label={t("p2Validated")} value={s.validatedActions} />
@@ -626,20 +680,35 @@ export function AdvertiserAnalytics({
         ))}
       </div>
       <div className="panel admin-section">
-        <h3>{t("p2ByOrigin")}</h3>
+        <div className="panel-header">
+          <h3>{t("p2ByOrigin")}</h3>
+        </div>
         {creators.length ? (
-          <div className="allocation-list">
-            {creators.map((c) => (
-              <div key={c.creatorId}>
-                <span>
-                  {c.displayName}
-                  <small>
-                    {c.validatedActions} · {t("p2Validated")}
-                  </small>
-                </span>
-                <strong>{minorMoney(c.spendMinor, locale)}</strong>
-              </div>
-            ))}
+          <div
+            className={`table-scroll table-wrap--sticky ${tableCompact ? "p25-table-compact" : ""}`}
+          >
+            <table className="p21-stacked-table">
+              <thead>
+                <tr>
+                  <th>{t("creators")}</th>
+                  <th className="col-secondary">{t("p2Validated")}</th>
+                  <th>{t("p2MediaSpend")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {creators.map((c) => (
+                  <tr key={c.creatorId}>
+                    <td data-label={t("creators")}>{c.displayName}</td>
+                    <td data-label={t("p2Validated")} className="col-secondary">
+                      {c.validatedActions}
+                    </td>
+                    <td data-label={t("p2MediaSpend")} className="number">
+                      <strong>{minorMoney(c.spendMinor, locale)}</strong>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         ) : (
           <Empty>{t("noRecords")}</Empty>

@@ -21,6 +21,11 @@ import {
 import { Pass22SecurityZeroTrustPanels } from "./pass22-security-merkle-ux";
 import { NewDeviceStepUpAndTrustedDevicesPanel } from "./pass23-security-pol-ux";
 import { PasskeyOnlyLockAndDrillPanel } from "./pass24-security-audit-ux";
+import {
+  AccountClosurePreflightCard,
+  MemberIpAllowlistPanel,
+  TravelVaultLockPanel,
+} from "./pass25-security-audit-ux";
 interface SecurityData {
   development: boolean;
   emailVerified: boolean;
@@ -161,6 +166,7 @@ export function SecurityScreen() {
     }
   }
   const [activityRefresh, setActivityRefresh] = useState(0);
+  const [selectedSessionIds, setSelectedSessionIds] = useState<string[]>([]);
   const otherSessionsCount = state.data
     ? state.data.sessions.filter((s) => s.id !== state.data!.currentSessionId).length
     : 0;
@@ -171,6 +177,29 @@ export function SecurityScreen() {
       otherSessionsCount > 0 ? t("p14SecRevokeOthersDone") : t("p14SecRevokeOthersNone"),
     );
     if (res) {
+      setSelectedSessionIds([]);
+      setActivityRefresh((n) => n + 1);
+      await state.reload();
+    }
+  }
+
+  function toggleSessionSelection(id: string) {
+    setSelectedSessionIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    );
+  }
+
+  async function revokeSelectedQuick() {
+    if (selectedSessionIds.length === 0) return;
+    const res = await action.run(
+      () =>
+        api<{ revokedCount: number }>("/security/sessions/revoke-selected", {
+          sessionIds: selectedSessionIds,
+        }),
+      t("p25SessionRevokedSelectedMsg"),
+    );
+    if (res) {
+      setSelectedSessionIds([]);
       setActivityRefresh((n) => n + 1);
       await state.reload();
     }
@@ -351,15 +380,27 @@ export function SecurityScreen() {
             <section className="panel" data-testid="security-sessions-panel">
               <div className="panel-header" style={{ marginBottom: 10 }}>
                 <h3>{t("p2Sessions")}</h3>
-                <button
-                  type="button"
-                  className="button button-secondary button-small"
-                  disabled={action.busy || otherSessionsCount === 0}
-                  onClick={() => void revokeOthersQuick()}
-                  data-testid="revoke-other-sessions-btn"
-                >
-                  {t("p14SecRevokeOthersBtn")}
-                </button>
+                <div className="button-row">
+                  <button
+                    type="button"
+                    className="button button-secondary button-small"
+                    disabled={action.busy || selectedSessionIds.length === 0}
+                    onClick={() => void revokeSelectedQuick()}
+                    data-testid="revoke-selected-sessions-btn"
+                  >
+                    {t("p25SessionRevokeSelectedBtn")}
+                    {selectedSessionIds.length > 0 ? ` (${selectedSessionIds.length})` : ""}
+                  </button>
+                  <button
+                    type="button"
+                    className="button button-secondary button-small"
+                    disabled={action.busy || otherSessionsCount === 0}
+                    onClick={() => void revokeOthersQuick()}
+                    data-testid="revoke-other-sessions-btn"
+                  >
+                    {t("p14SecRevokeOthersBtn")}
+                  </button>
+                </div>
               </div>
               {state.data.sessions.length > 0 && (
                 <SmartTableToolbar
@@ -391,6 +432,15 @@ export function SecurityScreen() {
                           flexWrap: "wrap",
                         }}
                       >
+                        {!isCurrent && (
+                          <input
+                            type="checkbox"
+                            aria-label={t("p25SessionSelectAria")}
+                            checked={selectedSessionIds.includes(session.id)}
+                            onChange={() => toggleSessionSelection(session.id)}
+                            data-testid={`select-session-${session.id}`}
+                          />
+                        )}
                         {isCurrent ? (
                           <span
                             className="sec-device-current-pill"
@@ -439,6 +489,8 @@ export function SecurityScreen() {
                 </button>
               </form>
             </section>
+            <TravelVaultLockPanel />
+            <MemberIpAllowlistPanel />
             <Pass22SecurityZeroTrustPanels
               section="sessions"
               onSessionsChanged={() => void state.reload()}
@@ -473,7 +525,12 @@ export function SecurityScreen() {
           <EmergencyPanicLockPanel />
         </>
       )}
-      {showSec("passkeys") && <PasskeysAndGdprPanel />}
+      {showSec("passkeys") && (
+        <>
+          <PasskeysAndGdprPanel />
+          <AccountClosurePreflightCard />
+        </>
+      )}
       {showSec("audit") && (
         <>
           <Pass22SecurityZeroTrustPanels section="audit" />

@@ -12,6 +12,13 @@ import { togglePrivacyEyeStore, toggleSidebarCollapsedStore } from "@/lib/pass17
 import { toggleHighContrastPref, toggleLargeFontPref } from "@/lib/pass22";
 import { parseSmartCommandJump, toggleCockpitMode } from "@/lib/pass23";
 import { toggleZenMode } from "@/lib/pass24";
+import {
+  getRecentPages,
+  PALETTE_PREFIXES,
+  recordRecentPage,
+  toggleTableCompact,
+  type RecentPageEntry,
+} from "@/lib/pass25";
 import type { Campaign, DashboardPaletteMeta, User } from "@/lib/types";
 import { useToast } from "./toast";
 
@@ -32,7 +39,13 @@ export function CommandPalette({
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   const [recentIds, setRecentIds] = useState<string[]>(() => readRecentPaletteIds());
+  const [recentPages, setRecentPages] = useState<RecentPageEntry[]>(() => getRecentPages());
   const inputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (!pathname) return;
+    recordRecentPage(pathname, pathname);
+  }, [pathname]);
 
   useEffect(() => {
     function onKeyDown(e: globalThis.KeyboardEvent) {
@@ -44,6 +57,7 @@ export function CommandPalette({
             setQuery("");
             setActiveIndex(0);
             setRecentIds(readRecentPaletteIds());
+            setRecentPages(getRecentPages());
           }
           return next;
         });
@@ -701,11 +715,105 @@ export function CommandPalette({
       });
     }
 
+    // Pass 25: Travel Vault Lock, Recovery Kit PDF, Closure Check, Guard Sim, Batch Verifier, Blocked Domains, Compact Columns
+    list.push(
+      {
+        id: "p25-travel-lock",
+        section: "nav",
+        label: t("p25CmdkTravelLock"),
+        subtitle: "/app/security?tab=sessions",
+        href: "/app/security?tab=sessions",
+        prefixes: ["@sec"],
+        keywords: ["travel", "voyage", "lock", "verrou", "ip", "cidr", "allowlist", "security"],
+      },
+      {
+        id: "p25-recovery-kit-pdf",
+        section: "action",
+        label: t("p25CmdkRecoveryKit"),
+        subtitle: "/api/security/recovery-kit.pdf",
+        href: "/api/security/recovery-kit.pdf",
+        actionId: "DOWNLOAD_MONTHLY_ZIP",
+        prefixes: ["@sec"],
+        keywords: ["recovery", "kit", "pdf", "cold", "froid", "backup", "zero-secret"],
+      },
+      {
+        id: "p25-closure-check",
+        section: "nav",
+        label: t("p25CmdkClosureCheck"),
+        subtitle: "/app/security?tab=passkeys",
+        href: "/app/security?tab=passkeys",
+        prefixes: ["@sec"],
+        keywords: ["closure", "cloture", "gdpr", "rgpd", "preflight", "erasure", "art 17"],
+      },
+      {
+        id: "p25-guard-simulator",
+        section: "nav",
+        label: t("p25CmdkGuardSim"),
+        subtitle: "/app/wallet?tab=payouts",
+        href: "/app/wallet?tab=payouts",
+        prefixes: ["@wallet", "@sec"],
+        keywords: ["guard", "simulate", "simulator", "dry-run", "payout", "retrait", "wallet"],
+      },
+      {
+        id: "p25-batch-rollback-verifier",
+        section: "nav",
+        label: t("p25CmdkBatchVerify"),
+        subtitle: "/verify-receipt",
+        href: "/verify-receipt",
+        prefixes: ["@verify"],
+        keywords: [
+          "batch",
+          "rollback",
+          "anti-rollback",
+          "merkle",
+          "checkpoint",
+          "verify",
+          "offline",
+        ],
+      },
+      {
+        id: "p25-toggle-table-compact",
+        section: "action",
+        label: t("p25CmdkToggleCompact"),
+        subtitle: `${t("p25TableCompactLabel")} / ${t("p25TableFullLabel")}`,
+        href: pathname || "/app/wallet",
+        actionId: "TOGGLE_TABLE_COMPACT",
+        prefixes: ["@wallet", "@admin"],
+        keywords: ["compact", "columns", "colonnes", "table", "tableau", "density"],
+      },
+    );
+    if (user.roles.includes("ADMIN")) {
+      list.push({
+        id: "p25-admin-blocked-domains",
+        section: "nav",
+        label: t("p25CmdkBlockedDomains"),
+        subtitle: "/admin?tab=audit",
+        href: "/admin?tab=audit",
+        prefixes: ["@admin", "@sec"],
+        keywords: [
+          "blocked",
+          "domains",
+          "homoglyph",
+          "idn",
+          "backup",
+          "attestation",
+          "dossier",
+          "360",
+          "admin",
+        ],
+      });
+    }
+
     return list;
   }, [user, campaigns, paletteMeta, t, locale, pathname]);
 
   const filtered = useMemo(() => {
     const base = filterPaletteCommands(commands, query);
+    const trimmedLower = query.trim().toLowerCase();
+    const isPrefix = PALETTE_PREFIXES.some(
+      (p) => trimmedLower === p || trimmedLower.startsWith(`${p} `),
+    );
+    if (isPrefix) return base;
     const jump = parseSmartCommandJump(query, user.roles.includes("ADMIN"));
     if (!jump) return base;
     const label =
@@ -728,6 +836,7 @@ export function CommandPalette({
     setQuery("");
     setActiveIndex(0);
     setRecentIds(readRecentPaletteIds());
+    setRecentPages(getRecentPages());
     setOpen(true);
   }
 
@@ -755,6 +864,11 @@ export function CommandPalette({
         // Ignore restricted storage
       }
       showToast(t("p18CmdExecutedToast"), "info");
+      return;
+    }
+    if (cmd.actionId === "TOGGLE_TABLE_COMPACT") {
+      const next = toggleTableCompact();
+      showToast(next ? t("p25TableCompactLabel") : t("p25TableFullLabel"), "info");
       return;
     }
     if (cmd.actionId === "TOGGLE_SIDEBAR") {
@@ -860,13 +974,29 @@ export function CommandPalette({
 
   const grouped = useMemo(() => {
     const sections: { key: string; title: string; items: PaletteCommand[] }[] = [];
-    if (!query.trim() && recentIds.length > 0) {
-      const byId = new Map(commands.map((c) => [c.id, c]));
-      const recentItems = recentIds
-        .map((id) => byId.get(id))
-        .filter((c): c is PaletteCommand => Boolean(c));
-      if (recentItems.length) {
-        sections.push({ key: "recent", title: t("p16CmdSectionRecents"), items: recentItems });
+    if (!query.trim()) {
+      if (recentPages.length > 0) {
+        const recentPageCommands: PaletteCommand[] = recentPages.map((pg, idx) => ({
+          id: `recent-page-${idx}-${pg.href}`,
+          section: "recent",
+          label: pg.label,
+          subtitle: pg.href,
+          href: pg.href,
+        }));
+        sections.push({
+          key: "recent-pages",
+          title: t("p25CmdkRecentSection"),
+          items: recentPageCommands,
+        });
+      }
+      if (recentIds.length > 0) {
+        const byId = new Map(commands.map((c) => [c.id, c]));
+        const recentItems = recentIds
+          .map((id) => byId.get(id))
+          .filter((c): c is PaletteCommand => Boolean(c));
+        if (recentItems.length) {
+          sections.push({ key: "recent", title: t("p16CmdSectionRecents"), items: recentItems });
+        }
       }
     }
     const order: [PaletteCommand["section"], string][] = [
@@ -885,7 +1015,7 @@ export function CommandPalette({
       if (items.length) sections.push({ key: sec, title, items });
     }
     return sections;
-  }, [filtered, t, query, recentIds, commands]);
+  }, [filtered, t, query, recentIds, recentPages, commands]);
 
   return (
     <>
@@ -941,6 +1071,29 @@ export function CommandPalette({
               </button>
             </div>
 
+            <div className="p25-cmdk-prefixes" data-testid="cmdk-prefix-chips">
+              {PALETTE_PREFIXES.map((prefix) => {
+                const isSelected =
+                  query.trim().toLowerCase() === prefix ||
+                  query.trim().toLowerCase().startsWith(`${prefix} `);
+                return (
+                  <button
+                    key={prefix}
+                    type="button"
+                    className={`p25-cmdk-prefix-chip ${isSelected ? "is-active" : ""}`}
+                    onClick={() => {
+                      setQuery(isSelected ? "" : `${prefix} `);
+                      setActiveIndex(0);
+                      inputRef.current?.focus();
+                    }}
+                    data-testid={`cmdk-prefix-${prefix.slice(1)}`}
+                  >
+                    {prefix}
+                  </button>
+                );
+              })}
+            </div>
+
             <div className="cmd-results" role="listbox" aria-label={t("p10CmdTitle")}>
               {filtered.length === 0 ? (
                 <p className="field-hint" style={{ padding: "18px 12px", textAlign: "center" }}>
@@ -960,7 +1113,9 @@ export function CommandPalette({
                           role="option"
                           aria-selected={isActive}
                           className={`cmd-item ${isActive ? "cmd-item-active" : ""}`}
-                          onMouseEnter={() => setActiveIndex(flatIdx)}
+                          onMouseEnter={() => {
+                            if (flatIdx >= 0) setActiveIndex(flatIdx);
+                          }}
                           onClick={() => selectCommand(item)}
                         >
                           <span className="cmd-item-main">

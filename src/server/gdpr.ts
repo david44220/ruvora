@@ -6,6 +6,7 @@ import { atomic, db, jsonValue } from "./db";
 import { assert } from "./errors";
 import { verifyPassword, hashPassword } from "./security/password";
 import { tokenDigest } from "./auth";
+import { assertNotTravelLocked } from "./security/pass25-primitives";
 
 const anonymizeSchema = z
   .object({
@@ -95,6 +96,10 @@ export async function exportUserGdprData(user: User) {
         passkeyOnlyLogin: true,
         sessionIdleTimeoutMinutes: true,
         mfaLastDrillAt: true,
+        travelLockUntil: true,
+        travelLockReason: true,
+        travelLockLiftAt: true,
+        memberAllowedCidrs: true,
         createdAt: true,
       },
     }),
@@ -348,6 +353,7 @@ export async function exportUserGdprData(user: User) {
       select: {
         paused: true,
         dailyLimitMinor: true,
+        maxSingleMinor: true,
         blockedStartHourUtc: true,
         blockedEndHourUtc: true,
         allowlistOnly: true,
@@ -535,6 +541,16 @@ export async function anonymizeUserAccount(
     "Administrator accounts cannot self-anonymize.",
     403,
   );
+  const freshTravel = await db.user.findUniqueOrThrow({
+    where: { id: user.id },
+    select: {
+      id: true,
+      travelLockUntil: true,
+      travelLockReason: true,
+      travelLockLiftAt: true,
+    },
+  });
+  await assertNotTravelLocked(freshTravel, "GDPR_ACCOUNT_ANONYMIZE");
   const value = anonymizeSchema.parse(input);
   assert(
     await verifyPassword(value.password, user.passwordHash),
@@ -649,12 +665,16 @@ export async function anonymizeUserAccount(
         passkeyOnlyLogin: false,
         sessionIdleTimeoutMinutes: 10080,
         mfaLastDrillAt: null,
+        travelLockUntil: null,
+        travelLockReason: null,
+        travelLockLiftAt: null,
         adminAllowedCidrs: jsonValue(null),
+        memberAllowedCidrs: jsonValue(null),
         suspended: true,
         anonymizedAt: new Date(),
       },
     });
-    await tx.$executeRaw`UPDATE "User" SET "adminAllowedCidrs" = NULL WHERE "id" = ${user.id}`;
+    await tx.$executeRaw`UPDATE "User" SET "adminAllowedCidrs" = NULL, "memberAllowedCidrs" = NULL WHERE "id" = ${user.id}`;
 
     await tx.auditLog.create({
       data: {
