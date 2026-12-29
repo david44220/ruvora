@@ -291,6 +291,7 @@ export interface Dashboard {
     payoutsConnected: boolean;
     lastDistributionAt: string | null;
   };
+  safetyBanner?: import("./pass26").OperationalSafetyBannerState;
   rewardUnits: { state: string; category: string; _sum: { amountMicros: string } }[];
   activities: Activity[];
   campaigns: Campaign[];

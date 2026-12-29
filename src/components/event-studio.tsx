@@ -23,6 +23,7 @@ import { PageTitle, Stat } from "./workspace-ui";
 import { Notice, Empty, Loading, Status, Eyebrow } from "./ui";
 import { EventPrizeSimulatorCard } from "./pass13-wallet-events";
 import { EventStandalonePrizeSimulator } from "./pass15-workspace";
+import { EventPreflightReadinessCard } from "./pass26-security-features-ux";
 export interface ManagedEvent extends RuvoraEvent {
   ownerId: string | null;
   sponsorId: string | null;
@@ -93,6 +94,11 @@ function EventCreation({ onCreated }: { onCreated: () => void }) {
   const action = useAction();
   const key = useRef(crypto.randomUUID());
   const [step, setStep] = useState<EventStudioStep>("all");
+  const [titleRaw, setTitleRaw] = useState("");
+  const [descEnRaw, setDescEnRaw] = useState("");
+  const [rulesEnRaw, setRulesEnRaw] = useState<string>(messages.en.eventRuleText);
+  const [startAtRaw, setStartAtRaw] = useState("");
+  const [endAtRaw, setEndAtRaw] = useState("");
   const [prizeRaw, setPrizeRaw] = useState("0");
   const [capRaw, setCapRaw] = useState("500");
   const [tiersRaw, setTiersRaw] = useState("5000,3000,2000");
@@ -201,7 +207,13 @@ function EventCreation({ onCreated }: { onCreated: () => void }) {
           <div className="form-grid">
             <label className="field">
               {t("p2EventTitle")}
-              <input name="title" minLength={3} maxLength={120} required />
+              <input
+                name="title"
+                minLength={3}
+                maxLength={120}
+                required
+                onChange={(e) => setTitleRaw(e.target.value)}
+              />
             </label>
             <label className="field">
               {t("publicLink")}
@@ -215,7 +227,13 @@ function EventCreation({ onCreated }: { onCreated: () => void }) {
             </label>
             <label className="field">
               {t("p2EnglishDescription")}
-              <textarea name="description-en" minLength={10} maxLength={3000} required />
+              <textarea
+                name="description-en"
+                minLength={10}
+                maxLength={3000}
+                required
+                onChange={(e) => setDescEnRaw(e.target.value)}
+              />
             </label>
             <label className="field">
               {t("p2FrenchDescription")}
@@ -229,6 +247,7 @@ function EventCreation({ onCreated }: { onCreated: () => void }) {
                 minLength={10}
                 maxLength={5000}
                 required
+                onChange={(e) => setRulesEnRaw(e.target.value)}
               />
             </label>
             <label className="field">
@@ -252,11 +271,21 @@ function EventCreation({ onCreated }: { onCreated: () => void }) {
           <div className="form-grid">
             <label className="field">
               {t("startDate")}
-              <input name="startAt" type="datetime-local" required />
+              <input
+                name="startAt"
+                type="datetime-local"
+                required
+                onChange={(e) => setStartAtRaw(e.target.value)}
+              />
             </label>
             <label className="field">
               {t("endDate")}
-              <input name="endAt" type="datetime-local" required />
+              <input
+                name="endAt"
+                type="datetime-local"
+                required
+                onChange={(e) => setEndAtRaw(e.target.value)}
+              />
             </label>
             <label className="field">
               {t("p2ParticipantCap")}
@@ -356,6 +385,15 @@ function EventCreation({ onCreated }: { onCreated: () => void }) {
             tierSharesBps={tierNumbers}
           />
         </div>
+        <EventPreflightReadinessCard
+          title={titleRaw}
+          summary={descEnRaw}
+          rulesText={rulesEnRaw}
+          startAt={startAtRaw ? new Date(startAtRaw).toISOString() : ""}
+          endAt={endAtRaw ? new Date(endAtRaw).toISOString() : ""}
+          reserveMinor={prizeRaw}
+          tiersBps={tierNumbers}
+        />
         {action.notice && <Notice message={action.notice} error={action.failed} />}
         <div>
           <button className="button" disabled={action.busy}>

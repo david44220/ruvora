@@ -18,6 +18,7 @@ import {
   FileText,
   Search,
   Bookmark,
+  Download,
   Eye,
   EyeOff,
 } from "lucide-react";
@@ -49,6 +50,7 @@ import {
 } from "./pass23-security-pol-ux";
 import { UrlPreflightCheckerWidget } from "./pass24-security-audit-ux";
 import { FilterResetChip, UnsavedChangesPill } from "./pass25-clarity-ux";
+import { SavedOfferPrivateNoteEditor } from "./pass26-security-features-ux";
 
 const AdvertiserCampaignsTab = dynamic(
   () => import("./advertiser/AdvertiserCampaignsTab").then((m) => m.AdvertiserCampaignsTab),
@@ -1347,10 +1349,18 @@ function Opportunity({
   campaign,
   isMuted = false,
   onToggleMute,
+  isSaved = false,
+  savedNote = "",
+  onToggleSave,
+  onSavedNoteChange,
 }: {
   campaign: Campaign;
   isMuted?: boolean;
   onToggleMute?: () => void;
+  isSaved?: boolean;
+  savedNote?: string;
+  onToggleSave?: () => void;
+  onSavedNoteChange?: (nextNote: string) => void;
 }) {
   const { t, locale } = useLocale();
   const { data, reload } = useDashboard();
@@ -1443,6 +1453,17 @@ function Opportunity({
           )}
         </div>
         <div className="p24-inline-row">
+          {onToggleSave ? (
+            <button
+              type="button"
+              className={`button button-small ${isSaved ? "button-primary" : "button-secondary"}`}
+              aria-pressed={isSaved}
+              onClick={onToggleSave}
+              data-testid={`opp-save-btn-${campaign.id}`}
+            >
+              <Bookmark size={13} />
+            </button>
+          ) : null}
           {onToggleMute ? (
             <button
               type="button"
@@ -1457,6 +1478,13 @@ function Opportunity({
           <Status value={campaign.state} />
         </div>
       </div>
+      {isSaved && (
+        <SavedOfferPrivateNoteEditor
+          campaignId={campaign.id}
+          initialNote={savedNote}
+          onSaved={onSavedNoteChange}
+        />
+      )}
       <h3>{campaign.name}</h3>
       <p className="panel-description">
         {t(`objective${campaign.objective}` as MessageKey) || campaign.objective}
@@ -1721,12 +1749,17 @@ export function OpportunitiesScreen({ preferredCampaignId }: { preferredCampaign
   const [quickFilter, setQuickFilter] = useState<"all" | "ab" | "new" | "muted">("all");
   const [sortBy, setSortBy] = useState<OpportunitySortKey>("SMART_MATCH");
   const [mutedOverride, setMutedOverride] = useState<string[] | null>(null);
+  const [savedIdsOverride, setSavedIdsOverride] = useState<string[] | null>(null);
+  const [savedNotesOverride, setSavedNotesOverride] = useState<Record<string, string>>({});
   const [mountNowMs] = useState(() => Date.now());
 
   const result = useResource<{ campaigns: Campaign[] }>(
     `/campaigns?objective=${encodeURIComponent(objective)}&category=${encodeURIComponent(category)}`,
   );
-  const savedRes = useResource<{ savedIds: string[] }>("/saved-campaigns");
+  const savedRes = useResource<{
+    savedIds: string[];
+    items?: { campaignId: string; privateNote: string }[];
+  }>("/saved-campaigns");
   const mutedRes = useResource<{ mutedIds: string[] }>("/opportunities/muted");
   const invCountRes = useResource<{ items: { id: string; state: string }[] }>("/invitations");
   const ugcCountRes = useResource<{ items: { id: string }[] }>("/ugc?scope=creator");
@@ -1740,7 +1773,14 @@ export function OpportunitiesScreen({ preferredCampaignId }: { preferredCampaign
     }
   }
 
-  const savedSet = new Set(savedRes.data?.savedIds ?? []);
+  const savedIds = savedIdsOverride ?? savedRes.data?.savedIds ?? [];
+  const savedSet = new Set(savedIds);
+  const savedNotesMap = new Map<string, string>(
+    (savedRes.data?.items ?? []).map((item) => [item.campaignId, item.privateNote ?? ""]),
+  );
+  for (const [k, v] of Object.entries(savedNotesOverride)) {
+    savedNotesMap.set(k, v);
+  }
   const mutedIds = mutedOverride ?? mutedRes.data?.mutedIds ?? [];
   const mutedSet = new Set(mutedIds);
   const pendingInvCount = (invCountRes.data?.items ?? []).filter(
@@ -1756,6 +1796,18 @@ export function OpportunitiesScreen({ preferredCampaignId }: { preferredCampaign
       currentlyMuted ? "DELETE" : "POST",
     );
     setMutedOverride(res.mutedIds);
+  }
+
+  async function toggleSaveOffer(campaignId: string) {
+    const res = await api<{ saved: boolean; campaignId: string }>("/saved-campaigns/toggle", {
+      campaignId,
+    });
+    setSavedIdsOverride((prev) => {
+      const base = new Set(prev ?? savedRes.data?.savedIds ?? []);
+      if (res.saved) base.add(campaignId);
+      else base.delete(campaignId);
+      return [...base];
+    });
   }
 
   const eligibleBase = (result.data?.campaigns ?? []).filter((c) => c.canParticipate === true);
@@ -1954,7 +2006,17 @@ export function OpportunitiesScreen({ preferredCampaignId }: { preferredCampaign
                 <option value="RECENT">{t("p14OppSortRecent")}</option>
               </select>
             </label>
-            <div className="field" style={{ justifyContent: "flex-end" }}>
+            <div
+              className="field"
+              style={{
+                gridColumn: "1 / -1",
+                justifyContent: "flex-start",
+                gap: 8,
+                flexDirection: "row",
+                alignItems: "center",
+                flexWrap: "wrap",
+              }}
+            >
               <button
                 type="button"
                 className={`pill-btn ${savedOnly ? "is-active" : ""}`}
@@ -1964,6 +2026,16 @@ export function OpportunitiesScreen({ preferredCampaignId }: { preferredCampaign
                 <Bookmark size={14} />
                 {t("p14OppFilterSavedOnly")} ({savedSet.size})
               </button>
+              <a
+                href="/api/saved-campaigns/export.csv"
+                className="button button-secondary button-small"
+                style={{ whiteSpace: "nowrap" }}
+                download
+                data-testid="opp-export-saved-csv"
+              >
+                <Download size={13} />
+                {t("p26SavedExportCsvBtn")}
+              </a>
             </div>
           </div>
 
@@ -1991,6 +2063,12 @@ export function OpportunitiesScreen({ preferredCampaignId }: { preferredCampaign
                   campaign={c}
                   isMuted={mutedSet.has(c.id)}
                   onToggleMute={() => void toggleMuteOffer(c.id)}
+                  isSaved={savedSet.has(c.id)}
+                  savedNote={savedNotesMap.get(c.id) ?? ""}
+                  onToggleSave={() => void toggleSaveOffer(c.id)}
+                  onSavedNoteChange={(nextNote) =>
+                    setSavedNotesOverride((prev) => ({ ...prev, [c.id]: nextNote }))
+                  }
                 />
               ))}
             </div>

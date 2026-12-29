@@ -55,7 +55,9 @@ function matchesPrefix(item: PaletteCommand, prefix: PalettePrefix): boolean {
       kws.includes("passkey") ||
       kws.includes("mfa") ||
       kws.includes("travel") ||
-      kws.includes("cidr")
+      kws.includes("cidr") ||
+      kws.includes("anchor") ||
+      kws.includes("ancrage")
     );
   }
   if (prefix === "@wallet") {
@@ -65,7 +67,8 @@ function matchesPrefix(item: PaletteCommand, prefix: PalettePrefix): boolean {
       kws.includes("payout") ||
       kws.includes("ledger") ||
       kws.includes("audit pack") ||
-      kws.includes("merkle")
+      kws.includes("merkle") ||
+      kws.includes("digest")
     );
   }
   if (prefix === "@admin") {
@@ -74,7 +77,9 @@ function matchesPrefix(item: PaletteCommand, prefix: PalettePrefix): boolean {
       kws.includes("admin") ||
       kws.includes("siem") ||
       kws.includes("sudo") ||
-      kws.includes("dossier")
+      kws.includes("dossier") ||
+      kws.includes("chain") ||
+      kws.includes("dry-run")
     );
   }
   if (prefix === "@verify") {
@@ -86,7 +91,10 @@ function matchesPrefix(item: PaletteCommand, prefix: PalettePrefix): boolean {
       kws.includes("verify") ||
       kws.includes("ed25519") ||
       kws.includes("merkle") ||
-      kws.includes("rollback")
+      kws.includes("rollback") ||
+      kws.includes("pin") ||
+      kws.includes("anchor") ||
+      kws.includes("chain")
     );
   }
   return false;

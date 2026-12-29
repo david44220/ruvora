@@ -315,6 +315,21 @@ import {
   simulateWithdrawalGuard,
   updateMemberIpAllowlist,
 } from "./pass25";
+import { buildDigestEtagJsonResponse } from "./security/pass26-primitives";
+import {
+  createDocumentAnchor,
+  deleteDocumentAnchor,
+  evaluateServerEventPreflight,
+  exportAdminAuditChainProof,
+  exportDisputeTranscriptPdf,
+  exportDocumentAnchorCertificate,
+  exportSavedCampaignsCsv,
+  exportWorkspaceExecutiveDigestCsv,
+  exportWorkspaceExecutiveDigestPdf,
+  listDocumentAnchors,
+  simulateAdminSecurityPolicy,
+  updateSavedCampaignNote,
+} from "./pass26";
 export async function readJson(request: Request): Promise<unknown> {
   assert(
     request.headers.get("content-type")?.split(";")[0] === "application/json",
@@ -411,6 +426,7 @@ export async function handleApi(request: NextRequest, path: string[]) {
           "quests",
           "notifications",
           "directory",
+          "saved-campaigns",
           "admin",
         ].includes(path[0] ?? "") &&
         !route.startsWith("security/emergency-lock/")
@@ -514,13 +530,18 @@ export async function handleApi(request: NextRequest, path: string[]) {
         await limitRate("solvency-proof-ip", ip, 90, 60);
         const proof = await exportPublicLedgerSolvencyProof();
         const download = request.nextUrl.searchParams.get("download") === "1";
-        return new NextResponse(JSON.stringify(proof, null, 2), {
-          status: 200,
-          headers: {
-            "content-type": "application/json; charset=utf-8",
-            "cache-control": "no-store, private",
+        const etagSeedHex = createHash("sha256")
+          .update(
+            `solvency:${proof.payload.transactionCount}:${proof.payload.entryCount}:${proof.payload.netSumMinor}:${proof.payload.unbalancedTransactions}`,
+          )
+          .digest("hex");
+        return buildDigestEtagJsonResponse({
+          bodyText: JSON.stringify(proof, null, 2),
+          ifNoneMatch: download ? null : request.headers.get("if-none-match"),
+          etagSeedHex,
+          cacheControl: "no-store, private",
+          extraHeaders: {
             pragma: "no-cache",
-            "x-content-type-options": "nosniff",
             "cross-origin-resource-policy": "same-origin",
             "x-canonical-payload-sha256": proof.canonicalPayloadSha256,
             "x-ruvora-signature-ed25519": proof.signature.signatureBase64Url,
@@ -560,13 +581,13 @@ export async function handleApi(request: NextRequest, path: string[]) {
         await limitRate("merkle-checkpoint-ip", ip, 90, 60);
         const checkpoint = await getOrCreatePublicMerkleCheckpoint();
         const download = request.nextUrl.searchParams.get("download") === "1";
-        return new NextResponse(JSON.stringify(checkpoint, null, 2), {
-          status: 200,
-          headers: {
-            "content-type": "application/json; charset=utf-8",
-            "cache-control": "no-store, private",
+        return buildDigestEtagJsonResponse({
+          bodyText: JSON.stringify(checkpoint, null, 2),
+          ifNoneMatch: download ? null : request.headers.get("if-none-match"),
+          etagSeedHex: checkpoint.canonicalPayloadSha256,
+          cacheControl: "no-store, private",
+          extraHeaders: {
             pragma: "no-cache",
-            "x-content-type-options": "nosniff",
             "cross-origin-resource-policy": "same-origin",
             "x-canonical-payload-sha256": checkpoint.canonicalPayloadSha256,
             "x-ruvora-signature-ed25519": checkpoint.signature.signatureBase64Url,
@@ -592,13 +613,18 @@ export async function handleApi(request: NextRequest, path: string[]) {
         await limitRate("public-status-ip", ip, 120, 60);
         const statusSnap = await getPublicOperationalStatus();
         const download = request.nextUrl.searchParams.get("download") === "1";
-        return new NextResponse(JSON.stringify(statusSnap, null, 2), {
-          status: 200,
-          headers: {
-            "content-type": "application/json; charset=utf-8",
-            "cache-control": "no-store, private",
+        const etagSeedHex = createHash("sha256")
+          .update(
+            `status:${statusSnap.status}:${statusSnap.ledger.balanced}:${statusSnap.ledger.netSumMinor}:${statusSnap.ledger.transactionCount}:${statusSnap.withdrawalsPaused}`,
+          )
+          .digest("hex");
+        return buildDigestEtagJsonResponse({
+          bodyText: JSON.stringify(statusSnap, null, 2),
+          ifNoneMatch: download ? null : request.headers.get("if-none-match"),
+          etagSeedHex,
+          cacheControl: "no-store, private",
+          extraHeaders: {
             pragma: "no-cache",
-            "x-content-type-options": "nosniff",
             "cross-origin-resource-policy": "same-origin",
             "x-canonical-payload-sha256": statusSnap.integrity.canonicalPayloadSha256,
             ...(statusSnap.signature?.signatureBase64Url
@@ -617,12 +643,17 @@ export async function handleApi(request: NextRequest, path: string[]) {
         await limitRate("public-transparency-ip", ip, 60, 60);
         const bundle = await exportPublicTransparencyBundle();
         const download = request.nextUrl.searchParams.get("download") === "1";
-        return new NextResponse(bundle.body, {
-          status: 200,
-          headers: {
-            "content-type": "application/json; charset=utf-8",
-            "cache-control": "public, max-age=30",
-            "x-content-type-options": "nosniff",
+        const etagSeedHex = createHash("sha256")
+          .update(
+            `transparency:${bundle.envelope.payload.systemStatus.operational}:${bundle.envelope.payload.solvency.netSumMinor}:${bundle.envelope.payload.merkleCheckpoint.rootHash}:${bundle.envelope.payload.proofOfLiabilitiesRoot?.rootHash ?? "none"}`,
+          )
+          .digest("hex");
+        return buildDigestEtagJsonResponse({
+          bodyText: bundle.body,
+          ifNoneMatch: download ? null : request.headers.get("if-none-match"),
+          etagSeedHex,
+          cacheControl: "public, max-age=30, must-revalidate",
+          extraHeaders: {
             "x-canonical-payload-sha256": bundle.canonicalPayloadSha256,
             "x-ruvora-signature-ed25519": bundle.signatureEd25519,
             "x-request-id": requestId,
@@ -750,16 +781,21 @@ export async function handleApi(request: NextRequest, path: string[]) {
         return response(await listManagedEvents(await requireUser()), requestId);
       if (route === "security") {
         const user = await requireUser();
-        const [secStatus, travelLock, memberIpAllowlist] = await Promise.all([
-          securityStatus(user, sessionToken),
-          getTravelLockStatus(user),
-          getMemberIpAllowlist(user, ip),
-        ]);
+        const [secStatus, travelLock, memberIpAllowlist, anchorsRes, activityRes] =
+          await Promise.all([
+            securityStatus(user, sessionToken),
+            getTravelLockStatus(user),
+            getMemberIpAllowlist(user, ip),
+            listDocumentAnchors(user),
+            listPersonalSecurityActivity(user, { highRiskOnly: false }),
+          ]);
         return response(
           {
             ...secStatus,
             travelLock,
             memberIpAllowlist,
+            documentAnchors: anchorsRes.items,
+            activityEvents: activityRes.events,
             development: isDevelopment(),
           },
           requestId,
@@ -1227,6 +1263,130 @@ export async function handleApi(request: NextRequest, path: string[]) {
             "x-content-type-options": "nosniff",
             "x-content-sha256": pdf.sha256,
             "x-ruvora-watermark": pdf.watermarkCode,
+            "x-request-id": requestId,
+          },
+        });
+      }
+      if (route === "admin/audit/chain-proof.json") {
+        const adminUser = await requireUser();
+        const proof = await exportAdminAuditChainProof(adminUser, sessionToken);
+        const download = request.nextUrl.searchParams.get("download") === "1";
+        return new NextResponse(proof.body, {
+          status: 200,
+          headers: {
+            "content-type": "application/json; charset=utf-8",
+            "cache-control": "private, no-store",
+            pragma: "no-cache",
+            "x-content-type-options": "nosniff",
+            "x-canonical-payload-sha256": proof.canonicalPayloadSha256,
+            "x-ruvora-signature-ed25519": proof.signatureEd25519,
+            "x-ruvora-key-id": proof.ed25519KeyId,
+            "x-ruvora-watermark": proof.watermarkCode,
+            "x-request-id": requestId,
+            ...(download
+              ? {
+                  "content-disposition": `attachment; filename="ruvora-audit-chain-proof-${proof.envelope.payload.generatedAt.slice(0, 10)}.json"`,
+                }
+              : {}),
+          },
+        });
+      }
+      if (route === "security/document-anchors")
+        return response(await listDocumentAnchors(await requireUser()), requestId);
+      if (
+        path[0] === "security" &&
+        path[1] === "document-anchors" &&
+        path.length === 4 &&
+        path[3] === "certificate.json"
+      ) {
+        const actor = await requireUser();
+        const cert = await exportDocumentAnchorCertificate(actor, path[2]!);
+        const download = request.nextUrl.searchParams.get("download") === "1";
+        return new NextResponse(cert.body, {
+          status: 200,
+          headers: {
+            "content-type": "application/json; charset=utf-8",
+            "cache-control": "private, no-store",
+            pragma: "no-cache",
+            "x-content-type-options": "nosniff",
+            "x-canonical-payload-sha256": cert.canonicalPayloadSha256,
+            "x-ruvora-signature-ed25519": cert.signatureEd25519,
+            "x-ruvora-key-id": cert.ed25519KeyId,
+            "x-ruvora-watermark": cert.watermarkCode,
+            "x-request-id": requestId,
+            ...(download
+              ? { "content-disposition": `attachment; filename="${cert.filename}"` }
+              : {}),
+          },
+        });
+      }
+      if (path[0] === "disputes" && path.length === 3 && path[2] === "transcript.pdf") {
+        const actor = await requireUser();
+        const pdf = await exportDisputeTranscriptPdf(actor, path[1]!);
+        return new NextResponse(new Uint8Array(pdf.buffer), {
+          status: 200,
+          headers: {
+            "content-type": "application/pdf",
+            "content-disposition": `attachment; filename="${pdf.filename}"`,
+            "cache-control": "private, no-store",
+            pragma: "no-cache",
+            "x-content-type-options": "nosniff",
+            "x-content-sha256": pdf.sha256,
+            "x-ruvora-watermark": pdf.watermarkCode,
+            "x-ruvora-internal-redacted": pdf.internalFieldsRedacted ? "true" : "false",
+            "x-request-id": requestId,
+          },
+        });
+      }
+      if (route === "saved-campaigns/export.csv") {
+        const actor = await requireUser();
+        const exp = await exportSavedCampaignsCsv(actor);
+        return new NextResponse(exp.csv, {
+          status: 200,
+          headers: {
+            "content-type": "text/csv; charset=utf-8",
+            "content-disposition": `attachment; filename="${exp.filename}"`,
+            "cache-control": "private, no-store",
+            pragma: "no-cache",
+            "x-content-type-options": "nosniff",
+            "x-content-sha256": exp.sha256,
+            "x-ruvora-watermark": exp.watermarkCode,
+            "x-request-id": requestId,
+          },
+        });
+      }
+      if (path[0] === "workspaces" && path.length === 3 && path[2] === "executive-digest.pdf") {
+        const actor = await requireUser();
+        const wsId = path[1] === "self" ? null : path[1]!;
+        const pdf = await exportWorkspaceExecutiveDigestPdf(actor, wsId);
+        return new NextResponse(new Uint8Array(pdf.buffer), {
+          status: 200,
+          headers: {
+            "content-type": "application/pdf",
+            "content-disposition": `attachment; filename="${pdf.filename}"`,
+            "cache-control": "private, no-store",
+            pragma: "no-cache",
+            "x-content-type-options": "nosniff",
+            "x-content-sha256": pdf.sha256,
+            "x-ruvora-watermark": pdf.watermarkCode,
+            "x-request-id": requestId,
+          },
+        });
+      }
+      if (path[0] === "workspaces" && path.length === 3 && path[2] === "executive-digest.csv") {
+        const actor = await requireUser();
+        const wsId = path[1] === "self" ? null : path[1]!;
+        const exp = await exportWorkspaceExecutiveDigestCsv(actor, wsId);
+        return new NextResponse(exp.csv, {
+          status: 200,
+          headers: {
+            "content-type": "text/csv; charset=utf-8",
+            "content-disposition": `attachment; filename="${exp.filename}"`,
+            "cache-control": "private, no-store",
+            pragma: "no-cache",
+            "x-content-type-options": "nosniff",
+            "x-content-sha256": exp.sha256,
+            "x-ruvora-watermark": exp.watermarkCode,
             "x-request-id": requestId,
           },
         });
@@ -2125,6 +2285,12 @@ export async function handleApi(request: NextRequest, path: string[]) {
         return response(await simulateWithdrawalGuard(user, input), requestId);
       if (route === "admin/blocked-domains")
         return response(await addBlockedDomain(user, sessionToken, input), requestId, 201);
+      if (route === "admin/security/policy-dry-run")
+        return response(await simulateAdminSecurityPolicy(user, input), requestId);
+      if (route === "security/document-anchors")
+        return response(await createDocumentAnchor(user, input), requestId, 201);
+      if (route === "events/preflight")
+        return response(await evaluateServerEventPreflight(user, input), requestId);
       if (route === "tools/url-preflight")
         return response(await evaluateUrlPreflightRequest(user, input), requestId);
       if (path[0] === "opportunities" && path[1] === "mute" && path.length === 3)
@@ -2255,6 +2421,8 @@ export async function handleApi(request: NextRequest, path: string[]) {
       }
       if (path[0] === "security" && path[1] === "passkeys" && path.length === 3)
         return response(await renameUserPasskey(user, path[2]!, input), requestId);
+      if (path[0] === "saved-campaigns" && path.length === 3 && path[2] === "note")
+        return response(await updateSavedCampaignNote(user, path[1]!, input), requestId);
     }
     if (request.method === "DELETE") {
       assertOrigin(request);
@@ -2265,6 +2433,8 @@ export async function handleApi(request: NextRequest, path: string[]) {
       }
       if (path[0] === "security" && path[1] === "trusted-devices" && path.length === 3)
         return response(await revokeTrustedDevice(user, path[2]!), requestId);
+      if (path[0] === "security" && path[1] === "document-anchors" && path.length === 3)
+        return response(await deleteDocumentAnchor(user, path[2]!), requestId);
       if (path[0] === "opportunities" && path[1] === "mute" && path.length === 3)
         return response(await unmuteCampaignForUser(user, path[2]!), requestId);
       if (path[0] === "admin" && path[1] === "blocked-domains" && path.length === 3)

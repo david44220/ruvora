@@ -94,6 +94,7 @@ export function classifyAuditSeverity(action: string): number {
     upper.includes("CIRCUIT_BREAKER") ||
     upper.includes("ADMIN_IP_BLOCKED") ||
     upper.includes("WITHDRAWAL_STRUCTURING_BLOCKED") ||
+    upper.includes("CONCURRENT_IP_JUMP") ||
     upper.includes("DEVICE_CHALLENGE_LOCKED") ||
     upper.includes("UA_MISMATCH")
   ) {
@@ -109,6 +110,7 @@ export function classifyAuditSeverity(action: string): number {
     upper.includes("LOGIN_BLOCKED") ||
     upper.includes("TRAVEL_LOCK_ACTION_BLOCKED") ||
     upper.includes("MEMBER_IP_BLOCKED") ||
+    upper.includes("EXPORT_BURST_BLOCKED") ||
     upper.includes("PAYOUT_LOOKALIKE") ||
     upper.includes("IDN_HOMOGLYPH")
   ) {

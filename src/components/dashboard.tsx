@@ -107,6 +107,7 @@ import { HelpTip } from "./pass24-clarity-chrome";
 import { WalletAuditPackCard } from "./pass24-security-audit-ux";
 import { FilterResetChip, TableCompactToggle, useTableCompactMode } from "./pass25-clarity-ux";
 import { WalletPeriodDeltaStrip } from "./pass25-security-audit-ux";
+import { ExportsToolsMenu, OperationalSafetyBanner } from "./pass26-calm-ux";
 
 const CreatorInquiriesTab = dynamic(
   () => import("./creator/CreatorInquiriesTab").then((m) => m.CreatorInquiriesTab),
@@ -464,6 +465,7 @@ export function AppShell({
           <main className="app-content" id="main">
             <PwaOfflineBanner />
             <PwaInstallBanner />
+            <OperationalSafetyBanner state={resource.data?.safetyBanner} />
             {(development || resource.data?.isDemo) && (
               <div className="dev-banner">
                 <FlaskConical size={14} />
@@ -1091,14 +1093,54 @@ function WalletScreen({ data, reload }: { data: Dashboard; reload: () => Promise
         subtitle={privacyHidden ? "•••,•• €" : minorMoney(data.summary.moneyMinor, locale)}
       />
       <PageTitle title={t("rewards")} description={t("walletIntro")}>
-        <button
-          type="button"
-          className="button button-small button-secondary no-print"
-          onClick={() => window.print()}
-          data-testid="wallet-print-btn"
-        >
-          <Printer size={14} /> {t("p15PrintViewBtn")}
-        </button>
+        <div className="p26-calm-actions no-print">
+          <ExportsToolsMenu
+            testId="wallet-exports-menu"
+            actions={[
+              {
+                id: "balance-attestation",
+                label: t("p21VerifierKindBalanceAttestation"),
+                href: "/api/wallet/balance-attestation?download=1",
+                download: true,
+                badge: "Ed25519",
+              },
+              {
+                id: "audit-pack",
+                label: t("p24SchemaAuditPack"),
+                href: "/api/wallet/audit-pack?download=1",
+                download: true,
+                badge: "JSON",
+              },
+              {
+                id: "pol-merkle-sum",
+                label: t("p23PolCardTitle"),
+                href: "/api/wallet/proof-of-liabilities?download=1",
+                download: true,
+                badge: "PoL",
+              },
+              {
+                id: "statement-pdf",
+                label: t("p5StatementPdfBtn"),
+                href: "/api/wallet/statement.pdf",
+                download: true,
+                badge: "PDF",
+              },
+              {
+                id: "verify-receipt",
+                label: t("p22VerifyPageTitle"),
+                href: "/verify-receipt",
+              },
+            ]}
+          />
+          <button
+            type="button"
+            className="button button-small button-secondary no-print"
+            onClick={() => window.print()}
+            data-testid="wallet-print-btn"
+          >
+            <Printer size={14} /> {t("p15PrintViewBtn")}
+          </button>
+        </div>
       </PageTitle>
       <Stats data={data} />
       <p className="panel-description">{t("walletNote")}</p>

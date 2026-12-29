@@ -312,6 +312,7 @@ export async function triggerCanaryHoneytokenTrip(
 
 /**
  * Creates a persistent Forensic Export Watermark (`FWM-XXXXXXXXXXXX`) without exposing PII in the code.
+ * Enforces the rolling Export Burst Anomaly Shield (10 exports / 10 min) fail-closed before creating.
  */
 export async function stampForensicWatermark(
   userId: string,
@@ -319,6 +320,8 @@ export async function stampForensicWatermark(
   artifactSha256?: string | null,
   metadata?: Record<string, unknown>,
 ): Promise<{ code: string; createdAt: string }> {
+  const { enforceExportBurstShield } = await import("./pass26-primitives");
+  await enforceExportBurstShield(userId, exportKind);
   const randHex = randomBytes(6).toString("hex").toUpperCase();
   const code = `${FORENSIC_WATERMARK_PREFIX}${randHex}`;
   const row = await db.forensicExportWatermark.create({

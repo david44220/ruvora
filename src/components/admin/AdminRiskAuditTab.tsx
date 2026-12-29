@@ -13,6 +13,8 @@ import { AdminIpAllowlistAndWatermarkPanel } from "../pass23-security-pol-ux";
 import { AdminSiemAndStaffSessionsPanel } from "../pass24-security-audit-ux";
 import { FilterResetChip, TableCompactToggle, useTableCompactMode } from "../pass25-clarity-ux";
 import { AdminBlockedDomainsAndBackupPanel } from "../pass25-security-audit-ux";
+import { ExportsToolsMenu } from "../pass26-calm-ux";
+import { AdminAuditChainAndDryRunPanel } from "../pass26-security-features-ux";
 import type { AdminData } from "./types";
 
 function HoldControl({ user, reload }: { user: User; reload: () => Promise<void> }) {
@@ -140,6 +142,7 @@ export function AdminRiskAuditTab({
       </Suspense>
       <AdminSiemAndStaffSessionsPanel />
       <AdminBlockedDomainsAndBackupPanel />
+      <AdminAuditChainAndDryRunPanel />
       <div className="studio-focus-bar" data-testid="admin-audit-focus-bar">
         {(
           [
@@ -185,6 +188,44 @@ export function AdminRiskAuditTab({
               >
                 <Download size={14} /> {t("p15AdminAuditExportCsv")}
               </a>
+              <ExportsToolsMenu
+                testId="admin-audit-exports-menu"
+                actions={[
+                  {
+                    id: "audit-chain-proof",
+                    label: t("p26AuditChainDownload"),
+                    href: "/api/admin/audit/chain-proof.json?download=1",
+                    download: true,
+                    badge: "Ed25519",
+                  },
+                  {
+                    id: "siem-ndjson",
+                    label: t("p24SiemDownloadJsonl"),
+                    href: "/api/admin/exports/audit.jsonl",
+                    download: true,
+                    badge: "NDJSON",
+                  },
+                  {
+                    id: "siem-cef",
+                    label: t("p24SiemDownloadCef"),
+                    href: "/api/admin/exports/audit.cef",
+                    download: true,
+                    badge: "CEF",
+                  },
+                  {
+                    id: "backup-attestation",
+                    label: t("p25BackupAttDownloadBtn"),
+                    href: "/api/admin/backup-attestation.json?download=1",
+                    download: true,
+                    badge: "JSON",
+                  },
+                  {
+                    id: "verify-receipt",
+                    label: t("p22VerifyPageTitle"),
+                    href: "/verify-receipt",
+                  },
+                ]}
+              />
             </div>
           </div>
           <div

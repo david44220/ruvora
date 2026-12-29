@@ -44,6 +44,14 @@ import {
   type EmbedWidgetTheme,
   type PartnershipAvailability,
 } from "@/lib/pass18";
+import {
+  computeSpkiFingerprintSha256WebCrypto,
+  normalizeKeyPinFingerprint,
+  sha256BytesWebCrypto,
+  verifyAuditChainProofWebCrypto,
+  type AuditChainVerificationResult,
+} from "@/lib/pass26";
+import { KeyPinningFingerprintBar } from "./pass26-security-features-ux";
 import { Eyebrow } from "./ui";
 import { useToast } from "./toast";
 
@@ -261,6 +269,17 @@ export function OfflineSha256VerifierCard() {
   const [inputMode, setInputMode] = useState<"drop" | "paste">("drop");
   const [pastedJson, setPastedJson] = useState("");
   const [expectedInput, setExpectedInput] = useState("");
+  const [keyPinInput, setKeyPinInput] = useState("");
+  const [inspectedSpkiFp, setInspectedSpkiFp] = useState<string | null>(null);
+  const [auditChainResult, setAuditChainResult] = useState<AuditChainVerificationResult | null>(
+    null,
+  );
+  const [anchoredDocSha256, setAnchoredDocSha256] = useState<string | null>(null);
+  const [localAnchorMatch, setLocalAnchorMatch] = useState<{
+    fileName: string;
+    matched: boolean;
+    computed: string;
+  } | null>(null);
   const [dragging, setDragging] = useState(false);
   const [permalinkFragment, setPermalinkFragment] = useState<{
     sha256: string;
@@ -311,6 +330,10 @@ export function OfflineSha256VerifierCard() {
     const hash = await webCryptoSha256Hex(canonicalBytes);
     setFileName(displayName);
     setComputedSha256(hash);
+    setAuditChainResult(null);
+    setAnchoredDocSha256(null);
+    setLocalAnchorMatch(null);
+    setInspectedSpkiFp(null);
     if (inspected.embeddedSha256 && !permalinkFragment.sha256) {
       setExpectedInput(inspected.embeddedSha256);
     } else if (inspected.embeddedSha256 && !expectedInput) {
@@ -322,6 +345,10 @@ export function OfflineSha256VerifierCard() {
         inspected.ed25519Signature,
       );
       setEd25519Result(verified);
+      const spkiFp = await computeSpkiFingerprintSha256WebCrypto(
+        inspected.ed25519Signature.publicKeySpkiBase64,
+      );
+      setInspectedSpkiFp(spkiFp);
     }
     if (inspected.merkleProof) {
       const mp = await verifyMerkleInclusionProofWebCrypto({
@@ -351,6 +378,20 @@ export function OfflineSha256VerifierCard() {
         totalLiabilitiesMinor: inspected.merkleSumProof.totalLiabilitiesMinor,
       });
     }
+    if (inspected.auditChainProof) {
+      const chainRes = await verifyAuditChainProofWebCrypto({
+        schema: "ruvora.audit_chain_proof.v1",
+        environment:
+          inspected.environmentLabel === "PRODUCTION" ? "PRODUCTION" : "DEVELOPMENT_SIMULATED",
+        generatedAt: "",
+        zeroPiiGuarantee: true,
+        ...inspected.auditChainProof,
+      });
+      setAuditChainResult(chainRes);
+    }
+    if (inspected.documentAnchor) {
+      setAnchoredDocSha256(inspected.documentAnchor.documentSha256);
+    }
     setArtifactMeta({
       kind: inspected.kind,
       zeroSumVerified: inspected.zeroSumVerified,
@@ -361,11 +402,27 @@ export function OfflineSha256VerifierCard() {
     return true;
   }
 
+  async function handleLocalAnchorFileVerify(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file || !anchoredDocSha256) return;
+    const buf = await file.arrayBuffer();
+    const digest = await sha256BytesWebCrypto(new Uint8Array(buf));
+    setLocalAnchorMatch({
+      fileName: file.name,
+      matched: digest === anchoredDocSha256,
+      computed: digest,
+    });
+  }
+
   async function processFile(file: File) {
     setFileName(file.name);
     setEd25519Result(null);
     setMerkleResult(null);
     setPolMerkleSumResult(null);
+    setAuditChainResult(null);
+    setAnchoredDocSha256(null);
+    setLocalAnchorMatch(null);
+    setInspectedSpkiFp(null);
     const rawBuffer = await file.arrayBuffer();
     const rawBytes = new Uint8Array(rawBuffer);
 
@@ -392,6 +449,10 @@ export function OfflineSha256VerifierCard() {
     setEd25519Result(null);
     setMerkleResult(null);
     setPolMerkleSumResult(null);
+    setAuditChainResult(null);
+    setAnchoredDocSha256(null);
+    setLocalAnchorMatch(null);
+    setInspectedSpkiFp(null);
     if (await inspectJsonText(trimmed, "pasted-artifact.json")) return;
     const rawBytes = new TextEncoder().encode(trimmed);
     const hash = await webCryptoSha256Hex(rawBytes);
@@ -453,11 +514,18 @@ export function OfflineSha256VerifierCard() {
     setEd25519Result(null);
     setMerkleResult(null);
     setPolMerkleSumResult(null);
+    setAuditChainResult(null);
+    setAnchoredDocSha256(null);
+    setLocalAnchorMatch(null);
+    setInspectedSpkiFp(null);
     setArtifactMeta(null);
     if (inputRef.current) inputRef.current.value = "";
   }
 
   const normalizedExpected = normalizeSha256Hex(expectedInput);
+  const normalizedPin = normalizeKeyPinFingerprint(keyPinInput);
+  const hasKeyPinComparison = Boolean(normalizedPin && inspectedSpkiFp);
+  const keyPinMatched = Boolean(hasKeyPinComparison && normalizedPin === inspectedSpkiFp);
   const hasComparison = Boolean(computedSha256 && normalizedExpected);
   const isMatch = Boolean(hasComparison && computedSha256 === normalizedExpected);
   const hasPermalinkExpectation = Boolean(permalinkFragment.sha256);
@@ -480,6 +548,8 @@ export function OfflineSha256VerifierCard() {
           <FileCheck2 size={22} className="accent-icon" aria-hidden="true" />
         </div>
 
+        <KeyPinningFingerprintBar />
+
         {hasPermalinkExpectation && (
           <div
             className="p22-ratchet-banner"
@@ -497,7 +567,7 @@ export function OfflineSha256VerifierCard() {
           </div>
         )}
 
-        <div className="p24-seg-tabs" role="tablist" style={{ marginBottom: 12 }}>
+        <div className="p24-seg-tabs" role="tablist" style={{ marginBottom: 12, marginTop: 12 }}>
           <button
             type="button"
             role="tab"
@@ -587,6 +657,19 @@ export function OfflineSha256VerifierCard() {
               maxLength={80}
               className="mono-input"
               data-testid="sha256-verifier-expected-input"
+            />
+          </label>
+          <label className="field">
+            <span>{t("p26KeyPinInputLabel")}</span>
+            <input
+              type="text"
+              value={keyPinInput}
+              onChange={(e) => setKeyPinInput(e.target.value)}
+              placeholder={t("p26KeyPinPlaceholder")}
+              spellCheck={false}
+              maxLength={96}
+              className="mono-input"
+              data-testid="verify-key-pin-input"
             />
           </label>
         </div>
@@ -702,6 +785,34 @@ export function OfflineSha256VerifierCard() {
                   <ShieldCheck size={13} /> {t("p24SchemaTransparencyBundle")}
                 </span>
               )}
+              {artifactMeta?.kind === "AUDIT_CHAIN_PROOF_V1" && (
+                <span
+                  className="pill-tag report-status-active"
+                  data-testid="sha256-audit-chain-proof-v1-ok"
+                >
+                  <ShieldCheck size={13} /> {t("p26AuditChainTitle")}
+                </span>
+              )}
+              {artifactMeta?.kind === "DOCUMENT_ANCHOR_V1" && (
+                <span
+                  className="pill-tag report-status-active"
+                  data-testid="sha256-document-anchor-v1-ok"
+                >
+                  <ShieldCheck size={13} /> {t("p26AnchorTitle")}
+                </span>
+              )}
+              {auditChainResult && (
+                <span
+                  className={`pill-tag ${auditChainResult.valid ? "report-status-active" : "report-status-revoked"}`}
+                  data-testid="audit-chain-verify-badge"
+                  data-valid={String(auditChainResult.valid)}
+                >
+                  {auditChainResult.valid ? <CheckCircle2 size={14} /> : <XCircle size={14} />}
+                  {t(
+                    auditChainResult.valid ? "p26AuditChainVerified" : "p26AuditChainInvalid",
+                  )} · {auditChainResult.checkedLinks}
+                </span>
+              )}
               {polMerkleSumResult && (
                 <span
                   className={`pill-tag ${polMerkleSumResult.valid ? "report-status-active" : "report-status-revoked"}`}
@@ -771,6 +882,16 @@ export function OfflineSha256VerifierCard() {
                   · <span className="mono">{ed25519Result.keyId}</span>
                 </span>
               )}
+              {hasKeyPinComparison && (
+                <span
+                  className={`pill-tag ${keyPinMatched ? "report-status-active" : "report-status-revoked"}`}
+                  data-testid="verify-key-pin-badge"
+                  data-matched={String(keyPinMatched)}
+                >
+                  {keyPinMatched ? <CheckCircle2 size={14} /> : <XCircle size={14} />}
+                  {t(keyPinMatched ? "p26KeyPinMatched" : "p26KeyPinMismatch")}
+                </span>
+              )}
               <button
                 type="button"
                 className="button button-small button-secondary"
@@ -787,6 +908,33 @@ export function OfflineSha256VerifierCard() {
                 <RotateCcw size={13} /> {t("p18VerifierClearBtn")}
               </button>
             </div>
+
+            {anchoredDocSha256 && (
+              <div className="p26-dropzone-local" style={{ marginTop: 12 }}>
+                <label htmlFor="p26-verify-anchor-local-file" className="field-hint">
+                  {t("p26AnchorVerifyLocalLabel")}
+                </label>
+                <input
+                  id="p26-verify-anchor-local-file"
+                  type="file"
+                  onChange={(e) => void handleLocalAnchorFileVerify(e)}
+                  data-testid="verify-anchor-local-file"
+                />
+                {localAnchorMatch && (
+                  <span
+                    className={`pill-tag ${localAnchorMatch.matched ? "report-status-active" : "report-status-revoked"}`}
+                    data-testid="verify-anchor-file-match-badge"
+                    data-matched={String(localAnchorMatch.matched)}
+                  >
+                    {localAnchorMatch.matched ? <CheckCircle2 size={14} /> : <XCircle size={14} />}
+                    {t(
+                      localAnchorMatch.matched ? "p26AnchorFileMatched" : "p26AnchorFileMismatch",
+                    )}{" "}
+                    · {localAnchorMatch.fileName}
+                  </span>
+                )}
+              </div>
+            )}
           </div>
         )}
       </div>

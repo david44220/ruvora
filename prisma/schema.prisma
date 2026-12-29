@@ -206,6 +206,7 @@ model User {
   emergencyActionTokens        EmergencyActionToken[]
   mutedCampaigns               MutedCampaign[]
   createdBlockedDomains        BlockedDomain[]      @relation("BlockedDomainCreator")
+  documentAnchors              DocumentAnchor[]
 }
 
 model Session {
@@ -220,6 +221,8 @@ model Session {
   lastActiveAt    DateTime        @default(now())
   mfaVerifiedAt   DateTime?
   userAgentHash   String?
+  lastIpHash      String?
+  lastIpSeenAt    DateTime?
 
   @@index([expiresAt])
 }
@@ -1241,6 +1244,7 @@ model SavedCampaign {
   userId                String
   campaignId            String
   lowCapacityNotifiedAt DateTime?
+  privateNote           String    @default("")
   createdAt             DateTime  @default(now())
   user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   campaign              Campaign  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
@@ -1530,6 +1534,22 @@ model BlockedDomain {
   createdBy   User?    @relation("BlockedDomainCreator", fields: [createdById], references: [id], onDelete: SetNull)
 
   @@index([createdAt])
+}
+
+model DocumentAnchor {
+  id            String   @id @default(cuid())
+  userId        String
+  label         String
+  category      String   @default("CONTRACT")
+  fileName      String
+  fileSizeBytes BigInt   @default(0)
+  sha256Hex     String
+  note          String   @default("")
+  createdAt     DateTime @default(now())
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, sha256Hex])
+  @@index([userId, createdAt])
 }
 
 

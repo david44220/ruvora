@@ -19,6 +19,7 @@ let cachedKeyMaterial: {
   privateKey: KeyObject;
   publicKey: KeyObject;
   publicKeySpkiBase64: string;
+  publicKeyFingerprintSha256: string;
   publicKeyPem: string;
   keyId: string;
 } | null = null;
@@ -76,17 +77,27 @@ function resolveSigningKeyMaterial() {
   const spkiDer = publicKey.export({ format: "der", type: "spki" });
   const publicKeySpkiBase64 = Buffer.from(spkiDer).toString("base64");
   const publicKeyPem = String(publicKey.export({ format: "pem", type: "spki" }));
-  const keyId = `ruv-ed25519-${createHash("sha256").update(spkiDer).digest("hex").slice(0, 16)}`;
+  const publicKeyFingerprintSha256 = createHash("sha256").update(spkiDer).digest("hex");
+  const keyId = `ruv-ed25519-${publicKeyFingerprintSha256.slice(0, 16)}`;
 
   cachedKeyMaterial = {
     sourceFingerprint,
     privateKey,
     publicKey,
     publicKeySpkiBase64,
+    publicKeyFingerprintSha256,
     publicKeyPem,
     keyId,
   };
   return cachedKeyMaterial;
+}
+
+/**
+ * Returns the exact 64-hex SHA-256 fingerprint of the active Ed25519 SPKI DER public key
+ * for cryptographic key pinning.
+ */
+export function publicKeyFingerprintSha256(): string {
+  return resolveSigningKeyMaterial().publicKeyFingerprintSha256;
 }
 
 /**
@@ -99,6 +110,7 @@ export function signCanonicalPayload(canonicalJson: string): Ed25519SignatureBlo
     algorithm: "Ed25519",
     keyId: mat.keyId,
     publicKeySpkiBase64: mat.publicKeySpkiBase64,
+    publicKeyFingerprintSha256: mat.publicKeyFingerprintSha256,
     signatureBase64Url: sig.toString("base64url"),
   };
 }
@@ -140,6 +152,7 @@ export function getPublicSigningKeyDocument(): PublicSigningKeyDocument {
     algorithm: "Ed25519",
     keyId: mat.keyId,
     publicKeySpkiBase64: mat.publicKeySpkiBase64,
+    publicKeyFingerprintSha256: mat.publicKeyFingerprintSha256,
     publicKeyPem: mat.publicKeyPem,
     wellKnownPath: "/.well-known/ruvora-signing-key.json",
     verificationTarget: "/economy#sha256-verifier",

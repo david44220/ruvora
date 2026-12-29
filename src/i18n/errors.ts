@@ -750,6 +750,23 @@ const errors: Record<string, [string, string]> = {
     "Enter a valid public domain name (for example: domain.example).",
     "Saisissez un nom de domaine public valide (ex. domaine.example).",
   ],
+  EXPORT_BURST_BLOCKED: [
+    "Export rate limit reached (max 10 sensitive exports per 10 minutes). Wait briefly before retrying.",
+    "Limite de rafale d’exports atteinte (10 exports sensibles max par 10 min). Patientez avant de réessayer.",
+  ],
+  ANCHOR_ALREADY_EXISTS: [
+    "This exact SHA-256 file fingerprint is already anchored on your account.",
+    "Cette empreinte SHA-256 exacte est déjà ancrée sur votre compte.",
+  ],
+  ANCHOR_NOT_FOUND: ["Document anchor not found.", "Ancrage documentaire introuvable."],
+  ANCHOR_LIMIT_REACHED: [
+    "You have reached the maximum of 50 anchored document fingerprints.",
+    "Vous avez atteint la limite de 50 empreintes documentaires ancrées.",
+  ],
+  SAVED_CAMPAIGN_NOT_FOUND: [
+    "Save this offer to your watchlist before adding a private note.",
+    "Enregistrez cette offre dans vos favoris avant d’ajouter une note privée.",
+  ],
 };
 export function errorMessage(code: string, locale: Locale) {
   return (

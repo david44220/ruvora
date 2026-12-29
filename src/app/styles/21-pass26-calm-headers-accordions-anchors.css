@@ -1,0 +1,302 @@
+/* Pass 26: Calm Single-Row Headers, Auto-Closing Exports & Tools Menu,
+ * Progressive Compact Security Accordions, Operational Safety Banner,
+ * Zero-Upload Document Anchors & Double-Encoded WCAG AAA Signal Glyphs.
+ * Strict 0px horizontal overflow at 390px mobile.
+ */
+
+/* #15 Double-Encoded WCAG AAA Signal Glyphs (.sig-glyph) */
+.sig-glyph {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  padding: 0.16rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1.3;
+  white-space: nowrap;
+  border: 1px solid rgba(237, 189, 137, 0.22);
+  background: rgba(20, 18, 16, 0.85);
+  color: var(--ivory, #f4f0e8);
+}
+
+.sig-glyph-mark {
+  font-size: 0.7rem;
+  line-height: 1;
+}
+
+.sig-glyph--ok {
+  border-color: rgba(74, 222, 128, 0.45);
+  background: rgba(20, 83, 45, 0.38);
+  color: #bbf7d0;
+}
+
+.sig-glyph--warn {
+  border-color: rgba(251, 191, 36, 0.5);
+  background: rgba(120, 53, 15, 0.42);
+  color: #fde68a;
+}
+
+.sig-glyph--blocked {
+  border-color: rgba(248, 113, 113, 0.55);
+  background: rgba(127, 29, 29, 0.45);
+  color: #fecaca;
+}
+
+.sig-glyph--info {
+  border-color: rgba(237, 189, 137, 0.42);
+  background: rgba(237, 189, 137, 0.12);
+  color: var(--amber, #edbd89);
+}
+
+/* #14 Contextual Operational Safety Banner inside AppShell (zero-CLS) */
+.p26-safety-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem 0.85rem;
+  margin-bottom: 1rem;
+  padding: 0.55rem 0.9rem;
+  border-radius: 12px;
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  background: linear-gradient(90deg, rgba(120, 53, 15, 0.36), rgba(20, 18, 16, 0.92));
+  color: var(--ivory, #f4f0e8);
+  font-size: 0.84rem;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.p26-safety-banner--blocked {
+  border-color: rgba(248, 113, 113, 0.55);
+  background: linear-gradient(90deg, rgba(127, 29, 29, 0.42), rgba(20, 18, 16, 0.94));
+}
+
+.p26-safety-banner-items {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem 0.9rem;
+  min-width: 0;
+}
+
+.p26-safety-banner-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+/* #13 Calm Single-Row Actions Bar & Auto-Closing Exports & Tools Popover */
+.p26-calm-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  margin-bottom: 0.9rem;
+  max-width: 100%;
+}
+
+.p26-menu-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.p26-menu-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 60;
+  min-width: 240px;
+  max-width: min(310px, calc(100vw - 28px));
+  padding: 0.4rem;
+  border-radius: 14px;
+  border: 1px solid rgba(237, 189, 137, 0.28);
+  background: #141210;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.62);
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.p26-menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.52rem 0.7rem;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ivory, #f4f0e8);
+  font-size: 0.84rem;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.14s ease;
+}
+
+.p26-menu-item:hover,
+.p26-menu-item:focus-visible {
+  background: rgba(237, 189, 137, 0.12);
+  color: var(--amber, #edbd89);
+  outline: none;
+}
+
+/* #12 Progressive Compact Security Accordions (<details>) */
+.p26-accordion {
+  border: 1px solid rgba(237, 189, 137, 0.16);
+  border-radius: 14px;
+  background: rgba(20, 18, 16, 0.72);
+  margin-bottom: 0.75rem;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.p26-accordion > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding: 0.72rem 1rem;
+  cursor: pointer;
+  user-select: none;
+  font-weight: 600;
+  font-size: 0.92rem;
+  color: var(--ivory, #f4f0e8);
+}
+
+.p26-accordion > summary::-webkit-details-marker {
+  display: none;
+}
+
+.p26-accordion-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.p26-accordion-chevron {
+  transition: transform 0.18s ease;
+  color: rgba(244, 240, 232, 0.65);
+  flex-shrink: 0;
+}
+
+.p26-accordion[open] .p26-accordion-chevron {
+  transform: rotate(180deg);
+}
+
+.p26-accordion-body {
+  padding: 0 0.85rem 0.85rem;
+  border-top: 1px solid rgba(237, 189, 137, 0.1);
+}
+
+.p26-accordion-body > .p25-card,
+.p26-accordion-body > .p24-card,
+.p26-accordion-body > section.panel {
+  margin-top: 0.75rem;
+  margin-bottom: 0;
+}
+
+/* #3 Key Pinning Fingerprint Bar & #6 Zero-Upload Document Anchor */
+.p26-key-pin-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.6rem 0.85rem;
+  border-radius: 11px;
+  border: 1px solid rgba(237, 189, 137, 0.22);
+  background: rgba(11, 10, 9, 0.72);
+  margin-top: 0.7rem;
+  max-width: 100%;
+}
+
+.p26-mono-fp {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.76rem;
+  color: var(--amber, #edbd89);
+  word-break: break-all;
+}
+
+.p26-dropzone-local {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.85rem;
+  border-radius: 12px;
+  border: 1px dashed rgba(237, 189, 137, 0.35);
+  background: rgba(11, 10, 9, 0.6);
+}
+
+.p26-dropzone-local input[type="file"] {
+  font-size: 0.82rem;
+  color: var(--ivory, #f4f0e8);
+  max-width: 100%;
+}
+
+/* #8 Saved Offers Private Note Inline Row */
+.p26-saved-note-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  align-items: center;
+  margin-top: 0.5rem;
+}
+
+.p26-saved-note-row input {
+  flex: 1 1 200px;
+  min-width: 0;
+  padding: 0.42rem 0.65rem;
+  border-radius: 9px;
+  border: 1px solid rgba(237, 189, 137, 0.2);
+  background: rgba(11, 10, 9, 0.75);
+  color: var(--ivory, #f4f0e8);
+  font-size: 0.82rem;
+}
+
+/* #10 Event Pre-Flight Score Pill */
+.p26-preflight-score {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: 0.92rem;
+}
+
+@media (max-width: 640px) {
+  .p26-menu-popover {
+    right: 0;
+    left: auto;
+    min-width: 210px;
+  }
+
+  .p26-accordion > summary {
+    padding: 0.65rem 0.75rem;
+    font-size: 0.86rem;
+  }
+
+  .p26-accordion-body {
+    padding: 0 0.6rem 0.65rem;
+  }
+
+  .p26-safety-banner {
+    padding: 0.55rem 0.7rem;
+    font-size: 0.8rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .p26-accordion-chevron,
+  .p26-menu-item {
+    transition: none;
+  }
+}

@@ -381,7 +381,11 @@ export async function changePassword(user: User, token: string | undefined, inpu
     return { ok: true, revokedOtherSessions: revoked.count };
   });
 }
-export async function sessionFromToken(token?: string, requestUserAgent?: string | null) {
+export async function sessionFromToken(
+  token?: string,
+  requestUserAgent?: string | null,
+  requestIp?: string | null,
+) {
   if (!token || token.length > 128) return null;
   const session = await db.session.findUnique({
     where: { tokenHash: tokenDigest(token) },
@@ -446,21 +450,42 @@ export async function sessionFromToken(token?: string, requestUserAgent?: string
       data: { lastActiveAt: now },
     });
   }
+  if (requestIp) {
+    const { trackAndDetectSessionIpJump } = await import("./security/pass26-primitives");
+    await trackAndDetectSessionIpJump({
+      sessionId: session.id,
+      userId: session.userId,
+      previousIpHash: session.lastIpHash ?? null,
+      previousIpSeenAt: session.lastIpSeenAt ?? null,
+      requestIp,
+      now,
+    });
+  }
   return session;
 }
-export async function userFromToken(token?: string, requestUserAgent?: string | null) {
-  return (await sessionFromToken(token, requestUserAgent))?.user ?? null;
+export async function userFromToken(
+  token?: string,
+  requestUserAgent?: string | null,
+  requestIp?: string | null,
+) {
+  return (await sessionFromToken(token, requestUserAgent, requestIp))?.user ?? null;
 }
 export async function getCurrentUser() {
   const jar = await cookies();
   let ua: string | null = null;
+  let ip: string | null = null;
   try {
     const hdrs = await headers();
     ua = hdrs.get("user-agent");
+    ip = hdrs.get("x-forwarded-for")?.split(",")[0]?.trim() || hdrs.get("x-real-ip") || null;
   } catch {
     // Outside request headers context (e.g., direct unit call)
   }
-  return userFromToken(jar.get(sessionCookieName())?.value ?? jar.get("ruvora_session")?.value, ua);
+  return userFromToken(
+    jar.get(sessionCookieName())?.value ?? jar.get("ruvora_session")?.value,
+    ua,
+    ip,
+  );
 }
 export async function requireUser() {
   const user = await getCurrentUser();

@@ -704,6 +704,46 @@ Delivered all 13 Pass 13 upgrades across Packs A–D without mutating finalized 
 - Playwright E2E (`tests/e2e/*.spec.ts`, including `pass25-travel-lock-audit-clarity-ux.spec.ts`) — **24/24 specs, 48/48 tests PASS** (0 failures, 0 unexpected console errors, strict `0px` horizontal overflow on desktop & `390×844` mobile)
 - Live French visual QA: 17 screenshots captured (`screenshots_v25/`) and visually inspected via `view_file`; 3 real visual polishes caught, fixed, and re-verified (`.pill-row` / `.pill-btn` / `.is-active` styling on High-Risk filter pills in `pass14-workspace.tsx`, dropzone schema count updated `14 -> 16` in `src/i18n/pass22.ts` EN & FR, and localized daily burn-rate suffix `/j` vs `/d` in `src/components/growth.tsx`).
 
+### 6x. Pass 26: Concurrent IP-Jump Anomaly Detector, Export Burst Shield, Ed25519 Key Pinning + RFC 9530 Content-Digest / Strong 64-Hex ETag (304), Signed Audit Chain Proof, Read-Only Policy Dry-Run Simulator, Zero-Upload Document Anchors, Dispute Archival PDF Transcripts, Saved Offer Private Notes, Agency Executive Digest, Event Pre-Flight Readiness, Operator CLIs & Calm UX (`1` forward-only SQL migration #25, `73 -> 74` models, `0 EUR / 0 RU`)
+
+- **Schema & Migration #25 (`prisma/migrations/202612290025_pass26_ip_jump_document_anchors_saved_notes/migration.sql`):** Adds 1 Prisma model (`DocumentAnchor`) plus `Session.lastIpHash`, `Session.lastIpSeenAt`, and `SavedCampaign.privateNote`. Verified clean + upgrade via `node scripts/verify-migrations.mjs` (`25/25`).
+- **5 Zero-Trust Security & Cryptographic Hardening Additions:**
+  - **Concurrent IP-Jump Anomaly Detector (`< 15 min`, zero plaintext IP):** Hashes the normalized `/24` IPv4 or `/48` IPv6 prefix via HMAC-SHA256 (`Session.lastIpHash`, `lastIpSeenAt`); flags rapid subnet jumps inside `sessionFromToken` by emitting `RiskEvent("CONCURRENT_IP_JUMP")`, `AuditLog`, deduped `Notification("SECURITY_IP_JUMP", titleKey: "p26NotifIpJumpTitle", 1/60m)`, and Threat Radar telemetry.
+  - **Export Burst Anomaly Shield (`10 exports / 10 min`, `429 EXPORT_BURST_BLOCKED`):** Rolling burst cap enforced inside `stampForensicWatermark` with durable blocked `AuditLog` + `RiskEvent` + 12th Admin Threat Radar tile (**balanced 4×3 = 12-tile Threat Radar**).
+  - **Ed25519 SHA-256 Key Pinning + RFC 9530 `Content-Digest` & Strong 64-Hex `ETag` (`304 Not Modified`):** Exposes `publicKeyFingerprintSha256` on `/.well-known/ruvora-signing-key.json` and every Ed25519 signature block, adds `#pubkey-fp-copy` bar + offline key-pin input (`verify-key-pin-input`) in `/verify-receipt` and `CryptoSealInspectorModal`, and emits RFC 9530 `Content-Digest: sha-256=:...:` + deterministic 64-hex `ETag` (`304`) across all 5 public proof/status endpoints.
+  - **Signed Audit Chain Proof (`GET /api/admin/audit/chain-proof.json`, 17th verifiable schema `ruvora.audit_chain_proof.v1`):** Zero-PII forward-chained SHA-256 hash proof over up to 100 recent `AuditLog` rows, Ed25519-signed and watermarked, verifiable offline in `/verify-receipt` and via `pnpm ledger:verify-receipt`.
+  - **Read-Only Admin Security Policy Dry-Run Simulator (`POST /api/admin/security/policy-dry-run`, strictly 0 DB writes):** Evaluates blast radius across `BLOCK_DOMAIN`, `WITHDRAWAL_STRUCTURING`, `MEMBER_IP_ENFORCEMENT`, and `CIRCUIT_BREAKER_TRIP` with full EN/FR localized impact levels and findings.
+- **6 Non-Redundant `0 EUR / 0 RU` Features & Autonomous Operator CLIs:**
+  - **Zero-Upload Cryptographic Document Anchors (`DocumentAnchor` 74th model, 18th verifiable schema `ruvora.document_anchor.v1`):** 100% browser WebCrypto SHA-256 hashing (0 bytes uploaded), `GET/POST /api/security/document-anchors`, `DELETE /api/security/document-anchors/[id]`, `GET /api/security/document-anchors/[id]/certificate.json`, offline original local file byte-for-byte SHA-256 verification on `/verify-receipt`, and full GDPR Art. 17/20 parity (**33 collections**).
+  - **Archival Dispute Transcript `%PDF-1.4` (`GET /api/disputes/[id]/transcript.pdf`):** Anti-IDOR (`404`), strict member copy redaction (`X-Ruvora-Internal-Redacted: true`, zero staff notes/risk score/reviewer IDs) vs full admin copy (`ADMIN_FULL`), watermarked, mounted on creator and admin dispute rows.
+  - **Saved Offer Private Notes & OWASP CSV (`SavedCampaign.privateNote`, `PATCH /api/saved-campaigns/[campaignId]/note`, `GET /api/saved-campaigns/export.csv`):** Anti-IDOR user-scoped notes (max 300 chars) + OWASP formula-neutralized CSV export mounted in `/app/opportunities`.
+  - **Agency Workspace Executive Multi-Campaign Digest (`GET /api/workspaces/[id]/executive-digest.pdf` & `.csv`):** Fail-closed `MANAGE_CAMPAIGNS` RBAC (`403` for `VIEWER`/unrelated), exact `BigInt` budget/escrow/spend/CPA/7d burn/runway, zero creator PII, watermarked, mounted in `/app/advertiser?tab=ops`.
+  - **Sponsored Event Pre-Flight & Integrity Readiness (`POST /api/events/preflight`, score `0–100`, 0 DB writes):** Validates dates, exact `10,000 bps` tiers, EUR reserve coverage, URL Anti-SSRF/IDN/Blocked Domains, `>= 2` MFA approvers, and rules completeness inside `/app/event-studio?tab=create`.
+  - **3 Autonomous Operator CLIs (`package.json`):** `pnpm security:self-test` (`6/6`), `pnpm ledger:verify-chain` (zero-sum ledger + chained Ed25519 Merkle checkpoints), and `pnpm ledger:verify-receipt <file.json> [--pin <64-hex>]`.
+- **4 Calm UI, Decluttering, Pro Ergonomics & E2E Stability Upgrades (`src/app/styles/21-pass26-calm-headers-accordions-anchors.css`):**
+  - **Progressive Compact Security Accordions (`<details>`) with Live Status Badges & `Compact view / Expand all` Toggle** on `/app/security`, plus server hydration of `activityEvents` and `documentAnchors` in `GET /api/security` and `state.loading && !state.data` guard eliminating mount-time 401 logout races.
+  - **Calm Single-Row Action Headers with Auto-Closing `"Exports & Tools ▾"` Popover Menu** (`Escape` / outside-click close) on `/app/wallet`, `/app/security`, `/app/advertiser?tab=ops`, and `/admin?tab=audit`.
+  - **Contextual Operational Safety Banner inside `AppShell` (`OperationalSafetyBanner`, zero-CLS):** Hydrated inside `GET /api/dashboard` (`safetyBanner`, zero extra fetch).
+  - **Double-Encoded WCAG AAA Signal Glyphs (`.sig-glyph`: `●`/`▲`/`■`/`◆`) & Command Palette `⌘K` V11**, with strict `0px` horizontal overflow at `390px` mobile.
+
+### Verified checks on `feature/pass-26-ip-jump-export-burst-pinning-anchors-calm-ux` (2026-12-29)
+
+- `node scripts/verify-migrations.mjs` — **PASS** (`cleanMigrations: 25`, `upgradeMigrations: 25`, `exactEconomicHistoryPreserved: true`)
+- `pnpm format:check` — **PASS**
+- `pnpm lint` (`eslint . --max-warnings 0`) — **PASS (0 warnings, 0 errors)**
+- `pnpm typecheck` (`prisma generate && next typegen && tsc --noEmit`) — **PASS**
+- `pnpm audit --prod --audit-level=high` — **PASS (0 high/critical production vulnerabilities)**
+- `APP_URL=http://localhost:3000 pnpm test` (Vitest unit + provider contracts) — **37/37 files, 451/451 tests PASS** (including `tests/unit/pass26.test.ts` 8/8 and `tests/unit/i18n.test.ts` 6/6)
+- `DATABASE_URL="$TEST_DATABASE_URL" pnpm test:integration` (isolated PostgreSQL 18.4 `ruvora_test`) — **29/29 files, 192/192 tests PASS** (including `tests/integration/pass26-ip-jump-export-burst-anchors-digest.test.ts` 9/9 with real `pnpm ledger:verify-receipt --pin` CLI subprocess verification and exact 33-collection GDPR parity)
+- `pnpm worker:once` — **PASS**
+- `pnpm ops:preflight` — **PASS** (`25 migrations applied`, `Ledger balanced (netSum=0, unbalanced=0)`)
+- `pnpm security:audit-report` — **PASS** (`ruvora.security_audit_report.v1`, `zeroPiiGuarantee: true`, `ledgerBalanced: true`)
+- `pnpm security:self-test` — **PASS (6/6)**
+- `pnpm ledger:verify-chain` — **PASS** (ledger balanced + chained Ed25519 Merkle checkpoints valid)
+- `DATABASE_URL=postgresql://build:build@127.0.0.1:5432/build pnpm build` — **PASS (18/18 static pages)**
+- Playwright E2E (`tests/e2e/*.spec.ts`, including `pass26-ip-jump-anchors-calm-ux.spec.ts`) — **25/25 specs, 51/51 tests PASS** (0 failures, 0 console errors, strict `0px` horizontal overflow on desktop & `390×844` mobile)
+- Live French visual QA: 13 screenshots captured (`screenshots_v26/`) and visually inspected via `view_file`; 4 real visual polishes caught, fixed, and re-verified (`button-secondary` styling on Document Anchor Delete + Executive Digest PDF/CSV hierarchy in `pass26-security-features-ux.tsx`, full-width single-row Saved Offers filter/CSV export layout in `campaigns.tsx`, EN/FR localization of Security Policy Dry-Run `impactLevel` and all 11 finding codes in `pass26.ts`, and `flex-wrap` + `white-space: nowrap` on `#pubkey-fp-copy` `keyId` badge for `390px` mobile).
+
 ---
 
 ## 7. Remaining Launch Gates (Do Not Claim Production Readiness Before Completion)

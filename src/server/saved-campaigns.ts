@@ -61,6 +61,7 @@ export async function listSavedCampaigns(user: User) {
         state: r.campaign.state,
         budgetRemainingPct: pct,
         lowCapacity: pct > 0 && pct < 20,
+        privateNote: r.privateNote,
         endAt: r.campaign.endAt.toISOString(),
         savedAt: r.createdAt.toISOString(),
       };
