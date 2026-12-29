@@ -8,6 +8,7 @@ export interface Ed25519SignatureBlock {
   algorithm: "Ed25519";
   keyId: string;
   publicKeySpkiBase64: string;
+  publicKeyFingerprintSha256?: string;
   signatureBase64Url: string;
 }
 
@@ -16,6 +17,7 @@ export interface PublicSigningKeyDocument {
   algorithm: "Ed25519";
   keyId: string;
   publicKeySpkiBase64: string;
+  publicKeyFingerprintSha256: string;
   publicKeyPem: string;
   wellKnownPath: "/.well-known/ruvora-signing-key.json";
   verificationTarget: "/economy#sha256-verifier";
@@ -45,6 +47,10 @@ export function extractEd25519Signature(raw: unknown): Ed25519SignatureBlock | n
     algorithm: "Ed25519",
     keyId: sig.keyId,
     publicKeySpkiBase64: sig.publicKeySpkiBase64,
+    ...(typeof sig.publicKeyFingerprintSha256 === "string" &&
+    /^[a-f0-9]{64}$/i.test(sig.publicKeyFingerprintSha256)
+      ? { publicKeyFingerprintSha256: sig.publicKeyFingerprintSha256.toLowerCase() }
+      : {}),
     signatureBase64Url: sig.signatureBase64Url,
   };
 }
@@ -411,6 +417,8 @@ export interface ThreatRadarCounts {
   adminIpBlocks?: number;
   withdrawalStructuringBlocks?: number;
   memberIpBlocks?: number;
+  concurrentIpJumps?: number;
+  exportBurstBlocks?: number;
 }
 
 export interface ThreatRadarSummary extends ThreatRadarCounts {
@@ -419,6 +427,8 @@ export interface ThreatRadarSummary extends ThreatRadarCounts {
   adminIpBlocks: number;
   withdrawalStructuringBlocks: number;
   memberIpBlocks: number;
+  concurrentIpJumps: number;
+  exportBurstBlocks: number;
   totalAlerts: number;
   severity: "CALM" | "ELEVATED" | "CRITICAL";
   circuitBreakerActive: boolean;
@@ -433,6 +443,8 @@ export function summarizeThreatRadar(
   const adminIpBlocks = counts.adminIpBlocks ?? 0;
   const withdrawalStructuringBlocks = counts.withdrawalStructuringBlocks ?? 0;
   const memberIpBlocks = counts.memberIpBlocks ?? 0;
+  const concurrentIpJumps = counts.concurrentIpJumps ?? 0;
+  const exportBurstBlocks = counts.exportBurstBlocks ?? 0;
   const totalAlerts =
     counts.loginBurstCount +
     counts.payoutCooldownBlockedCount +
@@ -443,13 +455,17 @@ export function summarizeThreatRadar(
     canaryHoneypotTrips +
     adminIpBlocks +
     withdrawalStructuringBlocks +
-    memberIpBlocks;
+    memberIpBlocks +
+    concurrentIpJumps +
+    exportBurstBlocks;
 
   const severity: "CALM" | "ELEVATED" | "CRITICAL" =
     circuitBreakerActive ||
     counts.panicLockCount > 0 ||
     canaryHoneypotTrips > 0 ||
     withdrawalStructuringBlocks > 0 ||
+    concurrentIpJumps >= 2 ||
+    exportBurstBlocks >= 2 ||
     counts.loginBurstCount >= 3 ||
     counts.ssrfBlockedCount >= 3 ||
     adminIpBlocks >= 3
@@ -465,6 +481,8 @@ export function summarizeThreatRadar(
     adminIpBlocks,
     withdrawalStructuringBlocks,
     memberIpBlocks,
+    concurrentIpJumps,
+    exportBurstBlocks,
     totalAlerts,
     severity,
     circuitBreakerActive,

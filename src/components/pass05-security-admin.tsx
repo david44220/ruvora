@@ -479,7 +479,17 @@ export function AdminPass05Queues({ onChanged }: { onChanged?: () => void }) {
                   <strong>
                     {d.campaignName} — {d.creator.displayName}
                   </strong>
-                  <span className="tag">{d.state}</span>
+                  <div className="p24-inline-row">
+                    <a
+                      href={`/api/disputes/${encodeURIComponent(d.id)}/transcript.pdf`}
+                      className="button button-secondary button-small"
+                      download
+                      data-testid={`admin-dispute-transcript-pdf-${d.id}`}
+                    >
+                      <Download size={13} aria-hidden="true" /> {t("p26DisputeTranscriptPdf")}
+                    </a>
+                    <span className="tag">{d.state}</span>
+                  </div>
                 </div>
                 <DisputeFourEyesTimeline state={d.state} />
                 <p className="panel-description">{d.reason}</p>

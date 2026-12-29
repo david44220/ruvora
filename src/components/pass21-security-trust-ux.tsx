@@ -35,6 +35,7 @@ import { SecurePasswordInput } from "./pass20-security-status-ux";
 import { ArchivalPrintCartouche, ReadingProgressBar } from "./pass22-a11y-chrome";
 import { buildOfflineCliVerifyCommand } from "@/lib/pass24";
 import { FloatingBackToTopButton, ZenModeToggle } from "./pass24-clarity-chrome";
+import { KeyPinningFingerprintBar } from "./pass26-security-features-ux";
 import { ButtonLink, Empty, Eyebrow, Footer, Notice, PublicNav } from "./ui";
 
 // ============================================================================
@@ -259,6 +260,18 @@ export function AdminZeroTrustThreatRadarCard({
       label: t("p25RadarMemberIpLabel"),
       count: summary?.memberIpBlocks ?? 0,
       query: "MEMBER_IP_BLOCKED",
+    },
+    {
+      key: "ipJumps",
+      label: t("p26RadarIpJumps"),
+      count: summary?.concurrentIpJumps ?? 0,
+      query: "CONCURRENT_IP_JUMP",
+    },
+    {
+      key: "exportBursts",
+      label: t("p26RadarExportBursts"),
+      count: summary?.exportBurstBlocks ?? 0,
+      query: "EXPORT_BURST_BLOCKED",
     },
   ];
 
@@ -802,6 +815,8 @@ export function CryptoSealInspectorModal({
             </div>
           )}
         </dl>
+
+        <KeyPinningFingerprintBar keyId={keyId} />
 
         <div className="p24-cli-box">
           <div className="p24-inline-row" style={{ justifyContent: "space-between" }}>

@@ -181,6 +181,8 @@ export interface ParsedVerifiableArtifact {
     | "TRANSPARENCY_BUNDLE_V1"
     | "BACKUP_ATTESTATION_V1"
     | "USER_DOSSIER_360_V1"
+    | "AUDIT_CHAIN_PROOF_V1"
+    | "DOCUMENT_ANCHOR_V1"
     | "VIEW_KEY_PORTFOLIO_V1"
     | "BALANCE_ATTESTATION_V1"
     | "RECEIPTS_BUNDLE_V1"
@@ -208,6 +210,29 @@ export interface ParsedVerifiableArtifact {
     totalLiabilitiesMinor: string;
     includedAccountsCount: number;
     steps: { position: "left" | "right"; siblingHash: string; siblingSumMinor: string }[];
+  } | null;
+  auditChainProof?: {
+    genesisHash: string;
+    entryCount: number;
+    chainHeadHash: string;
+    entries: {
+      sequence: number;
+      createdAt: string;
+      action: string;
+      actorPseudonym: string;
+      targetRef: string;
+      previousHash: string;
+      entryHash: string;
+    }[];
+  } | null;
+  documentAnchor?: {
+    anchorId: string;
+    label: string;
+    category: string;
+    fileName: string;
+    fileSizeBytes: string;
+    documentSha256: string;
+    anchoredAt: string;
   } | null;
   zeroSumVerified: boolean | null;
   reserveConservedVerified?: boolean | null;
@@ -754,6 +779,114 @@ export function inspectVerifiableJsonArtifact(rawText: string): ParsedVerifiable
         zeroSumVerified: null,
         environmentLabel: typeof payload.environment === "string" ? payload.environment : null,
         summaryLabel: `Staff User 360° Dossier · ${handle}`,
+      };
+    }
+
+    if (
+      parsed &&
+      typeof parsed === "object" &&
+      parsed.payload &&
+      typeof parsed.payload === "object" &&
+      (parsed.schema === "ruvora.audit_chain_proof.v1" ||
+        (parsed.payload as Record<string, unknown>).schema === "ruvora.audit_chain_proof.v1")
+    ) {
+      const payload = parsed.payload as Record<string, unknown>;
+      const embedded =
+        typeof parsed.canonicalPayloadSha256 === "string"
+          ? normalizeSha256Hex(parsed.canonicalPayloadSha256)
+          : null;
+      const entriesRaw = Array.isArray(payload.entries) ? payload.entries : [];
+      const entries = entriesRaw
+        .filter(
+          (
+            e,
+          ): e is {
+            sequence: number;
+            createdAt: string;
+            action: string;
+            actorPseudonym: string;
+            targetRef: string;
+            previousHash: string;
+            entryHash: string;
+          } =>
+            Boolean(
+              e &&
+              typeof e === "object" &&
+              typeof (e as Record<string, unknown>).sequence === "number" &&
+              typeof (e as Record<string, unknown>).createdAt === "string" &&
+              typeof (e as Record<string, unknown>).action === "string" &&
+              typeof (e as Record<string, unknown>).actorPseudonym === "string" &&
+              typeof (e as Record<string, unknown>).targetRef === "string" &&
+              typeof (e as Record<string, unknown>).previousHash === "string" &&
+              typeof (e as Record<string, unknown>).entryHash === "string",
+            ),
+        )
+        .map((e) => ({
+          sequence: e.sequence,
+          createdAt: e.createdAt,
+          action: e.action,
+          actorPseudonym: e.actorPseudonym,
+          targetRef: e.targetRef,
+          previousHash: e.previousHash,
+          entryHash: e.entryHash,
+        }));
+      return {
+        kind: "AUDIT_CHAIN_PROOF_V1",
+        canonicalTextToHash: canonicalizeJson(payload),
+        embeddedSha256: embedded,
+        ed25519Signature,
+        auditChainProof:
+          typeof payload.genesisHash === "string" && typeof payload.chainHeadHash === "string"
+            ? {
+                genesisHash: payload.genesisHash,
+                entryCount: Number(payload.entryCount ?? entries.length),
+                chainHeadHash: payload.chainHeadHash,
+                entries,
+              }
+            : null,
+        zeroSumVerified: null,
+        environmentLabel: typeof payload.environment === "string" ? payload.environment : null,
+        summaryLabel: `Signed Audit Chain Proof · ${String(payload.entryCount ?? entries.length)} links`,
+      };
+    }
+
+    if (
+      parsed &&
+      typeof parsed === "object" &&
+      parsed.payload &&
+      typeof parsed.payload === "object" &&
+      (parsed.schema === "ruvora.document_anchor.v1" ||
+        (parsed.payload as Record<string, unknown>).schema === "ruvora.document_anchor.v1")
+    ) {
+      const payload = parsed.payload as Record<string, unknown>;
+      const embedded =
+        typeof parsed.canonicalPayloadSha256 === "string"
+          ? normalizeSha256Hex(parsed.canonicalPayloadSha256)
+          : null;
+      const docSha =
+        typeof payload.documentSha256 === "string"
+          ? normalizeSha256Hex(payload.documentSha256)
+          : null;
+      return {
+        kind: "DOCUMENT_ANCHOR_V1",
+        canonicalTextToHash: canonicalizeJson(payload),
+        embeddedSha256: embedded,
+        ed25519Signature,
+        documentAnchor:
+          docSha && typeof payload.fileName === "string"
+            ? {
+                anchorId: String(payload.anchorId ?? ""),
+                label: String(payload.label ?? payload.fileName),
+                category: String(payload.category ?? "CONTRACT"),
+                fileName: payload.fileName,
+                fileSizeBytes: String(payload.fileSizeBytes ?? "0"),
+                documentSha256: docSha,
+                anchoredAt: String(payload.anchoredAt ?? ""),
+              }
+            : null,
+        zeroSumVerified: null,
+        environmentLabel: typeof payload.environment === "string" ? payload.environment : null,
+        summaryLabel: `Zero-Upload Document Anchor · ${String(payload.label ?? payload.fileName ?? "document")}`,
       };
     }
 

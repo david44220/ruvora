@@ -55,6 +55,7 @@ export async function exportUserGdprData(user: User) {
     forensicWatermarks,
     trustedDevices,
     mutedCampaigns,
+    documentAnchors,
   ] = await Promise.all([
     db.user.findUniqueOrThrow({
       where: { id: user.id },
@@ -236,7 +237,7 @@ export async function exportUserGdprData(user: User) {
     }),
     db.savedCampaign.findMany({
       where: { userId: user.id },
-      select: { campaignId: true, createdAt: true },
+      select: { campaignId: true, privateNote: true, createdAt: true },
       orderBy: { createdAt: "desc" },
     }),
     db.audienceSubscriber.count({
@@ -421,6 +422,21 @@ export async function exportUserGdprData(user: User) {
       orderBy: { createdAt: "desc" },
       take: 200,
     }),
+    db.documentAnchor.findMany({
+      where: { userId: user.id },
+      select: {
+        id: true,
+        label: true,
+        category: true,
+        fileName: true,
+        fileSizeBytes: true,
+        sha256Hex: true,
+        note: true,
+        createdAt: true,
+      },
+      orderBy: { createdAt: "desc" },
+      take: 100,
+    }),
   ]);
 
   const rawBody = jsonValue({
@@ -472,6 +488,10 @@ export async function exportUserGdprData(user: User) {
     forensicWatermarks,
     trustedDevices,
     mutedCampaigns,
+    documentAnchors: documentAnchors.map((a) => ({
+      ...a,
+      fileSizeBytes: a.fileSizeBytes.toString(),
+    })),
   }) as Record<string, unknown>;
 
   const canonicalPayloadSha256 = createHash("sha256")
@@ -511,6 +531,7 @@ export async function exportUserGdprData(user: User) {
     forensicWatermarks: forensicWatermarks.length,
     trustedDevices: trustedDevices.length,
     mutedCampaigns: mutedCampaigns.length,
+    documentAnchors: documentAnchors.length,
   };
 
   return jsonValue({
@@ -622,6 +643,7 @@ export async function anonymizeUserAccount(
     await tx.savedOpportunityFilter.deleteMany({ where: { userId: user.id } });
     await tx.savedCampaign.deleteMany({ where: { userId: user.id } });
     await tx.mutedCampaign.deleteMany({ where: { userId: user.id } });
+    await tx.documentAnchor.deleteMany({ where: { userId: user.id } });
     await tx.ugcMessage.deleteMany({ where: { authorId: user.id } });
     await tx.shareLink.updateMany({ where: { ownerId: user.id }, data: { active: false } });
     await tx.promoCode.updateMany({ where: { creatorId: user.id }, data: { active: false } });

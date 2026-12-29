@@ -27,6 +27,9 @@ import {
   TravelVaultLockPanel,
 } from "./pass25-security-audit-ux";
 import type { MemberIpAllowlistView, TravelLockStateView } from "@/lib/pass25";
+import type { DocumentAnchorView } from "@/lib/pass26";
+import { ExportsToolsMenu, SecurityAccordion } from "./pass26-calm-ux";
+import { ZeroUploadDocumentAnchorCard } from "./pass26-security-features-ux";
 interface SecurityData {
   development: boolean;
   emailVerified: boolean;
@@ -36,6 +39,8 @@ interface SecurityData {
   passkeysCount?: number;
   travelLock?: TravelLockStateView;
   memberIpAllowlist?: MemberIpAllowlistView;
+  documentAnchors?: DocumentAnchorView[];
+  activityEvents?: { id: string; action: string; severity?: string; createdAt: string }[];
   sessions: { id: string; createdAt: string; expiresAt: string; mfaVerifiedAt: string | null }[];
 }
 type SecurityTabKey = "all" | "auth" | "sessions" | "passkeys" | "audit";
@@ -170,9 +175,19 @@ export function SecurityScreen() {
   }
   const [activityRefresh, setActivityRefresh] = useState(0);
   const [selectedSessionIds, setSelectedSessionIds] = useState<string[]>([]);
+  const [compactAccordions, setCompactAccordions] = useState(false);
+  const [travelAccOpen, setTravelAccOpen] = useState(true);
+  const [memberIpAccOpen, setMemberIpAccOpen] = useState(true);
   const otherSessionsCount = state.data
     ? state.data.sessions.filter((s) => s.id !== state.data!.currentSessionId).length
     : 0;
+
+  function toggleAllAccordions() {
+    const nextCompact = !compactAccordions;
+    setCompactAccordions(nextCompact);
+    setTravelAccOpen(!nextCompact);
+    setMemberIpAccOpen(!nextCompact);
+  }
 
   async function revokeOthersQuick() {
     const res = await action.run(
@@ -208,7 +223,7 @@ export function SecurityScreen() {
     }
   }
 
-  if (state.loading) return <Loading />;
+  if (state.loading && !state.data) return <Loading />;
   if (!state.data) return <Notice error message={t("unavailable")} />;
   const filteredSessions = filterTableRows(state.data.sessions, sessionsQuery, (s) => {
     const isCur = s.id === state.data!.currentSessionId;
@@ -220,7 +235,47 @@ export function SecurityScreen() {
         title={t("p2AccountSecurity")}
         subtitle={`${state.data.sessions.length} · ${state.data.mfaEnabled ? "MFA" : "TOTP"}`}
       />
-      <PageTitle title={t("p2AccountSecurity")} description={t("p2SecurityIntro")} />
+      <PageTitle title={t("p2AccountSecurity")} description={t("p2SecurityIntro")}>
+        <div className="p26-calm-actions no-print">
+          <button
+            type="button"
+            className="button button-secondary button-small"
+            onClick={toggleAllAccordions}
+            data-testid="security-compact-toggle"
+          >
+            {compactAccordions ? t("p26SecExpandAll") : t("p26SecCollapseAll")}
+          </button>
+          <ExportsToolsMenu
+            testId="security-exports-menu"
+            actions={[
+              {
+                id: "recovery-kit",
+                label: t("p25RecoveryKitBtn"),
+                href: "/api/security/recovery-kit.pdf",
+                download: true,
+                badge: "PDF",
+              },
+              {
+                id: "gdpr-export",
+                label: t("p5GdprExportBtn"),
+                href: "/api/account/gdpr/export?download=1",
+                download: true,
+                badge: "JSON",
+              },
+              {
+                id: "signing-key",
+                label: t("p21Ed25519PublicKeyLink"),
+                href: "/.well-known/ruvora-signing-key.json",
+              },
+              {
+                id: "verify-receipt",
+                label: t("p22VerifyPageTitle"),
+                href: "/verify-receipt",
+              },
+            ]}
+          />
+        </div>
+      </PageTitle>
       {action.notice && <Notice message={action.notice} error={action.failed} />}
       <SecurityPostureCard
         input={{
@@ -492,8 +547,30 @@ export function SecurityScreen() {
                 </button>
               </form>
             </section>
-            <TravelVaultLockPanel initialState={state.data.travelLock} />
-            <MemberIpAllowlistPanel initialInfo={state.data.memberIpAllowlist} />
+            <SecurityAccordion
+              id="travel-lock"
+              title={t("p25TravelLockTitle")}
+              badgeLabel={
+                state.data.travelLock?.active ? t("p26SecBadgeActive") : t("p26SecBadgeOff")
+              }
+              badgeSeverity={state.data.travelLock?.active ? "warn" : "info"}
+              open={travelAccOpen}
+              onToggle={setTravelAccOpen}
+            >
+              <TravelVaultLockPanel initialState={state.data.travelLock} />
+            </SecurityAccordion>
+            <SecurityAccordion
+              id="member-ip"
+              title={t("p25MemberIpTitle")}
+              badgeLabel={
+                state.data.memberIpAllowlist?.enabled ? t("p26SecBadgeActive") : t("p26SecBadgeOff")
+              }
+              badgeSeverity={state.data.memberIpAllowlist?.enabled ? "ok" : "info"}
+              open={memberIpAccOpen}
+              onToggle={setMemberIpAccOpen}
+            >
+              <MemberIpAllowlistPanel initialInfo={state.data.memberIpAllowlist} />
+            </SecurityAccordion>
             <Pass22SecurityZeroTrustPanels
               section="sessions"
               onSessionsChanged={() => void state.reload()}
@@ -531,13 +608,17 @@ export function SecurityScreen() {
       {showSec("passkeys") && (
         <>
           <PasskeysAndGdprPanel />
+          <ZeroUploadDocumentAnchorCard initialAnchors={state.data.documentAnchors} />
           <AccountClosurePreflightCard />
         </>
       )}
       {showSec("audit") && (
         <>
           <Pass22SecurityZeroTrustPanels section="audit" />
-          <SecurityActivityLogPanel refreshKey={activityRefresh} />
+          <SecurityActivityLogPanel
+            refreshKey={activityRefresh}
+            initialEvents={state.data.activityEvents}
+          />
         </>
       )}
       {showSec("audit") && state.data.development && (

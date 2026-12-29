@@ -590,7 +590,18 @@ export function ActivityDisputePanel({ activities }: { activities: Activity[] })
           <div className="dispute-row" key={dispute.id}>
             <div className="panel-header">
               <strong>{dispute.campaignName}</strong>
-              <span className="tag">{dispute.state}</span>
+              <div className="p24-inline-row">
+                <a
+                  href={`/api/disputes/${encodeURIComponent(dispute.id)}/transcript.pdf`}
+                  className="button button-secondary button-small"
+                  download
+                  title={t("p26DisputeTranscriptRedactedHint")}
+                  data-testid={`dispute-transcript-pdf-${dispute.id}`}
+                >
+                  <FileText size={13} aria-hidden="true" /> {t("p26DisputeTranscriptPdf")}
+                </a>
+                <span className="tag">{dispute.state}</span>
+              </div>
             </div>
             <DisputeFourEyesTimeline state={dispute.state} />
             <p className="panel-description">{dispute.reason}</p>

@@ -120,6 +120,7 @@ export async function getDashboard(user: User) {
     activeSessionsCount,
     withdrawalGuard,
     ledgerZeroSumAgg,
+    safetyBanner,
   ] = await Promise.all([
     user.roles.includes("CREATOR")
       ? db.campaignInvitation.count({ where: { creatorId: user.id, state: "PENDING" } })
@@ -200,6 +201,7 @@ export async function getDashboard(user: User) {
     db.session.count({ where: { userId: user.id, expiresAt: { gt: now } } }),
     getWithdrawalGuard(user),
     db.ledgerEntry.aggregate({ _sum: { amountMinor: true } }),
+    import("./pass26").then((m) => m.getOperationalSafetyBannerState(user)),
   ]);
 
   const securityPosture = computeSecurityPosture({
@@ -302,6 +304,7 @@ export async function getDashboard(user: User) {
       pendingAdminReviews,
       unreadNotifications,
     },
+    safetyBanner,
     cockpit: {
       healthStrip: {
         securityPostureScore: securityPosture.score,

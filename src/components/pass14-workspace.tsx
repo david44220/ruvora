@@ -582,20 +582,30 @@ type SecurityPostureInputCheckId = "email" | "mfa" | "passkey" | "recovery" | "s
 /**
  * Security Center V2 — Personal Security Activity Log (scoped read-only AuditLog for current user).
  */
-export function SecurityActivityLogPanel({ refreshKey = 0 }: { refreshKey?: number }) {
+export function SecurityActivityLogPanel({
+  refreshKey = 0,
+  initialEvents,
+}: {
+  refreshKey?: number;
+  initialEvents?: { id: string; action: string; severity?: string; createdAt: string }[];
+}) {
   const { t, locale } = useLocale();
   const [highRiskOnly, setHighRiskOnly] = useState(false);
-  const [events, setEvents] = useState<
-    { id: string; action: string; severity?: string; createdAt: string }[]
-  >([]);
-  const [loading, setLoading] = useState(true);
+  const [fetchedEvents, setFetchedEvents] = useState<
+    { id: string; action: string; severity?: string; createdAt: string }[] | null
+  >(null);
+  const [loading, setLoading] = useState(initialEvents === undefined);
+
+  const useInitial = initialEvents !== undefined && refreshKey === 0 && !highRiskOnly;
+  const events = useInitial ? initialEvents : (fetchedEvents ?? initialEvents ?? []);
 
   useEffect(() => {
+    if (useInitial) return;
     let active = true;
     const path = highRiskOnly ? "/security/activity?severity=HIGH" : "/security/activity";
     api<{ events: { id: string; action: string; severity?: string; createdAt: string }[] }>(path)
       .then((res) => {
-        if (active) setEvents(res.events);
+        if (active) setFetchedEvents(res.events);
       })
       .catch(() => {})
       .finally(() => {
@@ -604,7 +614,7 @@ export function SecurityActivityLogPanel({ refreshKey = 0 }: { refreshKey?: numb
     return () => {
       active = false;
     };
-  }, [refreshKey, highRiskOnly]);
+  }, [refreshKey, highRiskOnly, useInitial]);
 
   return (
     <section

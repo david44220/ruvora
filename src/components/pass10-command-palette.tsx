@@ -781,27 +781,88 @@ export function CommandPalette({
         prefixes: ["@wallet", "@admin"],
         keywords: ["compact", "columns", "colonnes", "table", "tableau", "density"],
       },
-    );
-    if (user.roles.includes("ADMIN")) {
-      list.push({
-        id: "p25-admin-blocked-domains",
+      {
+        id: "p26-document-anchors",
         section: "nav",
-        label: t("p25CmdkBlockedDomains"),
-        subtitle: "/admin?tab=audit",
-        href: "/admin?tab=audit",
-        prefixes: ["@admin", "@sec"],
+        label: t("p26CmdDocumentAnchors"),
+        subtitle: "/app/security?tab=passkeys#document-anchor-card",
+        href: "/app/security?tab=passkeys#document-anchor-card",
+        prefixes: ["@sec", "@verify"],
         keywords: [
-          "blocked",
-          "domains",
-          "homoglyph",
-          "idn",
-          "backup",
-          "attestation",
-          "dossier",
-          "360",
-          "admin",
+          "anchor",
+          "ancrage",
+          "zero-upload",
+          "document",
+          "sha256",
+          "proof",
+          "preuve",
+          "contract",
+          "contrat",
         ],
+      },
+      {
+        id: "p26-key-pinning",
+        section: "nav",
+        label: t("p26CmdKeyPinning"),
+        subtitle: "/verify-receipt",
+        href: "/verify-receipt",
+        prefixes: ["@verify", "@sec"],
+        keywords: ["pin", "pinning", "fingerprint", "empreinte", "ed25519", "rfc9530", "digest"],
+      },
+    );
+    if (user.roles.includes("ADVERTISER")) {
+      list.push({
+        id: "p26-executive-digest",
+        section: "nav",
+        label: t("p26CmdExecutiveDigest"),
+        subtitle: "/app/advertiser?tab=ops",
+        href: "/app/advertiser?tab=ops",
+        prefixes: ["@wallet"],
+        keywords: ["digest", "executive", "exécutif", "agency", "agence", "pdf", "csv", "runway"],
       });
+    }
+    if (user.roles.includes("ADMIN")) {
+      list.push(
+        {
+          id: "p25-admin-blocked-domains",
+          section: "nav",
+          label: t("p25CmdkBlockedDomains"),
+          subtitle: "/admin?tab=audit",
+          href: "/admin?tab=audit",
+          prefixes: ["@admin", "@sec"],
+          keywords: [
+            "blocked",
+            "domains",
+            "homoglyph",
+            "idn",
+            "backup",
+            "attestation",
+            "dossier",
+            "360",
+            "admin",
+          ],
+        },
+        {
+          id: "p26-admin-audit-chain-proof",
+          section: "nav",
+          label: t("p26CmdAuditChainProof"),
+          subtitle: "/admin?tab=audit#admin-audit-chain-proof-card",
+          href: "/admin?tab=audit#admin-audit-chain-proof-card",
+          prefixes: ["@admin", "@sec", "@verify"],
+          keywords: [
+            "audit",
+            "chain",
+            "chaîne",
+            "proof",
+            "preuve",
+            "dry-run",
+            "policy",
+            "simulateur",
+            "ip-jump",
+            "burst",
+          ],
+        },
+      );
     }
 
     return list;
