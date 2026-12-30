@@ -43,6 +43,8 @@ import {
   type WatchOnlyViewKeyItem,
   type WithdrawalGuardView,
 } from "@/lib/pass22";
+import { maskSensitiveText } from "@/lib/pass27";
+import { usePrivacyEye } from "./pass17-visual-ux";
 import { UnsavedChangesPill } from "./pass25-clarity-ux";
 import { WithdrawalGuardSimulatorCard } from "./pass25-security-audit-ux";
 import type { CockpitSummary } from "@/lib/types";
@@ -552,6 +554,7 @@ interface WalletGuardPayload {
 
 export function WithdrawalGuardAndDestinationsPanel() {
   const { t, locale } = useLocale();
+  const privacyHidden = usePrivacyEye();
   const state = useResource<WalletGuardPayload>("/wallet/guard");
   const guardAction = useAction();
   const destAction = useAction();
@@ -904,7 +907,10 @@ export function WithdrawalGuardAndDestinationsPanel() {
                 <div className="payout-row" key={dest.id} data-testid={`saved-dest-row-${dest.id}`}>
                   <div className="panel-header">
                     <div>
-                      <strong>{dest.label}</strong> <code className="mono">{dest.accountMask}</code>
+                      <strong>{dest.label}</strong>{" "}
+                      <code className="mono">
+                        {maskSensitiveText(dest.accountMask, privacyHidden, "generic")}
+                      </code>
                     </div>
                     <div className="button-row">
                       <span className={`pill-tag ${dest.active ? "report-status-active" : ""}`}>

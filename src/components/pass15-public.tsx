@@ -47,6 +47,7 @@ import {
 import { ProofOfLiabilitiesCard } from "./pass23-security-pol-ux";
 import { FloatingBackToTopButton, ZenModeToggle } from "./pass24-clarity-chrome";
 import { UnifiedTransparencyBundleButton } from "./pass24-security-audit-ux";
+import { PublicCampaignBudgetSplitSimulator } from "./pass27-ambient-gallery-ux";
 import { formatIndicativeCurrencyFromEurMinor, type DisplayCurrencyCode } from "@/lib/pass22";
 import { useToast } from "./toast";
 
@@ -321,6 +322,9 @@ export function PublicEconomyTrustCenter({ metrics }: { metrics: PublicTrustMetr
             </p>
           </div>
         </section>
+
+        {/* Transparent Campaign Budget & Multi-Creator Split Simulator (Pass 27) */}
+        <PublicCampaignBudgetSplitSimulator />
 
         {/* Interactive 4-System Separation Explorer (Pass 18) */}
         <FourSystemsSeparationExplorerCard />

@@ -29,6 +29,7 @@ import {
   Rows3,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   PanelLeftClose,
   PanelLeftOpen,
   Printer,
@@ -108,6 +109,12 @@ import { WalletAuditPackCard } from "./pass24-security-audit-ux";
 import { FilterResetChip, TableCompactToggle, useTableCompactMode } from "./pass25-clarity-ux";
 import { WalletPeriodDeltaStrip } from "./pass25-security-audit-ux";
 import { ExportsToolsMenu, OperationalSafetyBanner } from "./pass26-calm-ux";
+import {
+  DisplayAmbiencePopover,
+  WeeklyExecutiveBriefCard,
+  WorkspaceAmbientStage,
+} from "./pass27-ambient-gallery-ux";
+import { UserAlertRulesPanel } from "./pass27-alerts-notes-ux";
 
 const CreatorInquiriesTab = dynamic(
   () => import("./creator/CreatorInquiriesTab").then((m) => m.CreatorInquiriesTab),
@@ -329,6 +336,7 @@ export function AppShell({
         className={`app-layout ${sidebarCollapsed ? "is-sidebar-collapsed" : ""}`}
         data-density={density}
       >
+        <WorkspaceAmbientStage />
         <aside className={`sidebar ${menu ? "sidebar-open" : ""}`}>
           <div className="sidebar-head-row">
             <Brand compact={sidebarCollapsed} />
@@ -429,16 +437,16 @@ export function AppShell({
               <button
                 type="button"
                 className={`density-toggle-btn ${density === "compact" ? "is-compact" : ""}`}
-                title={t("p14DensityToggleLabel")}
+                title={`${t("p14DensityToggleLabel")} (${t(density === "compact" ? "p14DensityCompact" : "p14DensityComfort")})`}
                 aria-label={t("p14DensityToggleLabel")}
                 aria-pressed={density === "compact"}
                 data-testid="table-density-toggle"
                 onClick={toggleDensity}
               >
                 <Rows3 size={14} />
-                <span>{t(density === "compact" ? "p14DensityCompact" : "p14DensityComfort")}</span>
               </button>
-              <AccessibilityToggles />
+              <AccessibilityToggles compact />
+              <DisplayAmbiencePopover onOpenShortcuts={() => setShortcutsOpen(true)} />
               <button
                 type="button"
                 className="icon-button shortcuts-trigger-btn"
@@ -447,16 +455,20 @@ export function AppShell({
                 data-testid="shortcuts-help-btn"
                 onClick={() => setShortcutsOpen(true)}
               >
-                <Keyboard size={16} />
+                <Keyboard size={15} />
               </button>
               <NotificationsBell
                 initialUnread={resource.data?.unreadNotifications ?? 0}
                 onChanged={() => void resource.reload()}
               />
               {activeUser.handle && (
-                <Link className="topbar-profile-link" href={`/@${activeUser.handle}`}>
-                  {t("openProfile")}
-                  <ArrowUpRight size={15} />
+                <Link
+                  className="topbar-profile-link"
+                  href={`/@${activeUser.handle}`}
+                  title={t("openProfile")}
+                >
+                  <span className="topbar-profile-link-text">{t("openProfile")}</span>
+                  <ArrowUpRight size={14} />
                 </Link>
               )}
               <LanguageSwitch />
@@ -583,44 +595,51 @@ function OverviewScreen({ data, reload }: { data: Dashboard; reload: () => Promi
               {data.cockpit && (
                 <OverviewCockpit cockpit={data.cockpit} onReload={() => void reload()} />
               )}
-              <OnboardingChecklistCard
-                roles={data.user.roles}
-                hasAvatar={Boolean(data.user.avatarUrl)}
-                hasBio={Boolean(data.user.bio && data.user.bio.trim().length > 0)}
-                hasLinksOrSocials={Boolean(
-                  (data.user.socialLinks && data.user.socialLinks.length > 0) ||
-                  (data.user.customLinks && data.user.customLinks.length > 0),
-                )}
-                audienceVerified={data.user.audienceStatus === "VERIFIED"}
-                mfaEnabled={Boolean(data.user.mfaEnabledAt)}
-                hasShareLinks={Boolean(
-                  data.cockpit?.checklist.hasTrackedLink || data.activities.length > 0,
-                )}
-                hasCampaigns={data.campaigns.length > 0}
-              />
-              <div className="quick-profile" style={{ marginTop: 18 }}>
-                <div className="quick-profile-top">
-                  <AvatarBadge
-                    avatarUrl={data.user.avatarUrl}
-                    name={data.user.displayName}
-                    size={44}
-                  />
-                  <div>
-                    <h3>{data.user.displayName}</h3>
-                    <p className="handle">@{data.user.handle}</p>
+              <div className="p27-overview-gallery-grid" data-testid="overview-gallery-grid">
+                <div className="p27-overview-side-col">
+                  <WeeklyExecutiveBriefCard />
+                  <div className="quick-profile">
+                    <div className="quick-profile-top">
+                      <AvatarBadge
+                        avatarUrl={data.user.avatarUrl}
+                        name={data.user.displayName}
+                        size={44}
+                      />
+                      <div>
+                        <h3>{data.user.displayName}</h3>
+                        <p className="handle">@{data.user.handle}</p>
+                      </div>
+                    </div>
+                    <p>{t("linkDescriptionLabel")}</p>
+                    <Link className="profile-link" href={`/@${data.user.handle}`}>
+                      <span>
+                        <Link2 size={16} />@{data.user.handle}
+                      </span>
+                      <ArrowUpRight size={17} />
+                    </Link>
+                    <Link className="text-link" href="/app/settings">
+                      {t("manageProfile")}
+                      <ArrowUpRight size={15} />
+                    </Link>
                   </div>
                 </div>
-                <p>{t("linkDescriptionLabel")}</p>
-                <Link className="profile-link" href={`/@${data.user.handle}`}>
-                  <span>
-                    <Link2 size={16} />@{data.user.handle}
-                  </span>
-                  <ArrowUpRight size={17} />
-                </Link>
-                <Link className="text-link" href="/app/settings">
-                  {t("manageProfile")}
-                  <ArrowUpRight size={15} />
-                </Link>
+                <div className="p27-overview-side-col">
+                  <OnboardingChecklistCard
+                    roles={data.user.roles}
+                    hasAvatar={Boolean(data.user.avatarUrl)}
+                    hasBio={Boolean(data.user.bio && data.user.bio.trim().length > 0)}
+                    hasLinksOrSocials={Boolean(
+                      (data.user.socialLinks && data.user.socialLinks.length > 0) ||
+                      (data.user.customLinks && data.user.customLinks.length > 0),
+                    )}
+                    audienceVerified={data.user.audienceStatus === "VERIFIED"}
+                    mfaEnabled={Boolean(data.user.mfaEnabledAt)}
+                    hasShareLinks={Boolean(
+                      data.cockpit?.checklist.hasTrackedLink || data.activities.length > 0,
+                    )}
+                    hasCampaigns={data.campaigns.length > 0}
+                  />
+                </div>
               </div>
             </>
           )}
@@ -1126,6 +1145,20 @@ function WalletScreen({ data, reload }: { data: Dashboard; reload: () => Promise
                 badge: "PDF",
               },
               {
+                id: "weekly-brief-pdf",
+                label: t("p27WeeklyBriefPdfBtn"),
+                href: "/api/dashboard/weekly-brief.pdf",
+                download: true,
+                badge: "PDF",
+              },
+              {
+                id: "weekly-brief-json",
+                label: t("p27WeeklyBriefJsonBtn"),
+                href: "/api/dashboard/weekly-brief.json?download=1",
+                download: true,
+                badge: "Ed25519",
+              },
+              {
                 id: "verify-receipt",
                 label: t("p22VerifyPageTitle"),
                 href: "/verify-receipt",
@@ -1176,11 +1209,23 @@ function WalletScreen({ data, reload }: { data: Dashboard; reload: () => Promise
         <>
           <WalletPeriodDeltaStrip />
           <WalletBreakdownCharts transactions={data.transactions} rewardUnits={data.rewardUnits} />
-          <WalletCryptoProofsPanel />
-          <WalletAuditPackCard />
-          <div style={{ marginTop: 18 }}>
-            <ProofOfLiabilitiesCard mode="personal" />
-          </div>
+          <details open className="p27-glass-drawer" data-testid="wallet-crypto-drawer">
+            <summary>
+              <span className="p27-glass-drawer-summary-left">
+                <ShieldCheck size={15} aria-hidden="true" />
+                <span>{t("p27WalletCryptoDrawerTitle")}</span>
+              </span>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+                <small className="field-hint">{t("p27WalletCryptoDrawerHint")}</small>
+                <ChevronDown size={15} className="p27-glass-drawer-chevron" aria-hidden="true" />
+              </span>
+            </summary>
+            <div className="p27-glass-drawer-body">
+              <WalletCryptoProofsPanel />
+              <WalletAuditPackCard />
+              <ProofOfLiabilitiesCard mode="personal" />
+            </div>
+          </details>
           {renderLedgerAndRu()}
         </>
       )}
@@ -1188,11 +1233,23 @@ function WalletScreen({ data, reload }: { data: Dashboard; reload: () => Promise
       {activeTab === "ledger" && (
         <>
           <WalletPeriodDeltaStrip />
-          <WalletCryptoProofsPanel />
-          <WalletAuditPackCard />
-          <div style={{ marginTop: 18 }}>
-            <ProofOfLiabilitiesCard mode="personal" />
-          </div>
+          <details open className="p27-glass-drawer" data-testid="wallet-crypto-drawer">
+            <summary>
+              <span className="p27-glass-drawer-summary-left">
+                <ShieldCheck size={15} aria-hidden="true" />
+                <span>{t("p27WalletCryptoDrawerTitle")}</span>
+              </span>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+                <small className="field-hint">{t("p27WalletCryptoDrawerHint")}</small>
+                <ChevronDown size={15} className="p27-glass-drawer-chevron" aria-hidden="true" />
+              </span>
+            </summary>
+            <div className="p27-glass-drawer-body">
+              <WalletCryptoProofsPanel />
+              <WalletAuditPackCard />
+              <ProofOfLiabilitiesCard mode="personal" />
+            </div>
+          </details>
           {renderLedgerAndRu()}
         </>
       )}
@@ -1439,6 +1496,7 @@ export function DashboardScreen({
           <ProfileModulesEditor user={data.user} onSaved={() => void reload()} />
         </div>
         <NotificationPrefsPanel />
+        <UserAlertRulesPanel />
       </>
     );
   return <OverviewScreen data={data} reload={reload} />;

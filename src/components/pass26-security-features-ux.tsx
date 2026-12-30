@@ -30,6 +30,8 @@ import {
 } from "@/lib/pass26";
 import { HelpTip } from "./pass24-clarity-chrome";
 import { SignalGlyph } from "./pass26-calm-ux";
+import { maskSensitiveText } from "@/lib/pass27";
+import { usePrivacyEye } from "./pass17-visual-ux";
 
 // ============================================================================
 // #3 Ed25519 SHA-256 Key Pinning Fingerprint Bar (#pubkey-fp-copy)
@@ -797,6 +799,7 @@ export function SavedOfferPrivateNoteEditor({
   onSaved?: (nextNote: string) => void;
 }) {
   const { locale, t } = useLocale();
+  const privacyHidden = usePrivacyEye();
   const [value, setValue] = useState(initialNote);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
@@ -826,18 +829,24 @@ export function SavedOfferPrivateNoteEditor({
 
   return (
     <div className="p26-saved-note-row" data-testid={`saved-note-editor-${campaignId}`}>
-      <input
-        type="text"
-        maxLength={300}
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
-        placeholder={t("p26SavedNotePlaceholder")}
-        data-testid={`saved-note-input-${campaignId}`}
-      />
+      {privacyHidden && value.trim().length > 0 ? (
+        <span className="field-hint" data-testid={`saved-note-masked-${campaignId}`}>
+          {maskSensitiveText(value, true, "note")}
+        </span>
+      ) : (
+        <input
+          type="text"
+          maxLength={300}
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          placeholder={t("p26SavedNotePlaceholder")}
+          data-testid={`saved-note-input-${campaignId}`}
+        />
+      )}
       <button
         type="button"
         className="button button-secondary button-small"
-        disabled={busy}
+        disabled={busy || privacyHidden}
         onClick={() => void saveNote()}
         data-testid={`saved-note-save-${campaignId}`}
       >

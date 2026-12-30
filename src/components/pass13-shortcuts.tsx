@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Keyboard, X } from "lucide-react";
 import { useLocale } from "@/i18n/provider";
 import { togglePrivacyEyeStore, toggleSidebarCollapsedStore } from "@/lib/pass17";
+import { toggleGalleryFocusStore } from "@/lib/pass27";
 import { Eyebrow } from "./ui";
 
 function isTypingTarget(target: EventTarget | null): boolean {
@@ -15,7 +16,7 @@ function isTypingTarget(target: EventTarget | null): boolean {
 }
 
 /**
- * Global keyboard navigation controller (g+o/p/w/c/a/s/e, `[` sidebar rail, `Alt+P` Privacy Eye)
+ * Global keyboard navigation controller (g+o/p/w/c/a/s/e, `[` sidebar rail, `Alt+P` Privacy Eye, `Alt+B` Gallery Focus)
  * and accessible `?` Shortcuts Help modal. Strictly inert while focus is inside form controls.
  */
 export function KeyboardShortcutsController({
@@ -42,6 +43,12 @@ export function KeyboardShortcutsController({
       if (e.altKey && !e.metaKey && !e.ctrlKey && e.key.toLowerCase() === "p") {
         e.preventDefault();
         togglePrivacyEyeStore();
+        return;
+      }
+
+      if (e.altKey && !e.metaKey && !e.ctrlKey && e.key.toLowerCase() === "b") {
+        e.preventDefault();
+        toggleGalleryFocusStore();
         return;
       }
 
@@ -116,6 +123,7 @@ export function KeyboardShortcutsController({
     { keys: ["?"], label: t("p13ShortcutHelp") },
     { keys: ["["], label: t("p17ShortcutSidebarRail") },
     { keys: ["Alt", "P"], label: t("p17ShortcutPrivacyEye") },
+    { keys: ["Alt", "B"], label: t("p27ShortcutGalleryFocus") },
     { keys: ["G", "O"], label: t("p13ShortcutGoOverview") },
     { keys: ["G", "P"], label: t("p13ShortcutGoPromote") },
     { keys: ["G", "W"], label: t("p13ShortcutGoWallet") },

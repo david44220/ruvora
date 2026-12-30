@@ -38,6 +38,8 @@ import {
 } from "@/lib/pass25";
 import { HelpTip } from "./pass24-clarity-chrome";
 import { UnsavedChangesPill } from "./pass25-clarity-ux";
+import { maskSensitiveText } from "@/lib/pass27";
+import { usePrivacyEye } from "./pass17-visual-ux";
 
 function formatEurMinor(minorStr: string, locale: string): string {
   try {
@@ -308,6 +310,7 @@ export function MemberIpAllowlistPanel({
   initialInfo?: MemberIpAllowlistView;
 } = {}) {
   const { locale, t } = useLocale();
+  const privacyHidden = usePrivacyEye();
   const initialJoined = initialInfo ? initialInfo.cidrs.join("\n") : "";
   const [info, setInfo] = useState<MemberIpAllowlistView | null>(initialInfo ?? null);
   const [entries, setEntries] = useState(initialJoined);
@@ -408,7 +411,10 @@ export function MemberIpAllowlistPanel({
       <form onSubmit={handleSave} className="p25-form-grid">
         <div className="p25-check-row">
           <span>
-            {t("p25MemberIpCurrentLabel")}: <code>{info?.currentIp ?? "—"}</code>
+            {t("p25MemberIpCurrentLabel")}:{" "}
+            <code data-testid="member-ip-current-value">
+              {info?.currentIp ? maskSensitiveText(info.currentIp, privacyHidden, "cidr") : "—"}
+            </code>
           </span>
           <button
             type="button"

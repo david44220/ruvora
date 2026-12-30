@@ -51,6 +51,7 @@ import {
 import { UrlPreflightCheckerWidget } from "./pass24-security-audit-ux";
 import { FilterResetChip, UnsavedChangesPill } from "./pass25-clarity-ux";
 import { SavedOfferPrivateNoteEditor } from "./pass26-security-features-ux";
+import { CampaignTeamNotesPanel } from "./pass27-alerts-notes-ux";
 
 const AdvertiserCampaignsTab = dynamic(
   () => import("./advertiser/AdvertiserCampaignsTab").then((m) => m.AdvertiserCampaignsTab),
@@ -1184,6 +1185,7 @@ export function CampaignCard({
           onToppedUp={reload}
         />
       )}
+      <CampaignTeamNotesPanel campaignId={campaign.id} />
       {action.notice && <Notice message={action.notice} error={action.failed} />}
     </article>
   );

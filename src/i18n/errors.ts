@@ -767,6 +767,14 @@ const errors: Record<string, [string, string]> = {
     "Save this offer to your watchlist before adding a private note.",
     "Enregistrez cette offre dans vos favoris avant d’ajouter une note privée.",
   ],
+  ALERT_RULE_LIMIT_REACHED: [
+    "You have reached the maximum of 15 custom alert rules.",
+    "Vous avez atteint la limite de 15 règles d’alerte personnalisées.",
+  ],
+  TEAM_NOTE_LIMIT_REACHED: [
+    "This campaign has reached the maximum of 50 internal team notes.",
+    "Cette campagne a atteint la limite de 50 notes d’équipe internes.",
+  ],
 };
 export function errorMessage(code: string, locale: Locale) {
   return (

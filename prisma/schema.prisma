@@ -207,6 +207,8 @@ model User {
   mutedCampaigns               MutedCampaign[]
   createdBlockedDomains        BlockedDomain[]      @relation("BlockedDomainCreator")
   documentAnchors              DocumentAnchor[]
+  alertRules                   UserAlertRule[]
+  campaignTeamNotes            CampaignTeamNote[]
 }
 
 model Session {
@@ -289,6 +291,7 @@ model Campaign {
   mutedBy                 MutedCampaign[]
   audienceBroadcasts      AudienceBroadcast[]
   shareReports            CampaignShareReport[]
+  teamNotes               CampaignTeamNote[]
 
   @@index([state, startAt, endAt])
   @@index([advertiserId, createdAt])
@@ -1550,6 +1553,38 @@ model DocumentAnchor {
 
   @@unique([userId, sha256Hex])
   @@index([userId, createdAt])
+}
+
+model UserAlertRule {
+  id              String    @id @default(cuid())
+  userId          String
+  name            String
+  metric          String
+  thresholdValue  Int
+  channel         String    @default("IN_APP")
+  enabled         Boolean   @default(true)
+  lastTriggeredAt DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, enabled])
+  @@index([userId, createdAt])
+}
+
+model CampaignTeamNote {
+  id         String   @id @default(cuid())
+  campaignId String
+  authorId   String
+  content    String
+  pinned     Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  author     User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([campaignId, pinned, createdAt])
+  @@index([authorId, createdAt])
 }
 
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Search } from "lucide-react";
+import { ChevronDown, Search, SlidersHorizontal } from "lucide-react";
 import { useLocale } from "@/i18n/provider";
 import type { MessageKey } from "@/i18n/messages";
 import { filterAdvertiserCampaigns } from "@/lib/pass18";
@@ -102,18 +102,6 @@ export function AdvertiserCampaignsTab({
         ))}
       </div>
 
-      {(focus === "all" || focus === "tools") && (
-        <AdvertiserPersonalTemplatesPanel
-          campaigns={campaigns}
-          workspaceId={workspaceId}
-          onApplyTemplate={(template) => {
-            setWhatIfPreset(null);
-            setAppliedTemplate({ template, nonce: Date.now() });
-            onStartCreate?.();
-          }}
-        />
-      )}
-
       {(creating || Boolean(appliedTemplate) || Boolean(whatIfPreset)) && (
         <CampaignForm
           key={formKey}
@@ -129,7 +117,7 @@ export function AdvertiserCampaignsTab({
       )}
 
       {(focus === "all" || focus === "list") && (
-        <div className="tab-focus-group">
+        <div className="tab-focus-group" data-testid="adv-campaigns-primary-list">
           {campaigns.length > 0 && (
             <div className="campaigns-filter-toolbar" data-testid="adv-campaigns-filter-bar">
               <label className="campaigns-filter-search">
@@ -182,24 +170,45 @@ export function AdvertiserCampaignsTab({
       )}
 
       {(focus === "all" || focus === "tools") && (
-        <div className="tab-focus-group">
-          <ReachBudgetEstimator compact />
-          <WhatIfBudgetScenariosCard
-            baseBudgetMinor={10_000n}
-            unitCostMinor={100n}
-            durationDays={14}
-            onApply={(scenario) => {
-              setAppliedTemplate(null);
-              setWhatIfPreset({
-                budgetMinor: scenario.budgetMinor,
-                dailyBudgetMinor: scenario.dailyBudgetMinor,
-                unitCostMinor: scenario.unitCostMinor,
-                nonce: Date.now(),
-              });
-              onStartCreate?.();
-            }}
-          />
-        </div>
+        <details open className="p27-glass-drawer" data-testid="adv-tools-drawer">
+          <summary>
+            <span className="p27-glass-drawer-summary-left">
+              <SlidersHorizontal size={15} aria-hidden="true" />
+              <span>{t("p27AdvToolsDrawerTitle")}</span>
+            </span>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+              <small className="field-hint">{t("p27AdvToolsDrawerHint")}</small>
+              <ChevronDown size={15} className="p27-glass-drawer-chevron" aria-hidden="true" />
+            </span>
+          </summary>
+          <div className="p27-glass-drawer-body">
+            <AdvertiserPersonalTemplatesPanel
+              campaigns={campaigns}
+              workspaceId={workspaceId}
+              onApplyTemplate={(template) => {
+                setWhatIfPreset(null);
+                setAppliedTemplate({ template, nonce: Date.now() });
+                onStartCreate?.();
+              }}
+            />
+            <ReachBudgetEstimator compact />
+            <WhatIfBudgetScenariosCard
+              baseBudgetMinor={10_000n}
+              unitCostMinor={100n}
+              durationDays={14}
+              onApply={(scenario) => {
+                setAppliedTemplate(null);
+                setWhatIfPreset({
+                  budgetMinor: scenario.budgetMinor,
+                  dailyBudgetMinor: scenario.dailyBudgetMinor,
+                  unitCostMinor: scenario.unitCostMinor,
+                  nonce: Date.now(),
+                });
+                onStartCreate?.();
+              }}
+            />
+          </div>
+        </details>
       )}
     </div>
   );

@@ -286,6 +286,15 @@ export function SecurityScreen() {
           activeSessionsCount: state.data.sessions.length,
         }}
       />
+      {compactAccordions && (
+        <p
+          className="field-hint"
+          style={{ marginBottom: 12 }}
+          data-testid="security-smart-compact-hint"
+        >
+          {t("p27SecuritySmartCompactHint")}
+        </p>
+      )}
       <nav
         className="promote-tabs security-tabs"
         role="tablist"

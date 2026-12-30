@@ -56,6 +56,8 @@ export async function exportUserGdprData(user: User) {
     trustedDevices,
     mutedCampaigns,
     documentAnchors,
+    alertRules,
+    campaignTeamNotes,
   ] = await Promise.all([
     db.user.findUniqueOrThrow({
       where: { id: user.id },
@@ -437,6 +439,33 @@ export async function exportUserGdprData(user: User) {
       orderBy: { createdAt: "desc" },
       take: 100,
     }),
+    db.userAlertRule.findMany({
+      where: { userId: user.id },
+      select: {
+        id: true,
+        name: true,
+        metric: true,
+        thresholdValue: true,
+        channel: true,
+        enabled: true,
+        lastTriggeredAt: true,
+        createdAt: true,
+      },
+      orderBy: { createdAt: "desc" },
+      take: 100,
+    }),
+    db.campaignTeamNote.findMany({
+      where: { authorId: user.id },
+      select: {
+        id: true,
+        campaignId: true,
+        content: true,
+        pinned: true,
+        createdAt: true,
+      },
+      orderBy: { createdAt: "desc" },
+      take: 200,
+    }),
   ]);
 
   const rawBody = jsonValue({
@@ -492,6 +521,8 @@ export async function exportUserGdprData(user: User) {
       ...a,
       fileSizeBytes: a.fileSizeBytes.toString(),
     })),
+    alertRules,
+    campaignTeamNotes,
   }) as Record<string, unknown>;
 
   const canonicalPayloadSha256 = createHash("sha256")
@@ -532,6 +563,8 @@ export async function exportUserGdprData(user: User) {
     trustedDevices: trustedDevices.length,
     mutedCampaigns: mutedCampaigns.length,
     documentAnchors: documentAnchors.length,
+    alertRules: alertRules.length,
+    campaignTeamNotes: campaignTeamNotes.length,
   };
 
   return jsonValue({
@@ -644,6 +677,8 @@ export async function anonymizeUserAccount(
     await tx.savedCampaign.deleteMany({ where: { userId: user.id } });
     await tx.mutedCampaign.deleteMany({ where: { userId: user.id } });
     await tx.documentAnchor.deleteMany({ where: { userId: user.id } });
+    await tx.userAlertRule.deleteMany({ where: { userId: user.id } });
+    await tx.campaignTeamNote.deleteMany({ where: { authorId: user.id } });
     await tx.ugcMessage.deleteMany({ where: { authorId: user.id } });
     await tx.shareLink.updateMany({ where: { ownerId: user.id }, data: { active: false } });
     await tx.promoCode.updateMany({ where: { creatorId: user.id }, data: { active: false } });
