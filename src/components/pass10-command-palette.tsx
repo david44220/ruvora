@@ -19,6 +19,7 @@ import {
   toggleTableCompact,
   type RecentPageEntry,
 } from "@/lib/pass25";
+import { setAmbientModeStore, toggleGalleryFocusStore } from "@/lib/pass27";
 import type { Campaign, DashboardPaletteMeta, User } from "@/lib/types";
 import { useToast } from "./toast";
 
@@ -809,6 +810,70 @@ export function CommandPalette({
         prefixes: ["@verify", "@sec"],
         keywords: ["pin", "pinning", "fingerprint", "empreinte", "ed25519", "rfc9530", "digest"],
       },
+      {
+        id: "p27-ambience-gallery",
+        section: "action",
+        label: t("p27CmdAmbienceGallery"),
+        subtitle: "Galerie · Smoked Glass",
+        href: pathname,
+        actionId: "SET_AMBIENCE_GALLERY",
+        keywords: ["ambience", "ambiance", "gallery", "galerie", "background", "fond", "glass"],
+      },
+      {
+        id: "p27-ambience-balanced",
+        section: "action",
+        label: t("p27CmdAmbienceBalanced"),
+        subtitle: "Équilibré · Smoked Glass",
+        href: pathname,
+        actionId: "SET_AMBIENCE_BALANCED",
+        keywords: ["ambience", "ambiance", "balanced", "equilibre", "background", "fond"],
+      },
+      {
+        id: "p27-ambience-minimal",
+        section: "action",
+        label: t("p27CmdAmbienceMinimal"),
+        subtitle: "Minimal · Focus",
+        href: pathname,
+        actionId: "SET_AMBIENCE_MINIMAL",
+        keywords: ["ambience", "ambiance", "minimal", "calm", "background", "fond"],
+      },
+      {
+        id: "p27-gallery-focus",
+        section: "action",
+        label: t("p27CmdGalleryFocus"),
+        subtitle: "Alt+B",
+        href: pathname,
+        actionId: "TOGGLE_GALLERY_FOCUS",
+        keywords: ["gallery", "galerie", "focus", "margins", "marges", "artwork", "alt+b"],
+      },
+      {
+        id: "p27-weekly-brief-pdf",
+        section: "action",
+        label: t("p27CmdWeeklyBriefPdf"),
+        subtitle: "/api/dashboard/weekly-brief.pdf",
+        href: "/api/dashboard/weekly-brief.pdf",
+        actionId: "DOWNLOAD_MONTHLY_ZIP",
+        prefixes: ["@wallet", "@verify"],
+        keywords: ["weekly", "brief", "hebdo", "hebdomadaire", "pdf", "ed25519", "signed"],
+      },
+      {
+        id: "p27-alert-rules",
+        section: "nav",
+        label: t("p27CmdAlertRules"),
+        subtitle: "/app/settings#alert-rules-card",
+        href: "/app/settings#alert-rules-card",
+        prefixes: ["@sec"],
+        keywords: ["alert", "alerte", "threshold", "seuil", "rules", "regles", "budget"],
+      },
+      {
+        id: "p27-budget-simulator",
+        section: "nav",
+        label: t("p27CmdBudgetSimulator"),
+        subtitle: "/economy#budget-split-simulator",
+        href: "/economy#budget-split-simulator",
+        prefixes: ["@wallet"],
+        keywords: ["budget", "split", "simulator", "simulateur", "escrow", "sequestre", "creators"],
+      },
     );
     if (user.roles.includes("ADVERTISER")) {
       list.push({
@@ -913,6 +978,26 @@ export function CommandPalette({
     if (cmd.actionId === "TOGGLE_PRIVACY_EYE") {
       togglePrivacyEyeStore();
       showToast(t("p18CmdExecutedToast"), "info");
+      return;
+    }
+    if (cmd.actionId === "SET_AMBIENCE_GALLERY") {
+      setAmbientModeStore("gallery");
+      showToast(`${t("p27AmbienceHeading")}: ${t("p27AmbienceGallery")}`, "info");
+      return;
+    }
+    if (cmd.actionId === "SET_AMBIENCE_BALANCED") {
+      setAmbientModeStore("balanced");
+      showToast(`${t("p27AmbienceHeading")}: ${t("p27AmbienceBalanced")}`, "info");
+      return;
+    }
+    if (cmd.actionId === "SET_AMBIENCE_MINIMAL") {
+      setAmbientModeStore("minimal");
+      showToast(`${t("p27AmbienceHeading")}: ${t("p27AmbienceMinimal")}`, "info");
+      return;
+    }
+    if (cmd.actionId === "TOGGLE_GALLERY_FOCUS") {
+      const active = toggleGalleryFocusStore();
+      showToast(`${t("p27GalleryFocusLabel")}: ${active ? "ON" : "OFF"}`, "info");
       return;
     }
     if (cmd.actionId === "TOGGLE_DENSITY") {

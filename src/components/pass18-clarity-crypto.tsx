@@ -801,6 +801,14 @@ export function OfflineSha256VerifierCard() {
                   <ShieldCheck size={13} /> {t("p26AnchorTitle")}
                 </span>
               )}
+              {artifactMeta?.kind === "WEEKLY_BRIEF_V1" && (
+                <span
+                  className="pill-tag report-status-active"
+                  data-testid="sha256-weekly-brief-v1-ok"
+                >
+                  <ShieldCheck size={13} /> {t("p27WeeklyBriefVerifyBadge")}
+                </span>
+              )}
               {auditChainResult && (
                 <span
                   className={`pill-tag ${auditChainResult.valid ? "report-status-active" : "report-status-revoked"}`}

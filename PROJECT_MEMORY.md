@@ -744,6 +744,46 @@ Delivered all 13 Pass 13 upgrades across Packs A–D without mutating finalized 
 - Playwright E2E (`tests/e2e/*.spec.ts`, including `pass26-ip-jump-anchors-calm-ux.spec.ts`) — **25/25 specs, 51/51 tests PASS** (0 failures, 0 console errors, strict `0px` horizontal overflow on desktop & `390×844` mobile)
 - Live French visual QA: 13 screenshots captured (`screenshots_v26/`) and visually inspected via `view_file`; 4 real visual polishes caught, fixed, and re-verified (`button-secondary` styling on Document Anchor Delete + Executive Digest PDF/CSV hierarchy in `pass26-security-features-ux.tsx`, full-width single-row Saved Offers filter/CSV export layout in `campaigns.tsx`, EN/FR localization of Security Policy Dry-Run `impactLevel` and all 11 finding codes in `pass26.ts`, and `flex-wrap` + `white-space: nowrap` on `#pubkey-fp-copy` `keyId` badge for `390px` mobile).
 
+### 6y. Pass 27: Persistent Canonical Ambient Stage & Obsidian Smoked Glass, Gallery Focus Mode (`Alt+B`), Decluttered Dashboards, Custom Threshold Alert Rules, Agency Campaign Team Notes, Signed 1-Page Weekly Executive Brief, Public Budget/Split Simulator & Safe Screen Share V2 (`1` forward-only SQL migration #26, `74 -> 76` models, `0 EUR / 0 RU`)
+
+- **Schema & Migration #26 (`prisma/migrations/202612300026_pass27_alert_rules_campaign_team_notes/migration.sql`):** Adds 2 Prisma models (`UserAlertRule` 75th model and `CampaignTeamNote` 76th model) with relational indexes and cascade constraints. Verified clean + upgrade via `node scripts/verify-migrations.mjs` (`26/26`).
+- **5 Luxury Premium UI, Visual Organization & Background Appreciation Upgrades (`src/app/styles/22-pass27-ambient-glass-gallery-ux.css`):**
+  - **Persistent Canonical Ambient Stage (`WorkspaceAmbientStage`) & Obsidian Smoked Glass Surfaces:** Reuses exclusively the 3 canonical Ruvora WebP artworks (`VISUAL_ASSET_MANIFEST.md`: `/assets/orbs/ruvora-orb-960.webp` on `/app`, `/assets/hero/ruvora-flagship-1280.webp` on `/app/advertiser` & `/app/promote`, `/assets/events/ruvora-event-1280.webp` on `/app/events` & `/app/event-studio` via `resolveAmbientArtwork`) behind translucent smoked-glass surfaces (`backdrop-filter: blur(18px) saturate(124%)`), with strict opaque fallback on `html[data-contrast="high"]` (WCAG AAA) and `prefers-reduced-motion: reduce`, plus sticky-safe `.app-layout { overflow-x: clip; }` guaranteeing deterministic `0px` mobile overflow across all viewport resizes.
+  - **Persistent Background Ambience Selector (`gallery` [default] / `balanced` / `minimal`):** Backed by `useSyncExternalStore` (`ruvora:bg-ambience`) + `html[data-ambience]`.
+  - **Decluttered Single-Row Topbar:** Compact `32px` icon-only pills (`table-density-toggle`, `<AccessibilityToggles compact />`, `privacy-eye-toggle`, `shortcuts-help-btn`), auto-closing `Display & Ambience ▾` (`DisplayAmbiencePopover`), and non-wrapping `Open public profile ↗` pill.
+  - **Luxury Gallery Spacing, Ultra-Slim `28px` 1-Line Dev Pill & Gallery Focus Mode (`Alt+B`):** Opens generous atmospheric margins (`html[data-gallery-focus="true"]`) to appreciate the canonical background artwork without clutter.
+  - **Refined 4-System Smoked-Glass KPI Tiles (`min-height: 122px`):** Distinct `2px` colored top accent bar per permanently separated value system (EUR champagne, RU bronze, XP sage emerald, Event Points violet).
+- **5 Non-Redundant `0 EUR / 0 RU` Features:**
+  - **Custom Threshold Alert Rules (`UserAlertRule` 75th model):** 4 rule types (`CAMPAIGN_BUDGET_LOW`, `CLICKS_7D_THRESHOLD`, `CONVERSIONS_7D_THRESHOLD`, `EVENT_ENDING_SOON`), max 15/user, 24-hour anti-spam cooldown, `GET/POST /api/alert-rules`, `PATCH/DELETE /api/alert-rules/[id]`, batch evaluation inside `pnpm worker:once` (`evaluateAlertRulesBatch`), anti-IDOR `404`, Travel Vault Lock `403`, in-app & encrypted email alerts (`ALERT_RULE_TRIGGERED`), and full GDPR Art. 17/20 parity.
+  - **Agency Campaign Team Notes (`CampaignTeamNote` 76th model):** Timestamped collaborative internal notes per campaign with single-pinned-note invariant, `GET/POST /api/campaigns/[id]/team-notes`, `PATCH/DELETE /api/campaigns/[id]/team-notes/[noteId]`, fail-closed workspace RBAC (`VIEW` for read, `MANAGE_CAMPAIGNS` for write/pin/delete → `403` for `VIEWER` & unrelated users), Travel Vault Lock `403`, workspace audit trail, and full GDPR Art. 17/20 parity.
+  - **Signed 1-Page Weekly Executive Brief (`GET /api/dashboard/weekly-brief.json` & `.pdf`, 19th verifiable schema `ruvora.weekly_brief.v1`):** Exact `BigInt` 7d deltas & totals across all 4 permanently separated systems, top highlights, security posture snapshot, 3 next actions, strictly zero email PII, detached Ed25519 signature + SHA-256 + `X-Ruvora-Watermark` (enforcing Export Burst Shield), verifiable 100% offline in browser WebCrypto on `/verify-receipt` and via CLI `pnpm ledger:verify-receipt --pin`.
+  - **Public Transparent Campaign Budget & Multi-Creator Split Simulator (`/economy#budget-split-simulator`, 0 DB writes):** Exact `BigInt` conservation (`Escrow = Spent + Refund`, `Spent = Margin + CreatorPool`), indicative equal-effort split per creator, and explicit `zeroGuaranteedWithoutValidation` notice.
+  - **Safe Screen Share Mode (`Privacy Eye V2`, `Alt+P`):** Extends `Privacy Eye` via `maskSensitiveText(...)` to mask IP/CIDRs (`MemberIpAllowlistPanel`), saved IBAN masks (`WithdrawalGuardAndDestinationsPanel`), saved offer private notes (`SavedOfferPrivateNoteEditor`), and campaign team notes (`CampaignTeamNotesPanel`).
+- **5 Existing Feature Upgrades & Targeted Decluttering:**
+  - `/app` (`OverviewScreen`) reorganized with full-width `OverviewCockpit` above symmetrical 2-column Gallery Grid (`WeeklyExecutiveBriefCard` + `quick-profile` left, `OnboardingChecklistCard` right) preserving all E2E testids.
+  - `/app/advertiser` (`AdvertiserCampaignsTab`) places the **Campaign List FIRST** above a collapsible smoked-glass `<details open data-testid="adv-tools-drawer">` (Templates, Reach Estimator & What-If) and mounts `CampaignTeamNotesPanel` on every `CampaignCard`.
+  - `/app/wallet` groups cryptographic proof panels inside a collapsible smoked-glass `<details open data-testid="wallet-crypto-drawer">` and adds Weekly Brief `.pdf`/`.json` to `Exports & Tools ▾`.
+  - `/app/security` upgrades `SecurityPostureCard` into a compact 1-row SVG score ring header with 5 inline check chips.
+  - Command Palette `⌘K` V12 (`gallery`/`balanced`/`minimal`, `Alt+B`, Weekly Brief `.pdf`, Alert Rules, Budget Split Simulator), `Alt+B` documented in `?` shortcuts modal, and GDPR Art. 17/20 parity expanded to **35 collections**.
+
+### Verified checks on `feature/pass-27-ambient-glass-gallery-ux-alerts-notes-brief` (2026-12-30)
+
+- `node scripts/verify-migrations.mjs` — **PASS** (`cleanMigrations: 26`, `upgradeMigrations: 26`, `exactEconomicHistoryPreserved: true`)
+- `pnpm format:check` — **PASS**
+- `pnpm lint` (`eslint . --max-warnings 0`) — **PASS (0 warnings, 0 errors)**
+- `pnpm typecheck` (`prisma generate && next typegen && tsc --noEmit`) — **PASS**
+- `pnpm audit --prod --audit-level=high` — **PASS (0 high/critical production vulnerabilities)**
+- `APP_URL=http://localhost:3000 pnpm test` (Vitest unit + provider contracts) — **38/38 files, 457/457 tests PASS** (including `tests/unit/pass27.test.ts` 6/6 and `tests/unit/i18n.test.ts` 6/6)
+- `DATABASE_URL="$TEST_DATABASE_URL" pnpm test:integration` (isolated PostgreSQL 18.4 `ruvora_test`) — **30/30 files, 196/196 tests PASS** (including `tests/integration/pass27-alerts-team-notes-weekly-brief.test.ts` 4/4 with real `pnpm ledger:verify-receipt --pin` CLI verification and exact 35-collection GDPR parity)
+- `pnpm worker:once` — **PASS** (`alertRulesEvaluated`, `alertRulesTriggered`, encrypted mail delivery verified)
+- `pnpm ops:preflight` — **PASS** (`26 migrations applied`, `Ledger balanced (netSum=0, unbalanced=0)`)
+- `pnpm security:audit-report` — **PASS** (`ruvora.security_audit_report.v1`, `zeroPiiGuarantee: true`, `ledgerBalanced: true`)
+- `pnpm security:self-test` — **PASS (6/6)**
+- `pnpm ledger:verify-chain` — **PASS** (ledger balanced + chained Ed25519 Merkle checkpoints valid)
+- `DATABASE_URL=postgresql://build:build@127.0.0.1:5432/build pnpm build` — **PASS (DB-less production build)**
+- Playwright E2E (`tests/e2e/*.spec.ts`, including `pass27-ambient-glass-gallery-alerts-notes.spec.ts`) — **26/26 specs, 54/54 tests PASS** (0 failures, 0 console/page errors, deterministic `0px` horizontal overflow across desktop & `390×844` mobile)
+- Live French visual QA: 14 screenshots captured (`screenshots_v27/`) and visually inspected via `view_file`; 5 real visual/responsive polishes caught, fixed, and re-verified (`OverviewCockpit` full-width above symmetrical `1fr 1fr` `.p27-overview-gallery-grid`, 100% French localization of `/economy` simulator eyebrow & zero-write badge via `p27BudgetSimEyebrow`/`p27BudgetSimZeroWriteBadge`, Obsidian Smoked Glass styling on `CampaignTeamNotesPanel` textarea, explicit `waitFor` before `390px` mobile captures, and sticky-safe `.app-layout { overflow-x: clip; }` + instant mobile snap without resize transition lag).
+
 ---
 
 ## 7. Remaining Launch Gates (Do Not Claim Production Readiness Before Completion)

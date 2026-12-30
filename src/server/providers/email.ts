@@ -139,6 +139,17 @@ export class ResendEmailProvider implements EmailProvider {
       text = isFr
         ? `Bonjour,\n\nLe Verrou Voyage de votre compte Ruvora a changé d'état (${state}${until ? ` · échéance ${until}` : ""}). Les actions sensibles sont protégées en lecture seule.`
         : `Hello,\n\nYour Ruvora Travel Vault Lock status changed (${state}${until ? ` · until ${until}` : ""}). Sensitive mutations are protected in read-only mode.`;
+    } else if (message.template === "USER_ALERT_RULE_TRIGGERED") {
+      const ruleName = message.variables.ruleName ?? "Alert";
+      const metric = message.variables.metric ?? "";
+      const currentValue = message.variables.currentValue ?? "0";
+      const thresholdValue = message.variables.thresholdValue ?? "0";
+      subject = isFr
+        ? `Ruvora — Alerte seuil déclenchée : ${ruleName}`
+        : `Ruvora — Threshold alert triggered: ${ruleName}`;
+      text = isFr
+        ? `Bonjour,\n\nVotre règle d'alerte personnalisée « ${ruleName} » (${metric}) vient de se déclencher.\nValeur mesurée : ${currentValue} · Seuil configuré : ${thresholdValue}.\n\nAucune action automatique n'a été exécutée (0 € / 0 RU).`
+        : `Hello,\n\nYour custom threshold alert rule "${ruleName}" (${metric}) was just triggered.\nMeasured value: ${currentValue} · Configured threshold: ${thresholdValue}.\n\nNo automated financial mutation was executed (0 EUR / 0 RU).`;
     } else {
       subject =
         message.template === "password_reset" || message.template === "RESET_PASSWORD"

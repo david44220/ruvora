@@ -7,6 +7,7 @@ import { pruneExpiredRateLimits } from "../src/server/auth";
 import { processWebhookInbox } from "../src/server/webhooks";
 import { queueDueWeeklyDigests } from "../src/server/retention";
 import { processScheduledBroadcasts } from "../src/server/audience-capture";
+import { evaluateUserAlertRulesBatch } from "../src/server/pass27";
 import { validateRuntimeEnvironment } from "../src/server/environment";
 import { AppError } from "../src/server/errors";
 import { db, withAdvisoryLock } from "../src/server/db";
@@ -16,6 +17,7 @@ const WORKER_ADVISORY_LOCK_KEY = 42026005;
 type WorkerOperations = {
   digests?: () => Promise<{ queued: number }>;
   scheduledBroadcasts?: () => Promise<{ dispatched: number; queuedEmails: number }>;
+  alertRules?: () => Promise<{ evaluated: number; triggered: number }>;
   mail: () => Promise<{ processed: { id: string; status: string }[] }>;
   webhooks: () => Promise<{
     processed: { eventId: string; status: string; errorCode?: string }[];
@@ -32,6 +34,7 @@ export async function processOutboxes(
   operations: WorkerOperations = {
     digests: queueDueWeeklyDigests,
     scheduledBroadcasts: processScheduledBroadcasts,
+    alertRules: evaluateUserAlertRulesBatch,
     mail: processMailOutbox,
     webhooks: processWebhookInbox,
     expire: expireApprovals,
@@ -45,6 +48,7 @@ export async function processOutboxes(
     const broadcasts = operations.scheduledBroadcasts
       ? await operations.scheduledBroadcasts()
       : undefined;
+    const alerts = operations.alertRules ? await operations.alertRules() : undefined;
     const mail = await operations.mail();
     const webhooks = await operations.webhooks();
     const approvals = await operations.expire();
@@ -57,6 +61,12 @@ export async function processOutboxes(
         ? {
             scheduledBroadcastsDispatched: broadcasts.dispatched,
             scheduledBroadcastEmailsQueued: broadcasts.queuedEmails,
+          }
+        : {}),
+      ...(alerts !== undefined
+        ? {
+            alertRulesEvaluated: alerts.evaluated,
+            alertRulesTriggered: alerts.triggered,
           }
         : {}),
       mail: {

@@ -330,6 +330,18 @@ import {
   simulateAdminSecurityPolicy,
   updateSavedCampaignNote,
 } from "./pass26";
+import {
+  createCampaignTeamNote,
+  createUserAlertRule,
+  deleteCampaignTeamNote,
+  deleteUserAlertRule,
+  exportWeeklyBriefJson,
+  exportWeeklyBriefPdf,
+  listCampaignTeamNotes,
+  listUserAlertRules,
+  updateCampaignTeamNote,
+  updateUserAlertRule,
+} from "./pass27";
 export async function readJson(request: Request): Promise<unknown> {
   assert(
     request.headers.get("content-type")?.split(";")[0] === "application/json",
@@ -427,6 +439,7 @@ export async function handleApi(request: NextRequest, path: string[]) {
           "notifications",
           "directory",
           "saved-campaigns",
+          "alerts",
           "admin",
         ].includes(path[0] ?? "") &&
         !route.startsWith("security/emergency-lock/")
@@ -1391,6 +1404,53 @@ export async function handleApi(request: NextRequest, path: string[]) {
           },
         });
       }
+      if (route === "alerts/rules") {
+        const actor = await requireUser();
+        return response(await listUserAlertRules(actor), requestId);
+      }
+      if (path[0] === "campaigns" && path.length === 3 && path[2] === "team-notes") {
+        const actor = await requireUser();
+        return response(await listCampaignTeamNotes(actor, path[1]!), requestId);
+      }
+      if (route === "dashboard/weekly-brief.json") {
+        const actor = await requireUser();
+        const brief = await exportWeeklyBriefJson(actor);
+        const asDownload = request.nextUrl.searchParams.get("download") === "1";
+        return new NextResponse(brief.body, {
+          status: 200,
+          headers: {
+            "content-type": "application/json; charset=utf-8",
+            ...(asDownload
+              ? { "content-disposition": `attachment; filename="ruvora-weekly-brief.json"` }
+              : {}),
+            "cache-control": "private, no-store",
+            pragma: "no-cache",
+            "x-content-type-options": "nosniff",
+            "x-canonical-payload-sha256": brief.canonicalPayloadSha256,
+            "x-ruvora-signature-ed25519": brief.signatureEd25519,
+            "x-ruvora-ed25519-key-id": brief.ed25519KeyId,
+            "x-ruvora-watermark": brief.watermarkCode,
+            "x-request-id": requestId,
+          },
+        });
+      }
+      if (route === "dashboard/weekly-brief.pdf") {
+        const actor = await requireUser();
+        const pdf = await exportWeeklyBriefPdf(actor);
+        return new NextResponse(new Uint8Array(pdf.buffer), {
+          status: 200,
+          headers: {
+            "content-type": "application/pdf",
+            "content-disposition": `attachment; filename="${pdf.filename}"`,
+            "cache-control": "private, no-store",
+            pragma: "no-cache",
+            "x-content-type-options": "nosniff",
+            "x-content-sha256": pdf.sha256,
+            "x-ruvora-watermark": pdf.watermarkCode,
+            "x-request-id": requestId,
+          },
+        });
+      }
       if (route === "security/mailbox")
         return response(await developmentMailbox(await requireUser()), requestId);
       if (route === "admin/approvals") {
@@ -2289,6 +2349,14 @@ export async function handleApi(request: NextRequest, path: string[]) {
         return response(await simulateAdminSecurityPolicy(user, input), requestId);
       if (route === "security/document-anchors")
         return response(await createDocumentAnchor(user, input), requestId, 201);
+      if (route === "alerts/rules") {
+        await limitRate("alert-rule-mut", user.id, 30, 600);
+        return response(await createUserAlertRule(user, input), requestId, 201);
+      }
+      if (path[0] === "campaigns" && path.length === 3 && path[2] === "team-notes") {
+        await limitRate("team-note-mut", user.id, 40, 600);
+        return response(await createCampaignTeamNote(user, path[1]!, input), requestId, 201);
+      }
       if (route === "events/preflight")
         return response(await evaluateServerEventPreflight(user, input), requestId);
       if (route === "tools/url-preflight")
@@ -2423,6 +2491,14 @@ export async function handleApi(request: NextRequest, path: string[]) {
         return response(await renameUserPasskey(user, path[2]!, input), requestId);
       if (path[0] === "saved-campaigns" && path.length === 3 && path[2] === "note")
         return response(await updateSavedCampaignNote(user, path[1]!, input), requestId);
+      if (path[0] === "alerts" && path[1] === "rules" && path.length === 3) {
+        await limitRate("alert-rule-mut", user.id, 30, 600);
+        return response(await updateUserAlertRule(user, path[2]!, input), requestId);
+      }
+      if (path[0] === "campaigns" && path.length === 4 && path[2] === "team-notes") {
+        await limitRate("team-note-mut", user.id, 40, 600);
+        return response(await updateCampaignTeamNote(user, path[1]!, path[3]!, input), requestId);
+      }
     }
     if (request.method === "DELETE") {
       assertOrigin(request);
@@ -2435,6 +2511,14 @@ export async function handleApi(request: NextRequest, path: string[]) {
         return response(await revokeTrustedDevice(user, path[2]!), requestId);
       if (path[0] === "security" && path[1] === "document-anchors" && path.length === 3)
         return response(await deleteDocumentAnchor(user, path[2]!), requestId);
+      if (path[0] === "alerts" && path[1] === "rules" && path.length === 3) {
+        await limitRate("alert-rule-mut", user.id, 30, 600);
+        return response(await deleteUserAlertRule(user, path[2]!), requestId);
+      }
+      if (path[0] === "campaigns" && path.length === 4 && path[2] === "team-notes") {
+        await limitRate("team-note-mut", user.id, 40, 600);
+        return response(await deleteCampaignTeamNote(user, path[1]!, path[3]!), requestId);
+      }
       if (path[0] === "opportunities" && path[1] === "mute" && path.length === 3)
         return response(await unmuteCampaignForUser(user, path[2]!), requestId);
       if (path[0] === "admin" && path[1] === "blocked-domains" && path.length === 3)

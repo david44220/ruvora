@@ -30,7 +30,11 @@ export interface PaletteCommand {
     | "TOGGLE_FONT_SCALE"
     | "TOGGLE_COCKPIT_MODE"
     | "TOGGLE_ZEN_MODE"
-    | "TOGGLE_TABLE_COMPACT";
+    | "TOGGLE_TABLE_COMPACT"
+    | "SET_AMBIENCE_GALLERY"
+    | "SET_AMBIENCE_BALANCED"
+    | "SET_AMBIENCE_MINIMAL"
+    | "TOGGLE_GALLERY_FOCUS";
   copyValue?: string;
   external?: boolean;
 }

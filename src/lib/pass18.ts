@@ -183,6 +183,7 @@ export interface ParsedVerifiableArtifact {
     | "USER_DOSSIER_360_V1"
     | "AUDIT_CHAIN_PROOF_V1"
     | "DOCUMENT_ANCHOR_V1"
+    | "WEEKLY_BRIEF_V1"
     | "VIEW_KEY_PORTFOLIO_V1"
     | "BALANCE_ATTESTATION_V1"
     | "RECEIPTS_BUNDLE_V1"
@@ -887,6 +888,30 @@ export function inspectVerifiableJsonArtifact(rawText: string): ParsedVerifiable
         zeroSumVerified: null,
         environmentLabel: typeof payload.environment === "string" ? payload.environment : null,
         summaryLabel: `Zero-Upload Document Anchor · ${String(payload.label ?? payload.fileName ?? "document")}`,
+      };
+    }
+
+    if (
+      parsed &&
+      typeof parsed === "object" &&
+      parsed.payload &&
+      typeof parsed.payload === "object" &&
+      (parsed.schema === "ruvora.weekly_brief.v1" ||
+        (parsed.payload as Record<string, unknown>).schema === "ruvora.weekly_brief.v1")
+    ) {
+      const payload = parsed.payload as Record<string, unknown>;
+      const embedded =
+        typeof parsed.canonicalPayloadSha256 === "string"
+          ? normalizeSha256Hex(parsed.canonicalPayloadSha256)
+          : null;
+      return {
+        kind: "WEEKLY_BRIEF_V1",
+        canonicalTextToHash: canonicalizeJson(payload),
+        embeddedSha256: embedded,
+        ed25519Signature,
+        zeroSumVerified: null,
+        environmentLabel: typeof payload.environment === "string" ? payload.environment : null,
+        summaryLabel: `Signed Weekly Brief · ${String(payload.periodStart ?? "").slice(0, 10)} → ${String(payload.periodEnd ?? "").slice(0, 10)}`,
       };
     }
 

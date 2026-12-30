@@ -22,6 +22,7 @@ import { pass23En, pass23Fr } from "./pass23";
 import { pass24En, pass24Fr } from "./pass24";
 import { pass25En, pass25Fr } from "./pass25";
 import { pass26En, pass26Fr } from "./pass26";
+import { pass27En, pass27Fr } from "./pass27";
 export const en = {
   ...pass02en,
   ...pass04en,
@@ -47,6 +48,7 @@ export const en = {
   ...pass24En,
   ...pass25En,
   ...pass26En,
+  ...pass27En,
   addSocial: "Add a social profile",
   addLink: "Add a link",
   remove: "Remove",
@@ -380,6 +382,7 @@ export const fr: Record<MessageKey, string> = {
   ...pass24Fr,
   ...pass25Fr,
   ...pass26Fr,
+  ...pass27Fr,
   addSocial: "Ajouter un profil social",
   addLink: "Ajouter un lien",
   remove: "Supprimer",

@@ -535,36 +535,65 @@ export function SecurityPostureCard({ input }: { input: SecurityPostureInput }) 
     sessions: "p14SecCheckSessions",
   };
 
+  const ringRadius = 24;
+  const ringCircumference = 2 * Math.PI * ringRadius;
+  const ringOffset = ringCircumference * (1 - Math.max(0, Math.min(100, posture.score)) / 100);
+
   return (
     <section
-      className="panel security-posture-card"
+      className="panel security-posture-card p27-sec-health-card"
       data-testid="security-posture-card"
-      style={{ marginBottom: 22 }}
+      style={{ marginBottom: 18 }}
     >
-      <div className="section-head-inline">
+      <div className="p27-sec-ring-wrap">
+        <div className="p27-sec-ring" aria-hidden="true">
+          <svg width={62} height={62} viewBox="0 0 62 62">
+            <circle
+              cx="31"
+              cy="31"
+              r={ringRadius}
+              fill="none"
+              stroke="rgba(214, 175, 118, 0.16)"
+              strokeWidth="4.5"
+            />
+            <circle
+              cx="31"
+              cy="31"
+              r={ringRadius}
+              fill="none"
+              stroke={posture.score >= 80 ? "#7bc09a" : posture.score >= 50 ? "#e0b369" : "#df8976"}
+              strokeWidth="4.5"
+              strokeLinecap="round"
+              strokeDasharray={ringCircumference}
+              strokeDashoffset={ringOffset}
+            />
+          </svg>
+          <span className="p27-sec-ring-value">{posture.score}</span>
+        </div>
         <div>
           <Eyebrow>{t("p14SecPostureEyebrow")}</Eyebrow>
-          <h3>
-            <ShieldCheck size={18} /> {t("p14SecPostureTitle")}
-          </h3>
-        </div>
-        <div className={`posture-score-badge grade-${posture.grade.toLowerCase()}`}>
-          <strong>{posture.score}/100</strong>
-          <span>{t(`p14SecPostureGrade${posture.grade}` as MessageKey)}</span>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <h3 style={{ margin: 0, display: "inline-flex", alignItems: "center", gap: 6 }}>
+              <ShieldCheck size={16} aria-hidden="true" /> {t("p14SecPostureTitle")}
+            </h3>
+            <span className={`posture-score-badge grade-${posture.grade.toLowerCase()}`}>
+              <strong>{posture.score}/100</strong>
+              <span>{t(`p14SecPostureGrade${posture.grade}` as MessageKey)}</span>
+            </span>
+          </div>
         </div>
       </div>
 
-      <div className="goal-track" style={{ margin: "14px 0" }} aria-hidden="true">
-        <div className="goal-fill" style={{ width: `${posture.score}%` }} />
-      </div>
-
-      <ul className="posture-checklist">
+      <ul className="p27-sec-chips" aria-label={t("p14SecPostureTitle")}>
         {posture.checks.map((check) => (
-          <li key={check.id} className={check.passed ? "is-passed" : "is-missing"}>
+          <li
+            key={check.id}
+            className={`p27-sec-chip ${check.passed ? "is-passed" : "is-missing"}`}
+          >
             {check.passed ? (
-              <CheckCircle2 size={16} className="checklist-done-icon" />
+              <CheckCircle2 size={13} className="checklist-done-icon" aria-hidden="true" />
             ) : (
-              <Circle size={16} className="checklist-todo-icon" />
+              <Circle size={13} className="checklist-todo-icon" aria-hidden="true" />
             )}
             <span>{t(labelByCheck[check.id])}</span>
             <small>

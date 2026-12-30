@@ -462,7 +462,7 @@ describe("Pass 26 integration: IP-Jump Detector, Export Burst Shield, Key Pinnin
       integrity: { recordCounts: Record<string, number> };
       documentAnchors: { sha256Hex: string }[];
     };
-    expect(Object.keys(gdpr.integrity.recordCounts)).toHaveLength(33);
+    expect(Object.keys(gdpr.integrity.recordCounts)).toHaveLength(35);
     expect(gdpr.documentAnchors.length).toBeGreaterThanOrEqual(1);
     expect(gdpr.documentAnchors[0]?.sha256Hex).toBe(fileSha);
 
