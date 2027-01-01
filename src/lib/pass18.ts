@@ -184,6 +184,9 @@ export interface ParsedVerifiableArtifact {
     | "AUDIT_CHAIN_PROOF_V1"
     | "DOCUMENT_ANCHOR_V1"
     | "WEEKLY_BRIEF_V1"
+    | "COMMERCE_RECEIPT_V1"
+    | "PARTNERSHIP_AGREEMENT_V1"
+    | "REVENUE_PNL_REPORT_V1"
     | "VIEW_KEY_PORTFOLIO_V1"
     | "BALANCE_ATTESTATION_V1"
     | "RECEIPTS_BUNDLE_V1"
@@ -912,6 +915,110 @@ export function inspectVerifiableJsonArtifact(rawText: string): ParsedVerifiable
         zeroSumVerified: null,
         environmentLabel: typeof payload.environment === "string" ? payload.environment : null,
         summaryLabel: `Signed Weekly Brief · ${String(payload.periodStart ?? "").slice(0, 10)} → ${String(payload.periodEnd ?? "").slice(0, 10)}`,
+      };
+    }
+
+    if (
+      parsed &&
+      typeof parsed === "object" &&
+      parsed.payload &&
+      typeof parsed.payload === "object" &&
+      (parsed.schema === "ruvora.commerce_receipt.v1" ||
+        (parsed.payload as Record<string, unknown>).schema === "ruvora.commerce_receipt.v1")
+    ) {
+      const payload = parsed.payload as Record<string, unknown>;
+      const embedded =
+        typeof parsed.canonicalPayloadSha256 === "string"
+          ? normalizeSha256Hex(parsed.canonicalPayloadSha256)
+          : null;
+      let zeroSumOk = false;
+      try {
+        const gross = BigInt(String(payload.grossMinor ?? ""));
+        const fee = BigInt(String(payload.platformFeeMinor ?? ""));
+        const net = BigInt(String(payload.creatorNetMinor ?? ""));
+        const splitOk = gross > 0n && fee >= 0n && net > 0n && fee + net === gross;
+        const entries = Array.isArray(payload.entriesSummary)
+          ? (payload.entriesSummary as { signedAmountMinor?: string }[])
+          : [];
+        const entriesSum = entries.reduce(
+          (acc, entry) => acc + BigInt(String(entry.signedAmountMinor ?? "0")),
+          0n,
+        );
+        zeroSumOk = splitOk && entries.length >= 2 && entriesSum === 0n;
+      } catch {
+        zeroSumOk = false;
+      }
+      return {
+        kind: "COMMERCE_RECEIPT_V1",
+        canonicalTextToHash: canonicalizeJson(payload),
+        embeddedSha256: embedded,
+        ed25519Signature,
+        zeroSumVerified: zeroSumOk,
+        environmentLabel: typeof payload.environment === "string" ? payload.environment : null,
+        summaryLabel: `Creator Commerce Receipt · ${String(payload.commerceKind ?? "SALE")} · @${String(payload.creatorHandle ?? "")}`,
+      };
+    }
+
+    if (
+      parsed &&
+      typeof parsed === "object" &&
+      parsed.payload &&
+      typeof parsed.payload === "object" &&
+      (parsed.schema === "ruvora.partnership_agreement.v1" ||
+        (parsed.payload as Record<string, unknown>).schema === "ruvora.partnership_agreement.v1")
+    ) {
+      const payload = parsed.payload as Record<string, unknown>;
+      const embedded =
+        typeof parsed.canonicalPayloadSha256 === "string"
+          ? normalizeSha256Hex(parsed.canonicalPayloadSha256)
+          : null;
+      return {
+        kind: "PARTNERSHIP_AGREEMENT_V1",
+        canonicalTextToHash: canonicalizeJson(payload),
+        embeddedSha256: embedded,
+        ed25519Signature,
+        zeroSumVerified: null,
+        environmentLabel: typeof payload.environment === "string" ? payload.environment : null,
+        summaryLabel: `Signed Deal Room Agreement · ${String(payload.title ?? payload.agreementId ?? "")} (${String(payload.status ?? "DRAFT")})`,
+      };
+    }
+
+    if (
+      parsed &&
+      typeof parsed === "object" &&
+      parsed.payload &&
+      typeof parsed.payload === "object" &&
+      (parsed.schema === "ruvora.revenue_pnl_report.v1" ||
+        (parsed.payload as Record<string, unknown>).schema === "ruvora.revenue_pnl_report.v1")
+    ) {
+      const payload = parsed.payload as Record<string, unknown>;
+      const embedded =
+        typeof parsed.canonicalPayloadSha256 === "string"
+          ? normalizeSha256Hex(parsed.canonicalPayloadSha256)
+          : null;
+      let conserved = false;
+      try {
+        const total = BigInt(String(payload.totalPlatformRevenueMinor ?? ""));
+        const origins = Array.isArray(payload.origins)
+          ? (payload.origins as { amountMinor?: string }[])
+          : [];
+        const sumOrigins = origins.reduce(
+          (acc, row) => acc + BigInt(String(row.amountMinor ?? "0")),
+          0n,
+        );
+        conserved = total >= 0n && sumOrigins === total;
+      } catch {
+        conserved = false;
+      }
+      return {
+        kind: "REVENUE_PNL_REPORT_V1",
+        canonicalTextToHash: canonicalizeJson(payload),
+        embeddedSha256: embedded,
+        ed25519Signature,
+        zeroSumVerified: null,
+        reserveConservedVerified: conserved,
+        environmentLabel: typeof payload.environment === "string" ? payload.environment : null,
+        summaryLabel: `Admin Revenue & Margin P&L · ${String(payload.totalEntriesCount ?? 0)} entries`,
       };
     }
 

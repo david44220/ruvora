@@ -775,6 +775,58 @@ const errors: Record<string, [string, string]> = {
     "This campaign has reached the maximum of 50 internal team notes.",
     "Cette campagne a atteint la limite de 50 notes d’équipe internes.",
   ],
+  SELF_PURCHASE_FORBIDDEN: [
+    "Creators cannot purchase their own storefront items or send tips to themselves.",
+    "Un créateur ne peut pas acheter ses propres produits ni s’envoyer de soutien direct.",
+  ],
+  FEATURED_SLOTS_FULL: [
+    "All 3 featured placement slots are currently occupied. Try again once a slot expires.",
+    "Les 3 emplacements mis en avant sont déjà occupés. Réessayez dès qu’un créneau se libère.",
+  ],
+  CAMPAIGN_ALREADY_FEATURED: [
+    "This campaign already has an active Featured Placement Boost.",
+    "Cette campagne bénéficie déjà d’une mise en avant active.",
+  ],
+  CAMPAIGN_NOT_ACTIVE: [
+    "Only active, already-approved campaigns can receive a Featured Placement Boost.",
+    "Seules les campagnes actives et déjà validées peuvent être mises en avant.",
+  ],
+  STORE_PRODUCT_LIMIT_REACHED: [
+    "You have reached the maximum of 12 active storefront products.",
+    "Vous avez atteint la limite de 12 produits actifs dans votre boutique créateur.",
+  ],
+  PRIORITY_REVIEW_ALREADY_ACTIVE: [
+    "A Priority Review Pass is already active on this item.",
+    "Un Passage Prioritaire est déjà actif sur cet élément.",
+  ],
+  CAMPAIGN_NOT_PENDING_REVIEW: [
+    "Priority Review Pass is only available while the campaign is pending review.",
+    "Le Passage Prioritaire est réservé aux campagnes en attente de modération.",
+  ],
+  EVENT_NOT_PENDING_REVIEW: [
+    "Priority Review Pass is only available while the event is pending review.",
+    "Le Passage Prioritaire est réservé aux événements en attente de modération.",
+  ],
+  AGREEMENT_ALREADY_EXECUTED: [
+    "This collaboration agreement has already been counter-signed and is immutable.",
+    "Cet accord de collaboration a déjà été contre-signé et ne peut plus être modifié.",
+  ],
+  INVALID_OR_EXPIRED_TOKEN: [
+    "This counter-signature token is invalid, expired, or has already been used.",
+    "Ce jeton de contre-signature est invalide, expiré ou déjà utilisé.",
+  ],
+  WORKSPACE_SEAT_LIMIT_REACHED: [
+    "Your current workspace plan has reached its team seat limit. Upgrade your SaaS plan to add more seats.",
+    "Votre forfait workspace a atteint sa limite de sièges équipe. Passez au forfait supérieur pour en ajouter.",
+  ],
+  COMMERCE_PAUSED: [
+    "Monetary commerce transfers are temporarily paused by platform security.",
+    "Les transferts commerciaux EUR sont temporairement suspendus par sécurité.",
+  ],
+  CREATOR_UNAVAILABLE: [
+    "This creator storefront is currently unavailable.",
+    "Cette boutique créateur est actuellement indisponible.",
+  ],
 };
 export function errorMessage(code: string, locale: Locale) {
   return (

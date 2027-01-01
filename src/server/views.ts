@@ -415,7 +415,7 @@ export async function getAdmin(user: User) {
       where: { state: "PENDING_REVIEW" },
       include: { advertiser: { select: { displayName: true, email: true } } },
       take: 50,
-      orderBy: { createdAt: "asc" },
+      orderBy: [{ priorityReviewAt: { sort: "asc", nulls: "last" } }, { createdAt: "asc" }],
     }),
     db.activity.findMany({
       where: { state: "PENDING_VALIDATION" },

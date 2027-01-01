@@ -809,6 +809,30 @@ export function OfflineSha256VerifierCard() {
                   <ShieldCheck size={13} /> {t("p27WeeklyBriefVerifyBadge")}
                 </span>
               )}
+              {artifactMeta?.kind === "COMMERCE_RECEIPT_V1" && (
+                <span
+                  className="pill-tag report-status-active"
+                  data-testid="sha256-commerce-receipt-v1-ok"
+                >
+                  <ShieldCheck size={13} /> {t("p28StoreReceiptBtn")}
+                </span>
+              )}
+              {artifactMeta?.kind === "PARTNERSHIP_AGREEMENT_V1" && (
+                <span
+                  className="pill-tag report-status-active"
+                  data-testid="sha256-partnership-agreement-v1-ok"
+                >
+                  <ShieldCheck size={13} /> {t("p28DealRoomTitle")}
+                </span>
+              )}
+              {artifactMeta?.kind === "REVENUE_PNL_REPORT_V1" && (
+                <span
+                  className="pill-tag report-status-active"
+                  data-testid="sha256-revenue-pnl-v1-ok"
+                >
+                  <ShieldCheck size={13} /> {t("p28PnlTitle")}
+                </span>
+              )}
               {auditChainResult && (
                 <span
                   className={`pill-tag ${auditChainResult.valid ? "report-status-active" : "report-status-revoked"}`}

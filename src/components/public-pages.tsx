@@ -43,6 +43,7 @@ import { XpLevelAvatarRing } from "./pass17-visual-ux";
 import { PartnershipAvailabilityPill } from "./pass18-clarity-crypto";
 import { EnrichedLegalDocumentPage } from "./pass21-security-trust-ux";
 import { PublicEventPrizeSimulatorCard, SequentialEntityNav } from "./pass23-security-pol-ux";
+import { CreatorBentoStoreAndSupport, PublicAmbientStage } from "./pass28-public-bento-ux";
 import {
   classifyEventLifecycle,
   filterEventsByLifecycle,
@@ -594,6 +595,9 @@ export function PublicProfile({
                   </div>
                 </section>
               )}
+              <div className="public-module" style={{ textAlign: "left" }}>
+                <CreatorBentoStoreAndSupport handle={p.handle} />
+              </div>
               {p.serviceOffers && p.serviceOffers.length > 0 && (
                 <div className="public-module" style={{ textAlign: "left" }}>
                   <PublicRateCardSection
@@ -718,137 +722,140 @@ export function EventsPage({
   }
 
   return (
-    <>
-      <PublicNav />
-      <main className="public-page" id="main">
-        <section className="wrap events-page">
-          <Eyebrow>{t("eventEyebrow")}</Eyebrow>
-          <h1>{t("navEvents")}</h1>
-          <p className="section-copy">{t("eventDescription")}</p>
-          {!result.loading && !result.error && (
-            <EventsFilterStrip
-              filter={filter}
-              onFilterChange={setFilter}
-              query={query}
-              onQueryChange={setQuery}
-              counts={counts}
-            />
-          )}
-          {comparedEvents.length > 0 && (
-            <section
-              className="panel events-comparator-panel"
-              data-testid="events-comparator-panel"
-            >
-              <div className="panel-header" style={{ flexWrap: "wrap", gap: 10 }}>
-                <h3>
-                  {t("p20EventCompareTitle")} ({comparedEvents.length}/3)
-                </h3>
-                <div className="button-row">
-                  <button
-                    type="button"
-                    className="button button-small button-secondary"
-                    onClick={() => void copyCompareLink()}
-                    data-testid="events-compare-copy-link"
-                  >
-                    <Copy size={13} aria-hidden="true" /> {t("p20EventCompareCopyLink")}
-                  </button>
-                  <button
-                    type="button"
-                    className="button button-small button-secondary"
-                    onClick={exportCompareCsv}
-                    data-testid="events-compare-export-csv"
-                  >
-                    <FileText size={13} aria-hidden="true" /> {t("p20EventCompareExportCsv")}
-                  </button>
-                  <button
-                    type="button"
-                    className="button button-small button-secondary"
-                    onClick={clearCompare}
-                    data-testid="events-compare-clear"
-                  >
-                    <X size={13} aria-hidden="true" /> {t("p20EventCompareClear")}
-                  </button>
-                </div>
-              </div>
-              <div className="table-scroll" style={{ marginTop: 12 }}>
-                <table>
-                  <thead>
-                    <tr>
-                      <th>{t("navEvents")}</th>
-                      <th>{t("p20EventCompareColStatus")}</th>
-                      <th>{t("p20EventCompareColPrize")}</th>
-                      <th>{t("p20EventCompareColParticipants")}</th>
-                      <th>{t("p20EventCompareColTiers")}</th>
-                      <th>{t("p20EventCompareColEnds")}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {comparedEvents.map((ev) => {
-                      const title = ev.localizedContent?.[locale]?.title || ev.title;
-                      const tiers = (ev.configuration?.rewardTiers ?? [])
-                        .map(
-                          (tier) =>
-                            `#${tier.fromRank}-${tier.toRank}: ${(tier.shareBps / 100).toFixed(0)}%`,
-                        )
-                        .join(" · ");
-                      return (
-                        <tr key={ev.id} data-testid={`events-compare-row-${ev.slug}`}>
-                          <td>
-                            <Link className="text-link" href={`/events/${ev.slug}`}>
-                              <strong>{title}</strong>
-                            </Link>
-                          </td>
-                          <td>
-                            <span className="tag">{ev.state}</span>
-                          </td>
-                          <td className="number">
-                            {minorMoney(ev.prizeBudgetMinor || "0", locale)}
-                          </td>
-                          <td className="number">{ev._count?.memberships ?? 0}</td>
-                          <td>{tiers || "—"}</td>
-                          <td>{new Date(ev.endAt).toLocaleDateString(locale)}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </section>
-          )}
-          {result.loading ? (
-            <Loading />
-          ) : result.error ? (
-            <Notice error message={t("unavailable")} />
-          ) : visible.length ? (
-            <div className="events-grid">
-              {visible.map((e, idx) => {
-                const selected = compareSlugs.includes(e.slug);
-                return (
-                  <div key={e.id} className="event-card-compare-wrap">
-                    <EventCard event={e} priority={idx === 0} />
-                    <div className="event-compare-toggle-row">
-                      <button
-                        type="button"
-                        className={`pill-btn ${selected ? "is-active" : ""}`}
-                        onClick={() => toggleCompare(e.slug)}
-                        disabled={!selected && compareSlugs.length >= 3}
-                        data-testid={`event-compare-toggle-${e.slug}`}
-                      >
-                        {t(selected ? "p20EventCompareSelected" : "p20EventCompareAdd")}
-                      </button>
-                    </div>
+    <div className="p28-public-glass-shell">
+      <PublicAmbientStage variant="eventBanner" />
+      <div className="p28-public-glass-content">
+        <PublicNav />
+        <main className="public-page" id="main">
+          <section className="wrap events-page">
+            <Eyebrow>{t("eventEyebrow")}</Eyebrow>
+            <h1>{t("navEvents")}</h1>
+            <p className="section-copy">{t("eventDescription")}</p>
+            {!result.loading && !result.error && (
+              <EventsFilterStrip
+                filter={filter}
+                onFilterChange={setFilter}
+                query={query}
+                onQueryChange={setQuery}
+                counts={counts}
+              />
+            )}
+            {comparedEvents.length > 0 && (
+              <section
+                className="panel events-comparator-panel"
+                data-testid="events-comparator-panel"
+              >
+                <div className="panel-header" style={{ flexWrap: "wrap", gap: 10 }}>
+                  <h3>
+                    {t("p20EventCompareTitle")} ({comparedEvents.length}/3)
+                  </h3>
+                  <div className="button-row">
+                    <button
+                      type="button"
+                      className="button button-small button-secondary"
+                      onClick={() => void copyCompareLink()}
+                      data-testid="events-compare-copy-link"
+                    >
+                      <Copy size={13} aria-hidden="true" /> {t("p20EventCompareCopyLink")}
+                    </button>
+                    <button
+                      type="button"
+                      className="button button-small button-secondary"
+                      onClick={exportCompareCsv}
+                      data-testid="events-compare-export-csv"
+                    >
+                      <FileText size={13} aria-hidden="true" /> {t("p20EventCompareExportCsv")}
+                    </button>
+                    <button
+                      type="button"
+                      className="button button-small button-secondary"
+                      onClick={clearCompare}
+                      data-testid="events-compare-clear"
+                    >
+                      <X size={13} aria-hidden="true" /> {t("p20EventCompareClear")}
+                    </button>
                   </div>
-                );
-              })}
-            </div>
-          ) : (
-            <Empty>{t("noEvents")}</Empty>
-          )}
-          <PublicEventPrizeSimulatorCard />
-        </section>
-      </main>
-      <Footer />
-    </>
+                </div>
+                <div className="table-scroll" style={{ marginTop: 12 }}>
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>{t("navEvents")}</th>
+                        <th>{t("p20EventCompareColStatus")}</th>
+                        <th>{t("p20EventCompareColPrize")}</th>
+                        <th>{t("p20EventCompareColParticipants")}</th>
+                        <th>{t("p20EventCompareColTiers")}</th>
+                        <th>{t("p20EventCompareColEnds")}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {comparedEvents.map((ev) => {
+                        const title = ev.localizedContent?.[locale]?.title || ev.title;
+                        const tiers = (ev.configuration?.rewardTiers ?? [])
+                          .map(
+                            (tier) =>
+                              `#${tier.fromRank}-${tier.toRank}: ${(tier.shareBps / 100).toFixed(0)}%`,
+                          )
+                          .join(" · ");
+                        return (
+                          <tr key={ev.id} data-testid={`events-compare-row-${ev.slug}`}>
+                            <td>
+                              <Link className="text-link" href={`/events/${ev.slug}`}>
+                                <strong>{title}</strong>
+                              </Link>
+                            </td>
+                            <td>
+                              <span className="tag">{ev.state}</span>
+                            </td>
+                            <td className="number">
+                              {minorMoney(ev.prizeBudgetMinor || "0", locale)}
+                            </td>
+                            <td className="number">{ev._count?.memberships ?? 0}</td>
+                            <td>{tiers || "—"}</td>
+                            <td>{new Date(ev.endAt).toLocaleDateString(locale)}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            )}
+            {result.loading ? (
+              <Loading />
+            ) : result.error ? (
+              <Notice error message={t("unavailable")} />
+            ) : visible.length ? (
+              <div className="events-grid">
+                {visible.map((e, idx) => {
+                  const selected = compareSlugs.includes(e.slug);
+                  return (
+                    <div key={e.id} className="event-card-compare-wrap">
+                      <EventCard event={e} priority={idx === 0} />
+                      <div className="event-compare-toggle-row">
+                        <button
+                          type="button"
+                          className={`pill-btn ${selected ? "is-active" : ""}`}
+                          onClick={() => toggleCompare(e.slug)}
+                          disabled={!selected && compareSlugs.length >= 3}
+                          data-testid={`event-compare-toggle-${e.slug}`}
+                        >
+                          {t(selected ? "p20EventCompareSelected" : "p20EventCompareAdd")}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <Empty>{t("noEvents")}</Empty>
+            )}
+            <PublicEventPrizeSimulatorCard />
+          </section>
+        </main>
+        <Footer />
+      </div>
+    </div>
   );
 }
 export function EventPage({

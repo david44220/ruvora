@@ -12,7 +12,7 @@ import {
 
 /**
  * Operator CLI: `pnpm ledger:verify-receipt <artifact.json> [--pin <64-hex-spki-sha256>]`
- * Verifies any of Ruvora's 19 cryptographic artifact schemas 100% offline:
+ * Verifies any of Ruvora's 22 cryptographic artifact schemas 100% offline:
  * canonical SHA-256, detached Ed25519 signature, optional SHA-256 key pinning,
  * zero-sum/reserve invariants, RFC-6962 Merkle proof, PoL Merkle-Sum, and Audit Chain Proof.
  */

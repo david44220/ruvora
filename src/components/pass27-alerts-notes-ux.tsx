@@ -32,6 +32,17 @@ export function UserAlertRulesPanel() {
   const [channel, setChannel] = useState<UserAlertChannel>("IN_APP");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ error?: boolean; text: string } | null>(null);
+  const [dryRunResults, setDryRunResults] = useState<
+    Record<
+      string,
+      {
+        currentValue: number | null;
+        thresholdValue: number;
+        wouldTriggerNow: boolean;
+        cooldownActive: boolean;
+      }
+    >
+  >({});
 
   useEffect(() => {
     let active = true;
@@ -103,6 +114,27 @@ export function UserAlertRulesPanel() {
       );
       setRules((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
       setNotice({ text: t("p27AlertRuleUpdated") });
+    } catch (err) {
+      setNotice({
+        error: true,
+        text: errorMessage(err instanceof ApiError ? err.code : "REQUEST_FAILED", locale),
+      });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleDryRun(ruleId: string) {
+    setBusy(true);
+    setNotice(null);
+    try {
+      const res = await api<{
+        currentValue: number | null;
+        thresholdValue: number;
+        wouldTriggerNow: boolean;
+        cooldownActive: boolean;
+      }>(`/alerts/rules/${encodeURIComponent(ruleId)}/dry-run`, {});
+      setDryRunResults((prev) => ({ ...prev, [ruleId]: res }));
     } catch (err) {
       setNotice({
         error: true,
@@ -226,53 +258,85 @@ export function UserAlertRulesPanel() {
         <Empty>{t("p27AlertRuleEmpty")}</Empty>
       ) : (
         <div className="p27-alert-rule-list" data-testid="alert-rules-list">
-          {rules.map((rule) => (
-            <div
-              key={rule.id}
-              className="p27-alert-rule-row"
-              data-testid={`alert-rule-row-${rule.id}`}
-            >
-              <div style={{ minWidth: 0 }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                  <strong>{rule.name}</strong>
-                  <span
-                    className={`pill-tag ${rule.enabled ? "report-status-active" : ""}`}
-                    data-testid={`alert-rule-status-${rule.id}`}
-                  >
-                    {t(rule.enabled ? "p27AlertRuleEnabled" : "p27AlertRulePaused")}
-                  </span>
-                  <span className="tag">{channelLabel(rule.channel)}</span>
+          {rules.map((rule) => {
+            const dryRes = dryRunResults[rule.id];
+            return (
+              <div
+                key={rule.id}
+                className="p27-alert-rule-row"
+                data-testid={`alert-rule-row-${rule.id}`}
+              >
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                    <strong>{rule.name}</strong>
+                    <span
+                      className={`pill-tag ${rule.enabled ? "report-status-active" : ""}`}
+                      data-testid={`alert-rule-status-${rule.id}`}
+                    >
+                      {t(rule.enabled ? "p27AlertRuleEnabled" : "p27AlertRulePaused")}
+                    </span>
+                    <span className="tag">{channelLabel(rule.channel)}</span>
+                    <span className="tag" data-testid={`alert-rule-triggers-${rule.id}`}>
+                      {t("p28AlertTriggersCount")}: {rule.triggerCount ?? 0}
+                    </span>
+                  </div>
+                  <small className="field-hint" style={{ marginTop: 4 }}>
+                    {metricLabel(rule.metric)}: <strong>{rule.thresholdValue}</strong> ·{" "}
+                    {rule.lastTriggeredAt
+                      ? `${t("p27AlertRuleLastTriggered")}: ${new Date(rule.lastTriggeredAt).toLocaleString(locale)}`
+                      : t("p27AlertRuleNeverTriggered")}
+                  </small>
+                  {dryRes && (
+                    <div
+                      className="p28-dryrun-result"
+                      data-testid={`alert-rule-dryrun-result-${rule.id}`}
+                    >
+                      <strong>
+                        {dryRes.wouldTriggerNow
+                          ? t("p28AlertDryRunMatch")
+                          : dryRes.cooldownActive
+                            ? t("p28AlertDryRunCooldown")
+                            : t("p28AlertDryRunNoMatch")}
+                      </strong>
+                      <span className="field-hint">
+                        ({dryRes.currentValue ?? "—"} / {dryRes.thresholdValue} · 0 DB writes)
+                      </span>
+                    </div>
+                  )}
                 </div>
-                <small className="field-hint" style={{ marginTop: 4 }}>
-                  {metricLabel(rule.metric)}: <strong>{rule.thresholdValue}</strong> ·{" "}
-                  {rule.lastTriggeredAt
-                    ? `${t("p27AlertRuleLastTriggered")}: ${new Date(rule.lastTriggeredAt).toLocaleString(locale)}`
-                    : t("p27AlertRuleNeverTriggered")}
-                </small>
+                <div className="button-row">
+                  <button
+                    type="button"
+                    className="button button-small button-secondary"
+                    disabled={busy}
+                    onClick={() => void handleDryRun(rule.id)}
+                    data-testid={`alert-rule-dryrun-${rule.id}`}
+                  >
+                    {t("p28AlertDryRunBtn")}
+                  </button>
+                  <button
+                    type="button"
+                    className="button button-small button-secondary"
+                    disabled={busy}
+                    onClick={() => void handleToggle(rule)}
+                    data-testid={`alert-rule-toggle-${rule.id}`}
+                  >
+                    {t(rule.enabled ? "p27AlertRuleTogglePause" : "p27AlertRuleToggleResume")}
+                  </button>
+                  <button
+                    type="button"
+                    className="button button-small button-secondary"
+                    disabled={busy}
+                    onClick={() => void handleDelete(rule.id)}
+                    data-testid={`alert-rule-delete-${rule.id}`}
+                  >
+                    <Trash2 size={13} aria-hidden="true" />
+                    <span>{t("p27AlertRuleDelete")}</span>
+                  </button>
+                </div>
               </div>
-              <div className="button-row">
-                <button
-                  type="button"
-                  className="button button-small button-secondary"
-                  disabled={busy}
-                  onClick={() => void handleToggle(rule)}
-                  data-testid={`alert-rule-toggle-${rule.id}`}
-                >
-                  {t(rule.enabled ? "p27AlertRuleTogglePause" : "p27AlertRuleToggleResume")}
-                </button>
-                <button
-                  type="button"
-                  className="button button-small button-secondary"
-                  disabled={busy}
-                  onClick={() => void handleDelete(rule.id)}
-                  data-testid={`alert-rule-delete-${rule.id}`}
-                >
-                  <Trash2 size={13} aria-hidden="true" />
-                  <span>{t("p27AlertRuleDelete")}</span>
-                </button>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </section>

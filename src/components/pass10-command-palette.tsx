@@ -20,6 +20,7 @@ import {
   type RecentPageEntry,
 } from "@/lib/pass25";
 import { setAmbientModeStore, toggleGalleryFocusStore } from "@/lib/pass27";
+import { setGlassFrostStore, setWorkspaceLensStore } from "./pass28-public-bento-ux";
 import type { Campaign, DashboardPaletteMeta, User } from "@/lib/types";
 import { useToast } from "./toast";
 
@@ -874,20 +875,119 @@ export function CommandPalette({
         prefixes: ["@wallet"],
         keywords: ["budget", "split", "simulator", "simulateur", "escrow", "sequestre", "creators"],
       },
+      // Pass 28 Command Palette V13: Frost Intensity, Workspace Lens, Storefront & Revenue P&L
+      {
+        id: "p28-frost-light",
+        section: "action",
+        label: t("p28CmdFrostLight"),
+        subtitle: "Glass · Light",
+        href: pathname,
+        actionId: "SET_FROST_LIGHT",
+        keywords: ["frost", "verre", "glass", "light", "leger", "blur"],
+      },
+      {
+        id: "p28-frost-signature",
+        section: "action",
+        label: t("p28CmdFrostSignature"),
+        subtitle: "Glass · Signature",
+        href: pathname,
+        actionId: "SET_FROST_SIGNATURE",
+        keywords: ["frost", "verre", "glass", "signature", "blur"],
+      },
+      {
+        id: "p28-frost-dense",
+        section: "action",
+        label: t("p28CmdFrostDense"),
+        subtitle: "Glass · Dense",
+        href: pathname,
+        actionId: "SET_FROST_DENSE",
+        keywords: ["frost", "verre", "glass", "dense", "focus", "blur"],
+      },
+      {
+        id: "p28-lens-all",
+        section: "action",
+        label: t("p28CmdLensAll"),
+        subtitle: "Sidebar Lens",
+        href: pathname,
+        actionId: "SET_LENS_ALL",
+        keywords: ["lens", "filtre", "role", "all", "tous", "sidebar"],
+      },
     );
+    if (user.roles.includes("CREATOR")) {
+      list.push(
+        {
+          id: "p28-lens-creator",
+          section: "action",
+          label: t("p28CmdLensCreator"),
+          subtitle: "Sidebar Lens",
+          href: pathname,
+          actionId: "SET_LENS_CREATOR",
+          keywords: ["lens", "filtre", "role", "creator", "createur"],
+        },
+        {
+          id: "p28-creator-storefront",
+          section: "nav",
+          label: t("p28CmdStorefront"),
+          subtitle: "/app/creator?tab=monetization",
+          href: "/app/creator?tab=monetization",
+          prefixes: ["@wallet"],
+          keywords: ["store", "boutique", "tip", "soutien", "digital", "product", "commerce"],
+        },
+      );
+    }
     if (user.roles.includes("ADVERTISER")) {
-      list.push({
-        id: "p26-executive-digest",
-        section: "nav",
-        label: t("p26CmdExecutiveDigest"),
-        subtitle: "/app/advertiser?tab=ops",
-        href: "/app/advertiser?tab=ops",
-        prefixes: ["@wallet"],
-        keywords: ["digest", "executive", "exécutif", "agency", "agence", "pdf", "csv", "runway"],
-      });
+      list.push(
+        {
+          id: "p28-lens-advertiser",
+          section: "action",
+          label: t("p28CmdLensAdvertiser"),
+          subtitle: "Sidebar Lens",
+          href: pathname,
+          actionId: "SET_LENS_ADVERTISER",
+          keywords: ["lens", "filtre", "role", "advertiser", "annonceur"],
+        },
+        {
+          id: "p26-executive-digest",
+          section: "nav",
+          label: t("p26CmdExecutiveDigest"),
+          subtitle: "/app/advertiser?tab=ops",
+          href: "/app/advertiser?tab=ops",
+          prefixes: ["@wallet"],
+          keywords: [
+            "digest",
+            "executive",
+            "exécutif",
+            "agency",
+            "agence",
+            "pdf",
+            "csv",
+            "runway",
+            "saas",
+          ],
+        },
+      );
     }
     if (user.roles.includes("ADMIN")) {
       list.push(
+        {
+          id: "p28-admin-revenue-pnl",
+          section: "nav",
+          label: t("p28CmdRevenuePnl"),
+          subtitle: "/admin?tab=economy#admin-revenue-pnl",
+          href: "/admin?tab=economy#admin-revenue-pnl",
+          prefixes: ["@admin", "@wallet", "@verify"],
+          keywords: [
+            "revenue",
+            "revenus",
+            "pnl",
+            "marge",
+            "margin",
+            "saas",
+            "boost",
+            "store",
+            "platform",
+          ],
+        },
         {
           id: "p25-admin-blocked-domains",
           section: "nav",
@@ -998,6 +1098,41 @@ export function CommandPalette({
     if (cmd.actionId === "TOGGLE_GALLERY_FOCUS") {
       const active = toggleGalleryFocusStore();
       showToast(`${t("p27GalleryFocusLabel")}: ${active ? "ON" : "OFF"}`, "info");
+      return;
+    }
+    if (cmd.actionId === "SET_FROST_LIGHT") {
+      setGlassFrostStore("light");
+      showToast(`${t("p28FrostTitle")}: ${t("p28FrostLight")}`, "info");
+      return;
+    }
+    if (cmd.actionId === "SET_FROST_SIGNATURE") {
+      setGlassFrostStore("signature");
+      showToast(`${t("p28FrostTitle")}: ${t("p28FrostSignature")}`, "info");
+      return;
+    }
+    if (cmd.actionId === "SET_FROST_DENSE") {
+      setGlassFrostStore("dense");
+      showToast(`${t("p28FrostTitle")}: ${t("p28FrostDense")}`, "info");
+      return;
+    }
+    if (cmd.actionId === "SET_LENS_ALL") {
+      setWorkspaceLensStore("all");
+      showToast(`${t("p28LensLabel")}: ${t("p28LensAll")}`, "info");
+      return;
+    }
+    if (cmd.actionId === "SET_LENS_CREATOR") {
+      setWorkspaceLensStore("creator");
+      showToast(`${t("p28LensLabel")}: ${t("p28LensCreator")}`, "info");
+      return;
+    }
+    if (cmd.actionId === "SET_LENS_ADVERTISER") {
+      setWorkspaceLensStore("advertiser");
+      showToast(`${t("p28LensLabel")}: ${t("p28LensAdvertiser")}`, "info");
+      return;
+    }
+    if (cmd.actionId === "SET_LENS_ADMIN") {
+      setWorkspaceLensStore("admin");
+      showToast(`${t("p28LensLabel")}: ${t("p28LensAdmin")}`, "info");
       return;
     }
     if (cmd.actionId === "TOGGLE_DENSITY") {

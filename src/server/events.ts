@@ -775,7 +775,7 @@ export async function listManagedEvents(actor: User) {
       _count: { select: { memberships: true } },
       settlements: { orderBy: { createdAt: "desc" }, take: 5 },
     },
-    orderBy: { createdAt: "desc" },
+    orderBy: [{ priorityReviewAt: { sort: "asc", nulls: "last" } }, { createdAt: "desc" }],
     take: 100,
   });
   return {

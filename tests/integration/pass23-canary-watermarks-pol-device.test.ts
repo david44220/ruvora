@@ -565,7 +565,7 @@ describe("Pass 23 Integration (PostgreSQL + Zero-Trust Attack Vectors): Canary H
       forensicWatermarks: unknown[];
       trustedDevices: unknown[];
     };
-    expect(Object.keys(gdpr.integrity.recordCounts)).toHaveLength(35);
+    expect(Object.keys(gdpr.integrity.recordCounts)).toHaveLength(41);
     expect(gdpr.forensicWatermarks.length).toBeGreaterThanOrEqual(1);
     expect(Array.isArray(gdpr.trustedDevices)).toBe(true);
 

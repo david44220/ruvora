@@ -209,6 +209,19 @@ model User {
   documentAnchors              DocumentAnchor[]
   alertRules                   UserAlertRule[]
   campaignTeamNotes            CampaignTeamNote[]
+  weeklyBriefDigestEnabled     Boolean              @default(false)
+  lastWeeklyBriefSentAt        DateTime?
+  workspaceWeeklyDigestEnabled Boolean              @default(false)
+  lastWorkspaceDigestSentAt    DateTime?
+  workspaceSubscription        WorkspaceSubscription?
+  featuredBoosts               CampaignFeaturedBoost[]
+  storeProducts                CreatorStoreProduct[]
+  storeOrdersAsCreator         CreatorStoreOrder[]  @relation("StoreOrderCreator")
+  storeOrdersAsBuyer           CreatorStoreOrder[]  @relation("StoreOrderBuyer")
+  supportTipsReceived          CreatorSupportTip[]  @relation("SupportTipCreator")
+  supportTipsSent              CreatorSupportTip[]  @relation("SupportTipSupporter")
+  priorityReviewPasses         PriorityReviewPass[]
+  partnershipAgreements        PartnershipAgreement[]
 }
 
 model Session {
@@ -292,9 +305,13 @@ model Campaign {
   audienceBroadcasts      AudienceBroadcast[]
   shareReports            CampaignShareReport[]
   teamNotes               CampaignTeamNote[]
+  priorityReviewAt        DateTime?
+  featuredBoosts          CampaignFeaturedBoost[]
+  priorityReviewPasses    PriorityReviewPass[]
 
   @@index([state, startAt, endAt])
   @@index([advertiserId, createdAt])
+  @@index([state, priorityReviewAt])
 }
 
 model Activity {
@@ -424,11 +441,14 @@ model Event {
   sponsorUser         User?                @relation("EventSponsor", fields: [sponsorId], references: [id], onDelete: Restrict)
   host                User?                @relation("EventHost", fields: [hostId], references: [id], onDelete: Restrict)
   reviewer            User?                @relation("EventReviewer", fields: [reviewedById], references: [id], onDelete: Restrict)
-  settlements         EventSettlement[]
-  operations          EventOperation[]
+  settlements          EventSettlement[]
+  operations           EventOperation[]
+  priorityReviewAt     DateTime?
+  priorityReviewPasses PriorityReviewPass[]
 
   @@index([ownerId, state])
   @@index([sponsorId, state])
+  @@index([state, priorityReviewAt])
 }
 
 model EventMembership {
@@ -1270,9 +1290,10 @@ model BrandInquiry {
   agreedEstimateLabel    String    @default("")
   followUpAt             DateTime?
   linkedPostPlanId       String?
-  createdAt              DateTime  @default(now())
-  updatedAt              DateTime  @updatedAt
-  creator                User      @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  createdAt              DateTime              @default(now())
+  updatedAt              DateTime              @updatedAt
+  creator                User                  @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  agreement              PartnershipAgreement?
 
   @@index([creatorId, status, createdAt])
 }
@@ -1563,6 +1584,7 @@ model UserAlertRule {
   thresholdValue  Int
   channel         String    @default("IN_APP")
   enabled         Boolean   @default(true)
+  triggerCount    Int       @default(0)
   lastTriggeredAt DateTime?
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
@@ -1586,5 +1608,158 @@ model CampaignTeamNote {
   @@index([campaignId, pinned, createdAt])
   @@index([authorId, createdAt])
 }
+
+model WorkspaceSubscription {
+  id                      String   @id @default(cuid())
+  ownerId                 String   @unique
+  planCode                String   @default("FREE")
+  status                  String   @default("ACTIVE")
+  monthlyFeeMinor         BigInt   @default(0)
+  currentPeriodKey        String
+  currentPeriodStart      DateTime
+  currentPeriodEnd        DateTime
+  brandLabel              String   @default("")
+  brandAccentHex          String   @default("")
+  lastLedgerTransactionId String?
+  isDemo                  Boolean  @default(false)
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+  owner                   User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([planCode, status])
+}
+
+model CampaignFeaturedBoost {
+  id                  String   @id @default(cuid())
+  campaignId          String
+  advertiserId        String
+  durationDays        Int
+  feeMinor            BigInt
+  status              String   @default("ACTIVE")
+  startsAt            DateTime
+  endsAt              DateTime
+  ledgerTransactionId String   @unique
+  isDemo              Boolean  @default(false)
+  createdAt           DateTime @default(now())
+  campaign            Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  advertiser          User     @relation(fields: [advertiserId], references: [id], onDelete: Restrict)
+
+  @@index([status, endsAt])
+  @@index([campaignId, status, endsAt])
+  @@index([advertiserId, createdAt])
+}
+
+model CreatorStoreProduct {
+  id          String              @id @default(cuid())
+  creatorId   String
+  slug        String
+  title       String
+  description String              @default("")
+  kind        String              @default("DIGITAL_LINK")
+  priceMinor  BigInt
+  currency    String              @default("EUR")
+  deliveryUrl String?
+  active      Boolean             @default(true)
+  sortOrder   Int                 @default(0)
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+  creator     User                @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  orders      CreatorStoreOrder[]
+
+  @@unique([creatorId, slug])
+  @@index([creatorId, active, sortOrder])
+}
+
+model CreatorStoreOrder {
+  id                  String              @id @default(cuid())
+  productId           String
+  creatorId           String
+  buyerId             String
+  grossMinor          BigInt
+  platformFeeMinor    BigInt
+  creatorNetMinor     BigInt
+  currency            String              @default("EUR")
+  paymentSource       String
+  buyerNote           String              @default("")
+  status              String              @default("COMPLETED")
+  ledgerTransactionId String              @unique
+  isDemo              Boolean             @default(false)
+  createdAt           DateTime            @default(now())
+  product             CreatorStoreProduct @relation(fields: [productId], references: [id], onDelete: Restrict)
+  creator             User                @relation("StoreOrderCreator", fields: [creatorId], references: [id], onDelete: Restrict)
+  buyer               User                @relation("StoreOrderBuyer", fields: [buyerId], references: [id], onDelete: Restrict)
+
+  @@index([creatorId, createdAt])
+  @@index([buyerId, createdAt])
+  @@index([productId, createdAt])
+}
+
+model CreatorSupportTip {
+  id                  String   @id @default(cuid())
+  creatorId           String
+  supporterId         String
+  grossMinor          BigInt
+  platformFeeMinor    BigInt
+  creatorNetMinor     BigInt
+  currency            String   @default("EUR")
+  paymentSource       String
+  message             String   @default("")
+  isPublic            Boolean  @default(true)
+  hiddenByCreator     Boolean  @default(false)
+  ledgerTransactionId String   @unique
+  isDemo              Boolean  @default(false)
+  createdAt           DateTime @default(now())
+  creator             User     @relation("SupportTipCreator", fields: [creatorId], references: [id], onDelete: Restrict)
+  supporter           User     @relation("SupportTipSupporter", fields: [supporterId], references: [id], onDelete: Restrict)
+
+  @@index([creatorId, isPublic, hiddenByCreator, createdAt])
+  @@index([supporterId, createdAt])
+}
+
+model PriorityReviewPass {
+  id                  String    @id @default(cuid())
+  payerId             String
+  targetKind          String
+  campaignId          String?
+  eventId             String?
+  feeMinor            BigInt
+  currency            String    @default("EUR")
+  ledgerTransactionId String    @unique
+  isDemo              Boolean   @default(false)
+  createdAt           DateTime  @default(now())
+  payer               User      @relation(fields: [payerId], references: [id], onDelete: Restrict)
+  campaign            Campaign? @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  event               Event?    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([payerId, createdAt])
+  @@index([campaignId])
+  @@index([eventId])
+}
+
+model PartnershipAgreement {
+  id                   String       @id @default(cuid())
+  inquiryId            String       @unique
+  creatorId            String
+  title                String
+  deliverablesSummary  String
+  compensationLabel    String
+  timelineLabel        String
+  usageRightsLabel     String       @default("Organic social & owned channels — 90 days")
+  status               String       @default("DRAFT")
+  termsHashSha256      String
+  creatorSignedAt      DateTime?
+  brandSignTokenHash   String?      @unique
+  brandSignerName      String       @default("")
+  brandSignerEmailMask String       @default("")
+  brandSignedAt        DateTime?
+  voidedAt             DateTime?
+  createdAt            DateTime     @default(now())
+  updatedAt            DateTime     @updatedAt
+  inquiry              BrandInquiry @relation(fields: [inquiryId], references: [id], onDelete: Cascade)
+  creator              User         @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+
+  @@index([creatorId, status, updatedAt])
+}
+
 
 

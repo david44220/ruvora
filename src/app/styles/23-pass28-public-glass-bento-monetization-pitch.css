@@ -1,0 +1,593 @@
+/* ============================================================================
+ * Pass 28 — Public Obsidian Smoked Glass & Ambient Stage, /@handle Bento Luxe V3,
+ * Workspace Role Lens, Frost Intensity, Pitch Mode, Monetization & Deal Room UX
+ * ============================================================================ */
+
+/* 1. Public Pages Canonical Ambient Stage & Smoked Glass */
+.p28-public-glass-shell {
+  position: relative;
+  isolation: isolate;
+  min-height: 100vh;
+  overflow-x: clip;
+  max-width: 100%;
+}
+
+.p28-public-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 82% 16%, rgba(214, 168, 102, 0.16), transparent 52%),
+    radial-gradient(circle at 12% 84%, rgba(164, 114, 54, 0.11), transparent 48%),
+    linear-gradient(180deg, #0c0a08 0%, #120e0a 52%, #0a0806 100%);
+}
+
+.p28-public-stage-img {
+  position: absolute;
+  right: clamp(-80px, -2vw, 24px);
+  top: clamp(-24px, 3vh, 44px);
+  width: min(920px, 78vw);
+  height: min(740px, 82vh);
+  object-fit: cover;
+  opacity: 0.34;
+  mix-blend-mode: screen;
+  filter: saturate(1.1) brightness(1.02);
+  -webkit-mask-image: radial-gradient(
+    ellipse 74% 72% at 62% 46%,
+    rgba(0, 0, 0, 0.94) 20%,
+    rgba(0, 0, 0, 0.38) 64%,
+    transparent 100%
+  );
+  mask-image: radial-gradient(
+    ellipse 74% 72% at 62% 46%,
+    rgba(0, 0, 0, 0.94) 20%,
+    rgba(0, 0, 0, 0.38) 64%,
+    transparent 100%
+  );
+  transition: opacity 0.35s ease;
+}
+
+.p28-public-stage-veil {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 24% 30%, rgba(12, 10, 8, 0.4), transparent 60%),
+    linear-gradient(
+      90deg,
+      rgba(12, 10, 8, 0.72) 0%,
+      rgba(12, 10, 8, 0.28) 52%,
+      rgba(12, 10, 8, 0.38) 100%
+    );
+}
+
+.p28-public-glass-content {
+  position: relative;
+  z-index: 2;
+}
+
+.p28-public-glass-shell .explore-card,
+.p28-public-glass-shell .deal-card,
+.p28-public-glass-shell .creator-dir-card,
+.p28-public-glass-shell .pack-dir-card,
+.p28-public-glass-shell .economy-card,
+.p28-public-glass-shell .panel,
+.p28-public-glass-shell .event-card,
+.p28-public-glass-shell .p28-glass-card {
+  background: linear-gradient(152deg, rgba(26, 20, 14, 0.72), rgba(14, 11, 8, 0.8));
+  backdrop-filter: blur(18px) saturate(124%);
+  -webkit-backdrop-filter: blur(18px) saturate(124%);
+  border: 1px solid rgba(214, 175, 118, 0.18);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 232, 198, 0.08),
+    0 14px 36px -20px rgba(0, 0, 0, 0.74);
+}
+
+/* 2. Smoked-Glass Frost Intensity Control (html[data-frost]) */
+html[data-frost="light"] .app-layout .panel,
+html[data-frost="light"] .app-layout .p25-card,
+html[data-frost="light"] .app-layout .campaign-card,
+html[data-frost="light"] .app-layout .stat-card,
+html[data-frost="light"] .p28-public-glass-shell .panel,
+html[data-frost="light"] .p28-public-glass-shell .p28-glass-card {
+  background: linear-gradient(155deg, rgba(26, 20, 14, 0.54), rgba(15, 12, 9, 0.64));
+  backdrop-filter: blur(12px) saturate(120%);
+  -webkit-backdrop-filter: blur(12px) saturate(120%);
+}
+
+html[data-frost="dense"] .app-layout .panel,
+html[data-frost="dense"] .app-layout .p25-card,
+html[data-frost="dense"] .app-layout .campaign-card,
+html[data-frost="dense"] .app-layout .stat-card,
+html[data-frost="dense"] .p28-public-glass-shell .panel,
+html[data-frost="dense"] .p28-public-glass-shell .p28-glass-card {
+  background: linear-gradient(155deg, rgba(21, 16, 12, 0.9), rgba(12, 10, 8, 0.95));
+  backdrop-filter: blur(26px) saturate(132%);
+  -webkit-backdrop-filter: blur(26px) saturate(132%);
+}
+
+/* Strict WCAG AAA High-Contrast Override (100% opaque, zero glass/blur) */
+html[data-contrast="high"] .p28-public-stage {
+  display: none !important;
+}
+html[data-contrast="high"] .p28-public-glass-shell .panel,
+html[data-contrast="high"] .p28-public-glass-shell .p28-glass-card,
+html[data-contrast="high"] .p28-public-glass-shell .explore-card,
+html[data-contrast="high"] .p28-public-glass-shell .deal-card,
+html[data-contrast="high"] .p28-public-glass-shell .creator-dir-card,
+html[data-contrast="high"] .p28-public-glass-shell .pack-dir-card,
+html[data-contrast="high"] .p28-public-glass-shell .economy-card,
+html[data-contrast="high"] .p28-public-glass-shell .event-card,
+html[data-contrast="high"] .p28-bento-card,
+html[data-contrast="high"] .app-layout .panel,
+html[data-contrast="high"] .app-layout .stat-card {
+  background: #0a0908 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-color: rgba(242, 206, 146, 0.72) !important;
+}
+
+/* 3. Workspace Role Lens Filter inside Sidebar */
+.p28-lens-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 6px 10px 10px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid rgba(214, 175, 118, 0.12);
+}
+
+.p28-lens-pill {
+  flex: 1 1 auto;
+  min-height: 26px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: rgba(242, 232, 218, 0.74);
+  background: rgba(255, 240, 215, 0.04);
+  border: 1px solid rgba(214, 175, 118, 0.16);
+  cursor: pointer;
+  transition:
+    background 0.16s ease,
+    color 0.16s ease,
+    border-color 0.16s ease;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.p28-lens-pill:hover {
+  color: #f7efe2;
+  border-color: rgba(224, 182, 118, 0.38);
+}
+
+.p28-lens-pill.is-active {
+  background: linear-gradient(135deg, rgba(216, 170, 98, 0.28), rgba(182, 134, 64, 0.18));
+  color: #fce8c5;
+  border-color: rgba(232, 190, 122, 0.58);
+}
+
+html[data-sidebar-collapsed="true"] .p28-lens-bar {
+  display: none;
+}
+
+/* 4. Full-Screen Client Presentation Mode ("Pitch Mode") */
+.p28-pitch-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #fce9c8;
+  background: linear-gradient(135deg, rgba(214, 168, 98, 0.22), rgba(154, 110, 48, 0.16));
+  border: 1px solid rgba(228, 186, 120, 0.42);
+  cursor: pointer;
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease;
+}
+
+.p28-pitch-toggle-btn:hover {
+  background: linear-gradient(135deg, rgba(214, 168, 98, 0.34), rgba(154, 110, 48, 0.26));
+  border-color: rgba(242, 204, 144, 0.68);
+}
+
+html[data-pitch-mode="true"] .public-header,
+html[data-pitch-mode="true"] .footer,
+html[data-pitch-mode="true"] .site-header,
+html[data-pitch-mode="true"] .site-footer,
+html[data-pitch-mode="true"] .p28-pitch-hide {
+  display: none !important;
+}
+
+/* Sleek Obsidian Smoked-Glass Secondary Button (.button-ghost) */
+a.button.button-ghost,
+button.button.button-ghost,
+.button.button-ghost {
+  background: rgba(24, 19, 14, 0.78);
+  color: #f4eadb !important;
+  border: 1px solid rgba(214, 175, 118, 0.34);
+  box-shadow: inset 0 1px 0 rgba(255, 236, 206, 0.06);
+}
+
+a.button.button-ghost:hover:not(:disabled),
+button.button.button-ghost:hover:not(:disabled),
+.button.button-ghost:hover:not(:disabled) {
+  background: rgba(42, 32, 22, 0.92);
+  color: #fff5e5 !important;
+  border-color: rgba(232, 190, 122, 0.58);
+}
+
+html[data-contrast="high"] .button.button-ghost {
+  background: #0a0908 !important;
+  color: #ffffff !important;
+  border-color: #f2ce92 !important;
+}
+
+html[data-pitch-mode="true"] .p28-pitch-exit-floating {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  z-index: 90;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+}
+
+html[data-pitch-mode="true"] .mediakit-shell,
+html[data-pitch-mode="true"] .client-report-shell {
+  max-width: 1120px;
+  margin-inline: auto;
+  padding-top: 28px;
+}
+
+.p28-whitelabel-banner {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  background: rgba(214, 168, 98, 0.14);
+  border: 1px solid rgba(214, 168, 98, 0.36);
+  color: #f6dfba;
+  margin-bottom: 12px;
+}
+
+/* 5. /@handle Bento Luxe V3 (Storefront & Direct Support) */
+.public-profile-page,
+.public-profile-shell,
+.public-profile-card {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+.p28-bento-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 16px;
+  margin-top: 18px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.p28-bento-card {
+  border-radius: 18px;
+  padding: 18px;
+  background: linear-gradient(155deg, rgba(28, 22, 16, 0.76), rgba(15, 12, 9, 0.84));
+  backdrop-filter: blur(18px) saturate(124%);
+  -webkit-backdrop-filter: blur(18px) saturate(124%);
+  border: 1px solid rgba(214, 175, 118, 0.22);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 236, 206, 0.08),
+    0 14px 32px -18px rgba(0, 0, 0, 0.7);
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+}
+
+.p28-bento-card .input,
+.p28-bento-card input[type="text"],
+.p28-bento-card textarea {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.p28-store-list {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.p28-store-item {
+  border-radius: 14px;
+  padding: 12px 14px;
+  background: rgba(255, 240, 215, 0.035);
+  border: 1px solid rgba(214, 175, 118, 0.16);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.p28-store-item-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.p28-price-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #fce8c5;
+  background: rgba(216, 170, 98, 0.2);
+  border: 1px solid rgba(232, 190, 122, 0.42);
+  white-space: nowrap;
+}
+
+.p28-tip-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.p28-tip-preset {
+  min-height: 32px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(247, 238, 224, 0.85);
+  background: rgba(255, 240, 215, 0.04);
+  border: 1px solid rgba(214, 175, 118, 0.2);
+  cursor: pointer;
+}
+
+.p28-tip-preset.is-active {
+  color: #120e0a;
+  background: linear-gradient(135deg, #e5be7d, #c69246);
+  border-color: #f0cf95;
+}
+
+/* 6. Featured & Priority Badges + SaaS Plan Cards */
+.p28-featured-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: #140f0a;
+  background: linear-gradient(135deg, #ecd09c, #cf9b4d);
+  box-shadow: 0 2px 10px rgba(214, 168, 98, 0.3);
+}
+
+.p28-priority-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #fce8c5;
+  background: rgba(220, 146, 62, 0.24);
+  border: 1px solid rgba(240, 178, 96, 0.56);
+}
+
+.p28-saas-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.p28-plan-card {
+  border-radius: 14px;
+  padding: 14px;
+  background: rgba(255, 240, 215, 0.03);
+  border: 1px solid rgba(214, 175, 118, 0.16);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  cursor: pointer;
+  text-align: left;
+  color: inherit;
+  transition:
+    border-color 0.18s ease,
+    background 0.18s ease;
+}
+
+.p28-plan-card.is-selected {
+  background: linear-gradient(155deg, rgba(216, 170, 98, 0.16), rgba(20, 16, 12, 0.8));
+  border-color: rgba(236, 194, 126, 0.62);
+}
+
+/* 7. Deal Room, UGC Pre-Check & Admin Revenue P&L */
+.p28-dealroom-box {
+  margin-top: 12px;
+  padding: 14px;
+  border-radius: 14px;
+  background: rgba(16, 13, 10, 0.68);
+  border: 1px solid rgba(214, 175, 118, 0.2);
+  display: grid;
+  gap: 10px;
+}
+
+.p28-precheck-checks {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.p28-precheck-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  font-size: 12px;
+  background: rgba(255, 240, 215, 0.03);
+  border: 1px solid rgba(214, 175, 118, 0.12);
+}
+
+.p28-precheck-row.is-pass {
+  border-color: rgba(114, 196, 148, 0.34);
+}
+.p28-precheck-row.is-fail {
+  border-color: rgba(230, 112, 98, 0.45);
+}
+
+.p28-pnl-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 14px 0;
+}
+
+.p28-pnl-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.p28-pnl-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.p28-pnl-table th,
+.p28-pnl-table td {
+  text-align: left;
+  padding: 9px 10px;
+  border-bottom: 1px solid rgba(214, 175, 118, 0.12);
+}
+
+.p28-pnl-table th {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: rgba(242, 224, 196, 0.72);
+}
+
+.p28-frost-group {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.p28-dryrun-result {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-size: 12px;
+  background: rgba(214, 168, 98, 0.08);
+  border: 1px solid rgba(214, 175, 118, 0.24);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+/* Strict Mobile 390px 0px Overflow Protection */
+@media (max-width: 768px) {
+  .p28-bento-grid,
+  .p28-saas-grid,
+  .p28-pnl-grid {
+    grid-template-columns: 1fr;
+  }
+  .p28-public-stage-img {
+    width: 100vw;
+    right: 0;
+    opacity: 0.2;
+  }
+  .p28-bento-card {
+    padding: 14px;
+  }
+  .p28-store-item-head {
+    flex-direction: column;
+  }
+}
+
+@media (max-width: 640px) {
+  .p28-pnl-table thead {
+    display: none;
+  }
+  .p28-pnl-table,
+  .p28-pnl-table tbody,
+  .p28-pnl-table tr,
+  .p28-pnl-table td {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+  }
+  .p28-pnl-table tr {
+    margin-bottom: 10px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: rgba(255, 240, 215, 0.035);
+    border: 1px solid rgba(214, 175, 118, 0.16);
+  }
+  .p28-pnl-table td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: 5px 0;
+    border-bottom: 1px solid rgba(214, 175, 118, 0.08);
+    font-size: 12px;
+  }
+  .p28-pnl-table td:last-child {
+    border-bottom: none;
+  }
+  .p28-pnl-table td::before {
+    content: attr(data-label);
+    font-size: 11px;
+    font-weight: 600;
+    color: rgba(242, 224, 196, 0.68);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    flex-shrink: 0;
+  }
+  .p28-pnl-table td code {
+    font-size: 11px;
+    word-break: break-all;
+    text-align: right;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .p28-public-stage-img,
+  .p28-lens-pill,
+  .p28-pitch-toggle-btn,
+  .p28-plan-card {
+    transition: none !important;
+  }
+}

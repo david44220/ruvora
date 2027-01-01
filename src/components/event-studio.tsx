@@ -24,6 +24,7 @@ import { Notice, Empty, Loading, Status, Eyebrow } from "./ui";
 import { EventPrizeSimulatorCard } from "./pass13-wallet-events";
 import { EventStandalonePrizeSimulator } from "./pass15-workspace";
 import { EventPreflightReadinessCard } from "./pass26-security-features-ux";
+import { PriorityReviewAction } from "./pass28-monetization-ops-ux";
 export interface ManagedEvent extends RuvoraEvent {
   ownerId: string | null;
   sponsorId: string | null;
@@ -33,6 +34,7 @@ export interface ManagedEvent extends RuvoraEvent {
   fundingState: string;
   configVersion: string;
   reviewReason?: string;
+  priorityReviewAt?: string | null;
   settlements?: { id: string; state: string }[];
 }
 
@@ -557,6 +559,14 @@ function ManagedEventCard({ event, reload }: { event: ManagedEvent; reload: () =
               >
                 {t("p2CancelEvent")}
               </button>
+            )}
+            {event.state === "PENDING_REVIEW" && (
+              <PriorityReviewAction
+                targetKind="EVENT"
+                targetId={event.slug}
+                alreadyPrioritized={Boolean(event.priorityReviewAt)}
+                onSuccess={() => void reload()}
+              />
             )}
             <a
               href={`/api/events/${encodeURIComponent(event.slug)}/leaderboard/export`}

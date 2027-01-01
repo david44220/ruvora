@@ -183,6 +183,7 @@ export interface UserAlertRuleView {
   thresholdValue: number;
   channel: UserAlertChannel;
   enabled: boolean;
+  triggerCount: number;
   lastTriggeredAt: string | null;
   createdAt: string;
 }

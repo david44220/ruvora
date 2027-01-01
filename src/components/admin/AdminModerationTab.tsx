@@ -55,6 +55,12 @@ function ReviewCard({
       <div className="panel-header">
         <h4>{kind === "campaigns" ? (item as Campaign).name : activity.campaign.name}</h4>
         <div className="button-row" style={{ gap: 6 }}>
+          {kind === "campaigns" &&
+            Boolean((item as Campaign & { priorityReviewAt?: string | null }).priorityReviewAt) && (
+              <span className="p28-priority-badge" data-testid={`admin-priority-badge-${item.id}`}>
+                {t("p28PriorityBadge")}
+              </span>
+            )}
           {createdRef && (
             <SlaAgingBadge createdAt={createdRef} testId={`admin-sla-badge-${item.id}`} />
           )}

@@ -58,6 +58,12 @@ export async function exportUserGdprData(user: User) {
     documentAnchors,
     alertRules,
     campaignTeamNotes,
+    workspaceSubscriptions,
+    featuredBoosts,
+    storeProducts,
+    storeOrders,
+    supportTips,
+    partnershipAgreements,
   ] = await Promise.all([
     db.user.findUniqueOrThrow({
       where: { id: user.id },
@@ -103,6 +109,8 @@ export async function exportUserGdprData(user: User) {
         travelLockReason: true,
         travelLockLiftAt: true,
         memberAllowedCidrs: true,
+        weeklyBriefDigestEnabled: true,
+        workspaceWeeklyDigestEnabled: true,
         createdAt: true,
       },
     }),
@@ -466,6 +474,94 @@ export async function exportUserGdprData(user: User) {
       orderBy: { createdAt: "desc" },
       take: 200,
     }),
+    db.workspaceSubscription.findMany({
+      where: { ownerId: user.id },
+      select: {
+        id: true,
+        planCode: true,
+        status: true,
+        monthlyFeeMinor: true,
+        currentPeriodKey: true,
+        brandLabel: true,
+        brandAccentHex: true,
+        createdAt: true,
+      },
+    }),
+    db.campaignFeaturedBoost.findMany({
+      where: { advertiserId: user.id },
+      select: {
+        id: true,
+        campaignId: true,
+        durationDays: true,
+        feeMinor: true,
+        status: true,
+        startsAt: true,
+        endsAt: true,
+        createdAt: true,
+      },
+      orderBy: { createdAt: "desc" },
+      take: 100,
+    }),
+    db.creatorStoreProduct.findMany({
+      where: { creatorId: user.id },
+      select: {
+        id: true,
+        slug: true,
+        title: true,
+        kind: true,
+        priceMinor: true,
+        active: true,
+        createdAt: true,
+      },
+      orderBy: { createdAt: "desc" },
+      take: 50,
+    }),
+    db.creatorStoreOrder.findMany({
+      where: { OR: [{ buyerId: user.id }, { creatorId: user.id }] },
+      select: {
+        id: true,
+        productId: true,
+        grossMinor: true,
+        platformFeeMinor: true,
+        creatorNetMinor: true,
+        paymentSource: true,
+        buyerNote: true,
+        status: true,
+        createdAt: true,
+      },
+      orderBy: { createdAt: "desc" },
+      take: 200,
+    }),
+    db.creatorSupportTip.findMany({
+      where: { OR: [{ supporterId: user.id }, { creatorId: user.id }] },
+      select: {
+        id: true,
+        grossMinor: true,
+        platformFeeMinor: true,
+        creatorNetMinor: true,
+        message: true,
+        isPublic: true,
+        hiddenByCreator: true,
+        createdAt: true,
+      },
+      orderBy: { createdAt: "desc" },
+      take: 200,
+    }),
+    db.partnershipAgreement.findMany({
+      where: { creatorId: user.id },
+      select: {
+        id: true,
+        inquiryId: true,
+        title: true,
+        status: true,
+        termsHashSha256: true,
+        creatorSignedAt: true,
+        brandSignedAt: true,
+        createdAt: true,
+      },
+      orderBy: { createdAt: "desc" },
+      take: 100,
+    }),
   ]);
 
   const rawBody = jsonValue({
@@ -523,6 +619,31 @@ export async function exportUserGdprData(user: User) {
     })),
     alertRules,
     campaignTeamNotes,
+    workspaceSubscriptions: workspaceSubscriptions.map((s) => ({
+      ...s,
+      monthlyFeeMinor: s.monthlyFeeMinor.toString(),
+    })),
+    featuredBoosts: featuredBoosts.map((b) => ({
+      ...b,
+      feeMinor: b.feeMinor.toString(),
+    })),
+    storeProducts: storeProducts.map((p) => ({
+      ...p,
+      priceMinor: p.priceMinor.toString(),
+    })),
+    storeOrders: storeOrders.map((o) => ({
+      ...o,
+      grossMinor: o.grossMinor.toString(),
+      platformFeeMinor: o.platformFeeMinor.toString(),
+      creatorNetMinor: o.creatorNetMinor.toString(),
+    })),
+    supportTips: supportTips.map((t) => ({
+      ...t,
+      grossMinor: t.grossMinor.toString(),
+      platformFeeMinor: t.platformFeeMinor.toString(),
+      creatorNetMinor: t.creatorNetMinor.toString(),
+    })),
+    partnershipAgreements,
   }) as Record<string, unknown>;
 
   const canonicalPayloadSha256 = createHash("sha256")
@@ -565,6 +686,12 @@ export async function exportUserGdprData(user: User) {
     documentAnchors: documentAnchors.length,
     alertRules: alertRules.length,
     campaignTeamNotes: campaignTeamNotes.length,
+    workspaceSubscriptions: workspaceSubscriptions.length,
+    featuredBoosts: featuredBoosts.length,
+    storeProducts: storeProducts.length,
+    storeOrders: storeOrders.length,
+    supportTips: supportTips.length,
+    partnershipAgreements: partnershipAgreements.length,
   };
 
   return jsonValue({
@@ -665,6 +792,7 @@ export async function anonymizeUserAccount(
     await tx.creatorCollection.deleteMany({ where: { creatorId: user.id } });
     await tx.audienceSubscriber.deleteMany({ where: { creatorId: user.id } });
     await tx.audienceBroadcast.deleteMany({ where: { creatorId: user.id } });
+    await tx.partnershipAgreement.deleteMany({ where: { creatorId: user.id } });
     await tx.brandInquiry.deleteMany({ where: { creatorId: user.id } });
     await tx.creatorGoal.deleteMany({ where: { userId: user.id } });
     await tx.creatorShortlistItem.deleteMany({ where: { creatorId: user.id } });
@@ -680,6 +808,23 @@ export async function anonymizeUserAccount(
     await tx.userAlertRule.deleteMany({ where: { userId: user.id } });
     await tx.campaignTeamNote.deleteMany({ where: { authorId: user.id } });
     await tx.ugcMessage.deleteMany({ where: { authorId: user.id } });
+    // Scrub Pass 28 PII fields while strictly retaining financial ledger & order/tip amounts
+    await tx.workspaceSubscription.updateMany({
+      where: { ownerId: user.id },
+      data: { brandLabel: "", brandAccentHex: "", status: "CANCELLED" },
+    });
+    await tx.creatorStoreProduct.updateMany({
+      where: { creatorId: user.id },
+      data: { active: false, title: "Archived item", description: "", deliveryUrl: null },
+    });
+    await tx.creatorStoreOrder.updateMany({
+      where: { buyerId: user.id },
+      data: { buyerNote: "" },
+    });
+    await tx.creatorSupportTip.updateMany({
+      where: { OR: [{ supporterId: user.id }, { creatorId: user.id }] },
+      data: { message: "", isPublic: false, hiddenByCreator: true },
+    });
     await tx.shareLink.updateMany({ where: { ownerId: user.id }, data: { active: false } });
     await tx.promoCode.updateMany({ where: { creatorId: user.id }, data: { active: false } });
     await tx.advertiserIntegration.deleteMany({ where: { advertiserId: user.id } });
@@ -713,6 +858,10 @@ export async function anonymizeUserAccount(
         partnershipAvailability: jsonValue(null),
         notificationPrefs: jsonValue(null),
         lastWeeklyDigestAt: null,
+        weeklyBriefDigestEnabled: false,
+        lastWeeklyBriefSentAt: null,
+        workspaceWeeklyDigestEnabled: false,
+        lastWorkspaceDigestSentAt: null,
         autoMonetize: false,
         audienceVerifyCode: null,
         antiPhishingCiphertext: null,
