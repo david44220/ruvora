@@ -26,6 +26,7 @@ import type { CockpitSummary, CreatorGoalProgress } from "@/lib/types";
 import { buildInquiryReplyTemplates } from "@/lib/pass13";
 import { useToast } from "./toast";
 import { Empty, Eyebrow, Notice } from "./ui";
+import { DealRoomAgreementPanel } from "./pass28-monetization-ops-ux";
 
 function SparklineSvg({
   values,
@@ -939,6 +940,8 @@ export function BrandInquiriesInboxPanel({
                         {t("p13InquiryNoteSave")}
                       </button>
                     </div>
+
+                    <DealRoomAgreementPanel inquiryId={item.id} brandName={item.brandName} />
 
                     <div className="inquiry-card-foot">
                       {item.contactEmail && (

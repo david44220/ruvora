@@ -42,6 +42,8 @@ export interface PublicExploreCampaign {
   budgetRemainingPct: number;
   advertiserName: string;
   endAt: string;
+  featured: boolean;
+  featuredEndsAt: string | null;
   isDemo: boolean;
 }
 
@@ -163,15 +165,30 @@ export async function getExploreMarketplace(
 
   const campaignIds = rawCampaigns.map((c) => c.id);
   const escrowAccountIds = campaignIds.map((id) => `campaign:${id}`);
-  const escrowSums = escrowAccountIds.length
-    ? await db.ledgerEntry.groupBy({
-        by: ["accountId"],
-        where: { accountId: { in: escrowAccountIds } },
-        _sum: { amountMinor: true },
-      })
-    : [];
+  const [escrowSums, activeBoosts] = await Promise.all([
+    escrowAccountIds.length
+      ? db.ledgerEntry.groupBy({
+          by: ["accountId"],
+          where: { accountId: { in: escrowAccountIds } },
+          _sum: { amountMinor: true },
+        })
+      : Promise.resolve([]),
+    campaignIds.length
+      ? db.campaignFeaturedBoost.findMany({
+          where: {
+            campaignId: { in: campaignIds },
+            status: "ACTIVE",
+            endsAt: { gt: now },
+          },
+          select: { campaignId: true, endsAt: true },
+        })
+      : Promise.resolve([]),
+  ]);
   const balanceByAccount = new Map(
     escrowSums.map((row) => [row.accountId, row._sum.amountMinor ?? 0n]),
+  );
+  const featuredEndsByCampaign = new Map(
+    activeBoosts.map((b) => [b.campaignId, b.endsAt.toISOString()]),
   );
 
   const qLower = filters.q?.toLowerCase();
@@ -202,6 +219,7 @@ export async function getExploreMarketplace(
       c.budgetMinor > 0n
         ? Math.max(0, Math.min(100, Number((remaining * 100n) / c.budgetMinor)))
         : 0;
+    const featuredEndsAt = featuredEndsByCampaign.get(c.id) ?? null;
     campaigns.push({
       id: c.id,
       name: c.name,
@@ -219,9 +237,12 @@ export async function getExploreMarketplace(
       budgetRemainingPct: pct,
       advertiserName: c.advertiser.displayName,
       endAt: c.endAt.toISOString(),
+      featured: Boolean(featuredEndsAt),
+      featuredEndsAt,
       isDemo: c.isDemo,
     });
   }
+  campaigns.sort((a, b) => Number(b.featured) - Number(a.featured));
 
   const creators: PublicExploreCreator[] = [];
   for (const u of rawCreators) {
@@ -305,6 +326,8 @@ export interface PublicDealItem {
   category: string;
   platforms: string[];
   trackedUrl: string;
+  featured: boolean;
+  featuredEndsAt: string | null;
   isDemo: boolean;
 }
 
@@ -374,19 +397,29 @@ export async function getPublicDeals(
     },
   });
 
-  const shareLinks =
+  const [shareLinks, dealBoosts] =
     rows.length > 0
-      ? await db.shareLink.findMany({
-          where: {
-            active: true,
-            source: "CAMPAIGN",
-            campaignId: { in: rows.map((r) => r.campaignId) },
-            ownerId: { in: rows.map((r) => r.creatorId) },
-          },
-          select: { ownerId: true, campaignId: true, slug: true, customSlug: true },
-          orderBy: { createdAt: "desc" },
-        })
-      : [];
+      ? await Promise.all([
+          db.shareLink.findMany({
+            where: {
+              active: true,
+              source: "CAMPAIGN",
+              campaignId: { in: rows.map((r) => r.campaignId) },
+              ownerId: { in: rows.map((r) => r.creatorId) },
+            },
+            select: { ownerId: true, campaignId: true, slug: true, customSlug: true },
+            orderBy: { createdAt: "desc" },
+          }),
+          db.campaignFeaturedBoost.findMany({
+            where: {
+              campaignId: { in: rows.map((r) => r.campaignId) },
+              status: "ACTIVE",
+              endsAt: { gt: now },
+            },
+            select: { campaignId: true, endsAt: true },
+          }),
+        ])
+      : [[], []];
   const shareByPair = new Map<string, string>();
   for (const s of shareLinks) {
     if (!s.campaignId) continue;
@@ -395,6 +428,9 @@ export async function getPublicDeals(
       shareByPair.set(key, `/go/${s.customSlug || s.slug}`);
     }
   }
+  const featuredEndsByCampaign = new Map(
+    dealBoosts.map((b) => [b.campaignId, b.endsAt.toISOString()]),
+  );
 
   const allCategories = new Set<string>();
   const allPlatforms = new Set<string>();
@@ -429,6 +465,7 @@ export async function getPublicDeals(
       continue;
     }
 
+    const featuredEndsAt = featuredEndsByCampaign.get(row.campaign.id) ?? null;
     deals.push({
       id: row.id,
       code: row.code,
@@ -448,9 +485,12 @@ export async function getPublicDeals(
       platforms,
       trackedUrl:
         shareByPair.get(`${row.creatorId}:${row.campaignId}`) ?? `/offers/${row.campaign.id}`,
+      featured: Boolean(featuredEndsAt),
+      featuredEndsAt,
       isDemo: row.campaign.isDemo,
     });
   }
+  deals.sort((a, b) => Number(b.featured) - Number(a.featured));
 
   return {
     deals,

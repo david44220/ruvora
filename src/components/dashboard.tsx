@@ -115,6 +115,8 @@ import {
   WorkspaceAmbientStage,
 } from "./pass27-ambient-gallery-ux";
 import { UserAlertRulesPanel } from "./pass27-alerts-notes-ux";
+import { useWorkspaceLens, WorkspaceLensSelector } from "./pass28-public-bento-ux";
+import { PersonalDigestScheduleCard } from "./pass28-monetization-ops-ux";
 
 const CreatorInquiriesTab = dynamic(
   () => import("./creator/CreatorInquiriesTab").then((m) => m.CreatorInquiriesTab),
@@ -235,6 +237,7 @@ export function AppShell({
     getSidebarCollapsedServerSnapshot,
   );
   const privacyHidden = usePrivacyEye();
+  const workspaceLens = useWorkspaceLens();
   const resource = useResource<Dashboard>("/dashboard");
   const badges = resource.data?.navBadges;
 
@@ -261,7 +264,7 @@ export function AppShell({
           href: "/app/opportunities",
           key: "opportunities",
           icon: <Compass key="p" />,
-          visible: true,
+          visible: workspaceLens === "all" || workspaceLens === "creator",
           badge: badges?.pendingInvitations ?? 0,
         },
         { href: "/app/events", key: "navEvents", icon: <Trophy key="e" />, visible: true },
@@ -270,15 +273,27 @@ export function AppShell({
     {
       labelKey: "p11NavGroupPromote",
       items: [
-        { href: "/app/promote", key: "p6NavPromote", icon: <Megaphone key="pr" />, visible: true },
+        {
+          href: "/app/promote",
+          key: "p6NavPromote",
+          icon: <Megaphone key="pr" />,
+          visible: workspaceLens === "all" || workspaceLens === "creator",
+        },
         {
           href: "/app/creator",
           key: "creatorStudio",
           icon: <Fingerprint key="c" />,
-          visible: user.roles.includes("CREATOR"),
+          visible:
+            user.roles.includes("CREATOR") &&
+            (workspaceLens === "all" || workspaceLens === "creator"),
           badge: badges?.pendingBrandInquiries ?? 0,
         },
-        { href: "/app/referrals", key: "p2Referrals", icon: <Users key="rf" />, visible: true },
+        {
+          href: "/app/referrals",
+          key: "p2Referrals",
+          icon: <Users key="rf" />,
+          visible: workspaceLens === "all" || workspaceLens === "creator",
+        },
         { href: "/app/wallet", key: "rewards", icon: <Wallet key="w" />, visible: true },
         { href: "/app/activity", key: "activity", icon: <ActivityIcon key="r" />, visible: true },
       ],
@@ -290,13 +305,19 @@ export function AppShell({
           href: "/app/advertiser",
           key: "campaignManager",
           icon: <Aperture key="a" />,
-          visible: user.roles.includes("ADVERTISER"),
+          visible:
+            user.roles.includes("ADVERTISER") &&
+            (workspaceLens === "all" || workspaceLens === "advertiser"),
         },
         {
           href: "/app/event-studio",
           key: "p2EventStudio",
           icon: <Trophy key="es" />,
-          visible: user.roles.includes("CREATOR") || user.roles.includes("ADVERTISER"),
+          visible:
+            (user.roles.includes("CREATOR") || user.roles.includes("ADVERTISER")) &&
+            (workspaceLens === "all" ||
+              workspaceLens === "creator" ||
+              workspaceLens === "advertiser"),
         },
       ],
     },
@@ -314,7 +335,8 @@ export function AppShell({
           href: "/admin",
           key: "admin",
           icon: <Shield key="d" />,
-          visible: user.roles.includes("ADMIN"),
+          visible:
+            user.roles.includes("ADMIN") && (workspaceLens === "all" || workspaceLens === "admin"),
           badge: badges?.pendingAdminReviews ?? 0,
         },
       ],
@@ -352,6 +374,7 @@ export function AppShell({
               {sidebarCollapsed ? <PanelLeftOpen size={15} /> : <PanelLeftClose size={15} />}
             </button>
           </div>
+          <WorkspaceLensSelector roles={user.roles} />
           <nav className="side-nav" aria-label={t("menu")}>
             {navGroups.map((group) => {
               const visibleItems = group.items.filter((item) => item.visible);
@@ -1497,6 +1520,7 @@ export function DashboardScreen({
         </div>
         <NotificationPrefsPanel />
         <UserAlertRulesPanel />
+        <PersonalDigestScheduleCard />
       </>
     );
   return <OverviewScreen data={data} reload={reload} />;

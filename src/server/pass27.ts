@@ -65,6 +65,7 @@ function toAlertRuleView(row: {
   thresholdValue: number;
   channel: string;
   enabled: boolean;
+  triggerCount?: number;
   lastTriggeredAt: Date | null;
   createdAt: Date;
 }): UserAlertRuleView {
@@ -75,6 +76,7 @@ function toAlertRuleView(row: {
     thresholdValue: row.thresholdValue,
     channel: row.channel as UserAlertChannel,
     enabled: row.enabled,
+    triggerCount: row.triggerCount ?? 0,
     lastTriggeredAt: row.lastTriggeredAt ? row.lastTriggeredAt.toISOString() : null,
     createdAt: row.createdAt.toISOString(),
   };
@@ -84,7 +86,7 @@ export async function listUserAlertRules(user: User): Promise<{ items: UserAlert
   const rows = await db.userAlertRule.findMany({
     where: { userId: user.id },
     orderBy: [{ createdAt: "desc" }],
-    take: MAX_USER_ALERT_RULES,
+    take: 100,
   });
   return { items: rows.map(toAlertRuleView) };
 }
@@ -97,17 +99,23 @@ export async function createUserAlertRule(user: User, input: unknown): Promise<U
       travelLockUntil: true,
       travelLockReason: true,
       travelLockLiftAt: true,
+      workspaceSubscription: { select: { planCode: true, status: true } },
     },
   });
   await assertNotTravelLocked(freshUser, "ALERT_RULE_CREATE");
   const parsed = createUserAlertRuleSchema.parse(input);
+  const subPlan =
+    freshUser.workspaceSubscription?.status === "ACTIVE"
+      ? freshUser.workspaceSubscription.planCode
+      : "FREE";
+  const maxRules = subPlan === "AGENCY" ? 100 : subPlan === "PRO" ? 30 : MAX_USER_ALERT_RULES;
 
   const created = await atomic(async (tx) => {
     const count = await tx.userAlertRule.count({ where: { userId: user.id } });
     assert(
-      count < MAX_USER_ALERT_RULES,
+      count < maxRules,
       "ALERT_RULE_LIMIT_REACHED",
-      `Maximum of ${MAX_USER_ALERT_RULES} alert rules reached.`,
+      `Maximum of ${maxRules} alert rules reached.`,
       400,
     );
     const rule = await tx.userAlertRule.create({
@@ -328,7 +336,10 @@ export async function evaluateUserAlertRulesBatch(now: Date = new Date()): Promi
       await atomic(async (tx) => {
         await tx.userAlertRule.update({
           where: { id: rule.id },
-          data: { lastTriggeredAt: now },
+          data: {
+            lastTriggeredAt: now,
+            triggerCount: { increment: 1 },
+          },
         });
         await notifyUser(tx, {
           userId: rule.userId,

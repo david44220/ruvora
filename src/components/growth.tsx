@@ -19,7 +19,7 @@ import { useResource, useAction } from "@/lib/hooks";
 import { PageTitle, Stat } from "./workspace-ui";
 import { Notice, Empty, Loading, Eyebrow } from "./ui";
 import { useDashboard } from "./app-context";
-import { ReferralViralKitPanel } from "./pass06-promote";
+import { ReferralViralKitPanel, type ReferralFunnelData } from "./pass06-promote";
 import { BudgetPacingPanel, type BudgetPacingDto } from "./pass13-advertiser";
 import { ReferralsFunnelVisual } from "./pass15-workspace";
 import type { TimeRangeFilter } from "@/lib/pass15";
@@ -771,15 +771,14 @@ export function ReferralsScreen() {
   const { t, locale } = useLocale();
   const { data } = useDashboard();
   const [range, setRange] = useState<TimeRangeFilter>("all");
-  const funnelRes = useResource<{
-    clicks: number;
-    signups: number;
-    validatedActivities: number;
-  }>("/referrals/funnel");
+  const funnelRes = useResource<ReferralFunnelData>("/referrals/funnel");
   const ru =
     data?.rewardUnits
       .filter((r) => r.category === "REFERRAL" && r.state === "VALIDATED")
       .reduce((sum, r) => sum + BigInt(r._sum.amountMicros || 0), 0n) ?? 0n;
+  if (funnelRes.loading && !funnelRes.data) {
+    return <Loading />;
+  }
   return (
     <>
       <PageTitle title={t("p2Referrals")} description={t("p2ReferralIntro")}>
@@ -802,9 +801,9 @@ export function ReferralsScreen() {
         />
       </div>
       <ReferralsFunnelVisual
-        clicks={funnelRes.data?.clicks ?? 0}
-        signups={funnelRes.data?.signups ?? data?.summary.referrals ?? 0}
-        validatedActivities={funnelRes.data?.validatedActivities ?? 0}
+        clicks={(funnelRes.data?.byChannel ?? []).reduce((sum, item) => sum + item.visits, 0)}
+        signups={funnelRes.data?.invitedCount ?? data?.summary.referrals ?? 0}
+        validatedActivities={funnelRes.data?.validatedCreditsCount ?? 0}
         range={range}
         onRangeChange={setRange}
       />
@@ -814,7 +813,7 @@ export function ReferralsScreen() {
         <TrackedShare surface="REFERRAL" />
         <p className="field-hint">{t("p2DirectOnly")}</p>
       </section>
-      <ReferralViralKitPanel handle={data?.user.handle ?? null} />
+      <ReferralViralKitPanel handle={data?.user.handle ?? null} funnelData={funnelRes.data} />
     </>
   );
 }

@@ -399,6 +399,27 @@ export async function addWorkspaceMember(user: User, input: unknown) {
       "You are already the owner of this workspace.",
       400,
     );
+    const existingMember = await tx.workspaceMember.findUnique({
+      where: { ownerId_memberId: { ownerId: user.id, memberId: target.id } },
+      select: { id: true },
+    });
+    if (!existingMember) {
+      const [seatCount, sub] = await Promise.all([
+        tx.workspaceMember.count({ where: { ownerId: user.id } }),
+        tx.workspaceSubscription.findUnique({
+          where: { ownerId: user.id },
+          select: { planCode: true, status: true },
+        }),
+      ]);
+      const planCode = sub?.status === "ACTIVE" ? sub.planCode : "FREE";
+      const maxSeats = planCode === "AGENCY" ? 50 : planCode === "PRO" ? 10 : 3;
+      assert(
+        seatCount < maxSeats,
+        "WORKSPACE_SEAT_LIMIT_REACHED",
+        `Maximum ${maxSeats} team seats for your ${planCode} workspace plan.`,
+        409,
+      );
+    }
     const membership = await tx.workspaceMember.upsert({
       where: { ownerId_memberId: { ownerId: user.id, memberId: target.id } },
       create: { ownerId: user.id, memberId: target.id, role: value.role },

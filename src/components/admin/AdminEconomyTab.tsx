@@ -13,6 +13,7 @@ import {
 } from "@/lib/pass18";
 import { Notice } from "../ui";
 import { EconomicRulesDiffInspector } from "../pass18-clarity-crypto";
+import { AdminRevenuePnlPanel } from "../pass28-monetization-ops-ux";
 import type { AdminData } from "./types";
 
 function DistributionPanel({ reload }: { reload: () => Promise<void> }) {
@@ -341,6 +342,7 @@ export function AdminEconomyTab({
         <DistributionPanel reload={reload} />
         <ConfigurationPanel rules={data.rules} reload={reload} />
       </div>
+      <AdminRevenuePnlPanel />
     </div>
   );
 }

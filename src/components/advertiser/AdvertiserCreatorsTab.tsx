@@ -7,6 +7,7 @@ import { useLocale } from "@/i18n/provider";
 import type { MessageKey } from "@/i18n/messages";
 import { CreatorDirectoryPanel, UgcDeliverablesInboxPanel } from "../pass05-advertiser";
 import { CreatorShortlistsPanel, type CreatorShortlistDto } from "../pass13-advertiser";
+import { UgcPrecheckWidget } from "../pass28-monetization-ops-ux";
 import { useToast } from "../toast";
 
 type CreatorsFocusMode = "all" | "shortlists" | "directory" | "ugc";
@@ -89,7 +90,10 @@ export function AdvertiserCreatorsTab({
         />
       )}
       {(focus === "all" || focus === "ugc") && (
-        <UgcDeliverablesInboxPanel workspaceId={workspaceId} />
+        <>
+          <UgcDeliverablesInboxPanel workspaceId={workspaceId} />
+          <UgcPrecheckWidget />
+        </>
       )}
     </div>
   );

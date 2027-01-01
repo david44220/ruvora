@@ -46,6 +46,7 @@ import { CreatorCompareBarAndModal, type ComparableCreatorItem } from "./pass15-
 import { ArchivalPrintCartouche, ReadingProgressBar } from "./pass22-a11y-chrome";
 import { XpLevelAvatarRing } from "./pass17-visual-ux";
 import { PartnershipAvailabilityPill } from "./pass18-clarity-crypto";
+import { PitchModeToggle, PublicAmbientStage } from "./pass28-public-bento-ux";
 import { useToast } from "./toast";
 
 function toComparableCreator(
@@ -279,306 +280,309 @@ export function PublicCreatorsDirectory({
   }
 
   return (
-    <>
-      <PublicNav />
-      <main id="main" className="explore-page creators-dir-page" data-testid="creators-directory">
-        <section className="explore-hero wrap">
-          <div className="explore-hero-copy">
-            <Eyebrow>{t("p14CreatorsEyebrow")}</Eyebrow>
-            <h1>{t("p14CreatorsTitle")}</h1>
-            <p className="section-copy">{t("p14CreatorsSubtitle")}</p>
-            <div className="button-row" style={{ marginTop: 14 }}>
-              <Link href="/explore" className="button button-small button-secondary">
-                {t("p7NavExplore")}
-                <ArrowUpRight size={15} />
-              </Link>
-              <Link href="/deals" className="button button-small button-secondary">
-                {t("p12NavDeals")}
-                <ArrowUpRight size={15} />
-              </Link>
-              {data.development && (
-                <span className="dev-banner">
-                  <FlaskConical size={14} />
-                  {t("development")}
-                </span>
-              )}
+    <div className="p28-public-glass-shell">
+      <PublicAmbientStage variant="heroCard" />
+      <div className="p28-public-glass-content">
+        <PublicNav />
+        <main id="main" className="explore-page creators-dir-page" data-testid="creators-directory">
+          <section className="explore-hero wrap">
+            <div className="explore-hero-copy">
+              <Eyebrow>{t("p14CreatorsEyebrow")}</Eyebrow>
+              <h1>{t("p14CreatorsTitle")}</h1>
+              <p className="section-copy">{t("p14CreatorsSubtitle")}</p>
+              <div className="button-row" style={{ marginTop: 14 }}>
+                <Link href="/explore" className="button button-small button-secondary">
+                  {t("p7NavExplore")}
+                  <ArrowUpRight size={15} />
+                </Link>
+                <Link href="/deals" className="button button-small button-secondary">
+                  {t("p12NavDeals")}
+                  <ArrowUpRight size={15} />
+                </Link>
+                {data.development && (
+                  <span className="dev-banner">
+                    <FlaskConical size={14} />
+                    {t("development")}
+                  </span>
+                )}
+              </div>
             </div>
-          </div>
-          <div className="explore-hero-orb" aria-hidden="true">
-            <Orb size={240} priority sizes="240px" />
-          </div>
-        </section>
+            <div className="explore-hero-orb" aria-hidden="true">
+              <Orb size={240} priority sizes="240px" />
+            </div>
+          </section>
 
-        <section className="wrap">
-          <form className="panel creators-filter-panel" onSubmit={onSubmit}>
-            <div className="creators-filter-row">
-              <label className="field">
-                <span className="sr-only">{t("p14CreatorsSearchPlaceholder")}</span>
-                <div className="input-with-icon">
-                  <Search size={16} />
-                  <input
-                    value={q}
-                    onChange={(e) => setQ(e.target.value)}
-                    placeholder={t("p14CreatorsSearchPlaceholder")}
-                    maxLength={80}
-                    data-testid="creators-search-input"
-                  />
+          <section className="wrap">
+            <form className="panel creators-filter-panel" onSubmit={onSubmit}>
+              <div className="creators-filter-row">
+                <label className="field">
+                  <span className="sr-only">{t("p14CreatorsSearchPlaceholder")}</span>
+                  <div className="input-with-icon">
+                    <Search size={16} />
+                    <input
+                      value={q}
+                      onChange={(e) => setQ(e.target.value)}
+                      placeholder={t("p14CreatorsSearchPlaceholder")}
+                      maxLength={80}
+                      data-testid="creators-search-input"
+                    />
+                  </div>
+                </label>
+                <label className="field">
+                  <span className="sr-only">{t("category")}</span>
+                  <select value={category} onChange={(e) => setCategory(e.target.value)}>
+                    <option value="">{t("p14CreatorsFilterAllCategories")}</option>
+                    {data.categories.map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="field">
+                  <span className="sr-only">{t("country")}</span>
+                  <select value={country} onChange={(e) => setCountry(e.target.value)}>
+                    <option value="">{t("p14CreatorsFilterAllCountries")}</option>
+                    {data.countries.map((ctry) => (
+                      <option key={ctry} value={ctry}>
+                        {ctry}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="field">
+                  <span className="sr-only">{t("p4AllowedPlatforms")}</span>
+                  <select value={platform} onChange={(e) => setPlatform(e.target.value)}>
+                    <option value="">{t("p14CreatorsFilterAllPlatforms")}</option>
+                    {data.platforms.map((pl) => (
+                      <option key={pl} value={pl}>
+                        {pl}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="field">
+                  <span className="sr-only">{t("p18AvailSectionTitle")}</span>
+                  <select
+                    value={availability}
+                    onChange={(e) => {
+                      const nextAvail = e.target.value;
+                      setAvailability(nextAvail);
+                      void runQuery({ availability: nextAvail });
+                    }}
+                    data-testid="creators-filter-availability"
+                  >
+                    <option value="">{t("p18AvailFilterAll")}</option>
+                    <option value="OPEN">{t("p18AvailStatusOPEN")}</option>
+                    <option value="LIMITED">{t("p18AvailStatusLIMITED")}</option>
+                    <option value="BOOKED">{t("p18AvailStatusBOOKED")}</option>
+                  </select>
+                </label>
+                <label className="field">
+                  <span className="sr-only">{t("p14OppSortLabel")}</span>
+                  <select
+                    value={sort}
+                    onChange={(e) => {
+                      const nextSort = e.target.value as "trust" | "followers" | "recent";
+                      setSort(nextSort);
+                      void runQuery({ sort: nextSort });
+                    }}
+                  >
+                    <option value="trust">{t("p14CreatorsSortTrust")}</option>
+                    <option value="followers">{t("p14CreatorsSortFollowers")}</option>
+                    <option value="recent">{t("p14CreatorsSortRecent")}</option>
+                  </select>
+                </label>
+              </div>
+
+              <div className="creators-toggle-row">
+                <div className="creators-toggle-pills">
+                  <button
+                    type="button"
+                    className={`pill-btn ${verified ? "is-active" : ""}`}
+                    onClick={() => {
+                      const next = !verified;
+                      setVerified(next);
+                      void runQuery({ verified: next });
+                    }}
+                    data-testid="creators-filter-verified"
+                  >
+                    <BadgeCheck size={14} />
+                    {t("p14CreatorsFilterVerifiedOnly")}
+                  </button>
+                  <button
+                    type="button"
+                    className={`pill-btn ${openToBrands ? "is-active" : ""}`}
+                    onClick={() => {
+                      const next = !openToBrands;
+                      setOpenToBrands(next);
+                      void runQuery({ openToBrands: next });
+                    }}
+                    data-testid="creators-filter-open-brands"
+                  >
+                    <Sparkles size={14} />
+                    {t("p14CreatorsFilterOpenToBrands")}
+                  </button>
+                  <button
+                    type="button"
+                    className={`pill-btn ${hasRateCard ? "is-active" : ""}`}
+                    onClick={() => {
+                      const next = !hasRateCard;
+                      setHasRateCard(next);
+                      void runQuery({ hasRateCard: next });
+                    }}
+                    data-testid="creators-filter-rate-card"
+                  >
+                    <FileText size={14} />
+                    {t("p14CreatorsFilterHasRateCard")}
+                  </button>
                 </div>
-              </label>
-              <label className="field">
-                <span className="sr-only">{t("category")}</span>
-                <select value={category} onChange={(e) => setCategory(e.target.value)}>
-                  <option value="">{t("p14CreatorsFilterAllCategories")}</option>
-                  {data.categories.map((cat) => (
-                    <option key={cat} value={cat}>
-                      {cat}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="field">
-                <span className="sr-only">{t("country")}</span>
-                <select value={country} onChange={(e) => setCountry(e.target.value)}>
-                  <option value="">{t("p14CreatorsFilterAllCountries")}</option>
-                  {data.countries.map((ctry) => (
-                    <option key={ctry} value={ctry}>
-                      {ctry}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="field">
-                <span className="sr-only">{t("p4AllowedPlatforms")}</span>
-                <select value={platform} onChange={(e) => setPlatform(e.target.value)}>
-                  <option value="">{t("p14CreatorsFilterAllPlatforms")}</option>
-                  {data.platforms.map((pl) => (
-                    <option key={pl} value={pl}>
-                      {pl}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="field">
-                <span className="sr-only">{t("p18AvailSectionTitle")}</span>
-                <select
-                  value={availability}
-                  onChange={(e) => {
-                    const nextAvail = e.target.value;
-                    setAvailability(nextAvail);
-                    void runQuery({ availability: nextAvail });
-                  }}
-                  data-testid="creators-filter-availability"
-                >
-                  <option value="">{t("p18AvailFilterAll")}</option>
-                  <option value="OPEN">{t("p18AvailStatusOPEN")}</option>
-                  <option value="LIMITED">{t("p18AvailStatusLIMITED")}</option>
-                  <option value="BOOKED">{t("p18AvailStatusBOOKED")}</option>
-                </select>
-              </label>
-              <label className="field">
-                <span className="sr-only">{t("p14OppSortLabel")}</span>
-                <select
-                  value={sort}
-                  onChange={(e) => {
-                    const nextSort = e.target.value as "trust" | "followers" | "recent";
-                    setSort(nextSort);
-                    void runQuery({ sort: nextSort });
-                  }}
-                >
-                  <option value="trust">{t("p14CreatorsSortTrust")}</option>
-                  <option value="followers">{t("p14CreatorsSortFollowers")}</option>
-                  <option value="recent">{t("p14CreatorsSortRecent")}</option>
-                </select>
-              </label>
-            </div>
-
-            <div className="creators-toggle-row">
-              <div className="creators-toggle-pills">
-                <button
-                  type="button"
-                  className={`pill-btn ${verified ? "is-active" : ""}`}
-                  onClick={() => {
-                    const next = !verified;
-                    setVerified(next);
-                    void runQuery({ verified: next });
-                  }}
-                  data-testid="creators-filter-verified"
-                >
-                  <BadgeCheck size={14} />
-                  {t("p14CreatorsFilterVerifiedOnly")}
-                </button>
-                <button
-                  type="button"
-                  className={`pill-btn ${openToBrands ? "is-active" : ""}`}
-                  onClick={() => {
-                    const next = !openToBrands;
-                    setOpenToBrands(next);
-                    void runQuery({ openToBrands: next });
-                  }}
-                  data-testid="creators-filter-open-brands"
-                >
-                  <Sparkles size={14} />
-                  {t("p14CreatorsFilterOpenToBrands")}
-                </button>
-                <button
-                  type="button"
-                  className={`pill-btn ${hasRateCard ? "is-active" : ""}`}
-                  onClick={() => {
-                    const next = !hasRateCard;
-                    setHasRateCard(next);
-                    void runQuery({ hasRateCard: next });
-                  }}
-                  data-testid="creators-filter-rate-card"
-                >
-                  <FileText size={14} />
-                  {t("p14CreatorsFilterHasRateCard")}
-                </button>
+                <div className="button-row">
+                  <button type="submit" className="button button-small" disabled={loading}>
+                    <Filter size={14} />
+                    {t("p7ExploreApplyFilters")}
+                  </button>
+                  <button
+                    type="button"
+                    className="button button-small button-secondary"
+                    disabled={loading}
+                    onClick={resetAll}
+                  >
+                    {t("p7ExploreResetFilters")}
+                  </button>
+                  <button
+                    type="button"
+                    className="button button-small button-secondary"
+                    onClick={() => void copySearchLink()}
+                    data-testid="creators-copy-search-btn"
+                  >
+                    <Link2 size={14} />
+                    {t("p17DirCopySearchBtn")}
+                  </button>
+                </div>
               </div>
-              <div className="button-row">
-                <button type="submit" className="button button-small" disabled={loading}>
-                  <Filter size={14} />
-                  {t("p7ExploreApplyFilters")}
-                </button>
-                <button
-                  type="button"
-                  className="button button-small button-secondary"
-                  disabled={loading}
-                  onClick={resetAll}
-                >
-                  {t("p7ExploreResetFilters")}
-                </button>
-                <button
-                  type="button"
-                  className="button button-small button-secondary"
-                  onClick={() => void copySearchLink()}
-                  data-testid="creators-copy-search-btn"
-                >
-                  <Link2 size={14} />
-                  {t("p17DirCopySearchBtn")}
-                </button>
-              </div>
-            </div>
-          </form>
+            </form>
 
-          <p className="field-hint" style={{ margin: "16px 0 12px" }}>
-            <strong>{data.totalMatching}</strong> {t("p14CreatorsCountLabel")}
-          </p>
+            <p className="field-hint" style={{ margin: "16px 0 12px" }}>
+              <strong>{data.totalMatching}</strong> {t("p14CreatorsCountLabel")}
+            </p>
 
-          {data.creators.length === 0 ? (
-            <Empty>{t("p14CreatorsEmpty")}</Empty>
-          ) : (
-            <div className="creators-dir-grid">
-              {data.creators.map((c) => (
-                <article
-                  key={c.handle}
-                  className="panel creator-dir-card"
-                  data-testid={`creator-card-${c.handle}`}
-                >
-                  <div className="creator-dir-head">
-                    <AvatarBadge avatarUrl={c.avatarUrl} name={c.displayName} size={52} />
-                    <div className="creator-dir-identity">
-                      <h3>{c.displayName}</h3>
-                      <span className="handle">@{c.handle}</span>
-                      <div className="profile-badge-row" style={{ justifyContent: "flex-start" }}>
-                        <span className="tag">{c.category}</span>
-                        {c.country && <span className="tag">{c.country}</span>}
-                        {c.audienceStatus === "VERIFIED" && (
-                          <span className="tag tag-verified">
-                            <BadgeCheck size={12} />
-                            {t("p4AudienceVerifiedBadge")}
-                          </span>
-                        )}
+            {data.creators.length === 0 ? (
+              <Empty>{t("p14CreatorsEmpty")}</Empty>
+            ) : (
+              <div className="creators-dir-grid">
+                {data.creators.map((c) => (
+                  <article
+                    key={c.handle}
+                    className="panel creator-dir-card"
+                    data-testid={`creator-card-${c.handle}`}
+                  >
+                    <div className="creator-dir-head">
+                      <AvatarBadge avatarUrl={c.avatarUrl} name={c.displayName} size={52} />
+                      <div className="creator-dir-identity">
+                        <h3>{c.displayName}</h3>
+                        <span className="handle">@{c.handle}</span>
+                        <div className="profile-badge-row" style={{ justifyContent: "flex-start" }}>
+                          <span className="tag">{c.category}</span>
+                          {c.country && <span className="tag">{c.country}</span>}
+                          {c.audienceStatus === "VERIFIED" && (
+                            <span className="tag tag-verified">
+                              <BadgeCheck size={12} />
+                              {t("p4AudienceVerifiedBadge")}
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                  {c.bio && <p className="creator-dir-bio">{c.bio}</p>}
-                  <div className="creator-dir-metrics">
-                    <span>
-                      <Users size={14} />
-                      <strong>{c.followers.toLocaleString(locale)}</strong> {t("followers")}
-                    </span>
-                    {c.brandInquiriesEnabled && (
-                      <>
-                        <span className="tag tag-verified">{t("p14CreatorsOpenBrandsTag")}</span>
-                        <PartnershipAvailabilityPill
-                          availability={c.partnershipAvailability}
-                          compact
-                        />
-                      </>
-                    )}
-                    {c.serviceOffersCount > 0 && (
-                      <span className="tag">
-                        {c.serviceOffersCount} {t("p14CreatorsRateCardTag")}
+                    {c.bio && <p className="creator-dir-bio">{c.bio}</p>}
+                    <div className="creator-dir-metrics">
+                      <span>
+                        <Users size={14} />
+                        <strong>{c.followers.toLocaleString(locale)}</strong> {t("followers")}
                       </span>
-                    )}
-                  </div>
-                  {c.socialPlatforms.length > 0 && (
-                    <div className="profile-badge-row" style={{ justifyContent: "flex-start" }}>
-                      {c.socialPlatforms.slice(0, 5).map((pl) => (
-                        <span key={pl} className="pill-tag">
-                          {pl}
+                      {c.brandInquiriesEnabled && (
+                        <>
+                          <span className="tag tag-verified">{t("p14CreatorsOpenBrandsTag")}</span>
+                          <PartnershipAvailabilityPill
+                            availability={c.partnershipAvailability}
+                            compact
+                          />
+                        </>
+                      )}
+                      {c.serviceOffersCount > 0 && (
+                        <span className="tag">
+                          {c.serviceOffersCount} {t("p14CreatorsRateCardTag")}
                         </span>
-                      ))}
+                      )}
                     </div>
-                  )}
-                  {c.serviceOffersPreview.length > 0 && (
-                    <div className="creator-dir-offers">
-                      {c.serviceOffersPreview.map((offer, idx) => (
-                        <div key={idx} className="creator-dir-offer-pill">
-                          <span>{offer.title}</span>
-                          <strong>{offer.indicativePriceLabel}</strong>
-                        </div>
-                      ))}
+                    {c.socialPlatforms.length > 0 && (
+                      <div className="profile-badge-row" style={{ justifyContent: "flex-start" }}>
+                        {c.socialPlatforms.slice(0, 5).map((pl) => (
+                          <span key={pl} className="pill-tag">
+                            {pl}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    {c.serviceOffersPreview.length > 0 && (
+                      <div className="creator-dir-offers">
+                        {c.serviceOffersPreview.map((offer, idx) => (
+                          <div key={idx} className="creator-dir-offer-pill">
+                            <span>{offer.title}</span>
+                            <strong>{offer.indicativePriceLabel}</strong>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    <div className="button-row creator-dir-actions">
+                      <Link
+                        href={`/@${encodeURIComponent(c.handle)}`}
+                        className="button button-small"
+                      >
+                        {t("p14CreatorsOpenProfile")}
+                        <ArrowUpRight size={14} />
+                      </Link>
+                      <Link
+                        href={`/media-kit/${encodeURIComponent(c.handle)}`}
+                        className="button button-small button-secondary"
+                        data-testid={`open-mediakit-${c.handle}`}
+                      >
+                        <FileText size={14} />
+                        {t("p14CreatorsOpenMediaKit")}
+                      </Link>
+                      <button
+                        type="button"
+                        className={`pill-btn ${compareItems.some((item) => item.handle === c.handle) ? "is-active" : ""}`}
+                        onClick={() => toggleCompare(c)}
+                        data-testid={`compare-creator-${c.handle}`}
+                      >
+                        <Scale size={13} />
+                        {compareItems.some((item) => item.handle === c.handle)
+                          ? t("p15CompareAdded")
+                          : t("p15CompareAdd")}
+                      </button>
                     </div>
-                  )}
-                  <div className="button-row creator-dir-actions">
-                    <Link
-                      href={`/@${encodeURIComponent(c.handle)}`}
-                      className="button button-small"
-                    >
-                      {t("p14CreatorsOpenProfile")}
-                      <ArrowUpRight size={14} />
-                    </Link>
-                    <Link
-                      href={`/media-kit/${encodeURIComponent(c.handle)}`}
-                      className="button button-small button-secondary"
-                      data-testid={`open-mediakit-${c.handle}`}
-                    >
-                      <FileText size={14} />
-                      {t("p14CreatorsOpenMediaKit")}
-                    </Link>
-                    <button
-                      type="button"
-                      className={`pill-btn ${compareItems.some((item) => item.handle === c.handle) ? "is-active" : ""}`}
-                      onClick={() => toggleCompare(c)}
-                      data-testid={`compare-creator-${c.handle}`}
-                    >
-                      <Scale size={13} />
-                      {compareItems.some((item) => item.handle === c.handle)
-                        ? t("p15CompareAdded")
-                        : t("p15CompareAdd")}
-                    </button>
-                  </div>
-                </article>
-              ))}
-            </div>
-          )}
-        </section>
-        <CreatorCompareBarAndModal
-          selected={compareItems}
-          onRemove={(h) => {
-            const next = compareItems.filter((item) => item.handle !== h);
-            setCompareItems(next);
-            syncCompareUrl(next);
-          }}
-          onClear={() => {
-            setCompareItems([]);
-            syncCompareUrl([]);
-          }}
-        />
-      </main>
-      <Footer />
-    </>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+          <CreatorCompareBarAndModal
+            selected={compareItems}
+            onRemove={(h) => {
+              const next = compareItems.filter((item) => item.handle !== h);
+              setCompareItems(next);
+              syncCompareUrl(next);
+            }}
+            onClear={() => {
+              setCompareItems([]);
+              syncCompareUrl([]);
+            }}
+          />
+        </main>
+        <Footer />
+      </div>
+    </div>
   );
 }
 
@@ -623,7 +627,7 @@ export function PublicWebMediaKit({
         <PublicNav />
       </div>
       <main id="main" className="public-page web-mediakit-page" data-testid="web-mediakit-page">
-        <article className="wrap web-mediakit-shell">
+        <article className="wrap web-mediakit-shell mediakit-shell">
           <ArchivalPrintCartouche documentTitle={`${p.displayName} (@${p.handle}) · Media Kit`} />
           <header className="panel web-mediakit-hero">
             <div className="web-mediakit-identity">
@@ -665,6 +669,7 @@ export function PublicWebMediaKit({
             </div>
 
             <div className="web-mediakit-actions no-print">
+              <PitchModeToggle />
               <a
                 href={`/api/media-kit/${encodeURIComponent(p.handle)}`}
                 className="button button-small"
@@ -900,9 +905,24 @@ export function PublicCampaignShareReportView({
         <PublicNav />
       </div>
       <main id="main" className="public-page public-report-page" data-testid="public-report-page">
-        <article className="wrap public-report-shell">
+        <article className="wrap public-report-shell client-report-shell">
           <header className="panel public-report-header">
             <div>
+              {report.whiteLabel?.brandLabel && (
+                <div
+                  className="p28-whitelabel-banner"
+                  style={
+                    report.whiteLabel.brandAccentHex
+                      ? { borderColor: report.whiteLabel.brandAccentHex }
+                      : undefined
+                  }
+                  data-testid="p28-report-whitelabel"
+                >
+                  <span>
+                    {t("p28WhiteLabelPresentedBy")} {report.whiteLabel.brandLabel}
+                  </span>
+                </div>
+              )}
               <Eyebrow>{t("p14PublicReportEyebrow")}</Eyebrow>
               <h1>{report.label}</h1>
               <p className="panel-description">
@@ -922,15 +942,21 @@ export function PublicCampaignShareReportView({
                 )}
               </div>
             </div>
-            <button
-              type="button"
-              className="button button-small button-secondary no-print"
-              onClick={() => window.print()}
-              data-testid="public-report-print-btn"
+            <div
+              style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}
+              className="no-print"
             >
-              <Printer size={14} />
-              {t("p18ReportPrintBtn")}
-            </button>
+              <PitchModeToggle />
+              <button
+                type="button"
+                className="button button-small button-secondary no-print"
+                onClick={() => window.print()}
+                data-testid="public-report-print-btn"
+              >
+                <Printer size={14} />
+                {t("p18ReportPrintBtn")}
+              </button>
+            </div>
           </header>
 
           <div className="stats-grid" style={{ marginTop: 20 }}>

@@ -52,6 +52,11 @@ import { UrlPreflightCheckerWidget } from "./pass24-security-audit-ux";
 import { FilterResetChip, UnsavedChangesPill } from "./pass25-clarity-ux";
 import { SavedOfferPrivateNoteEditor } from "./pass26-security-features-ux";
 import { CampaignTeamNotesPanel } from "./pass27-alerts-notes-ux";
+import {
+  FeaturedBoostAction,
+  PriorityReviewAction,
+  UgcPrecheckWidget,
+} from "./pass28-monetization-ops-ux";
 
 const AdvertiserCampaignsTab = dynamic(
   () => import("./advertiser/AdvertiserCampaignsTab").then((m) => m.AdvertiserCampaignsTab),
@@ -1185,6 +1190,26 @@ export function CampaignCard({
           onToppedUp={reload}
         />
       )}
+      {campaign.state === "ACTIVE" && (
+        <FeaturedBoostAction
+          campaignId={campaign.id}
+          workspaceId={workspaceId}
+          onSuccess={() => void reload()}
+        />
+      )}
+      {campaign.state === "PENDING_REVIEW" && (
+        <div style={{ marginTop: 8 }}>
+          <PriorityReviewAction
+            targetKind="CAMPAIGN"
+            targetId={campaign.id}
+            workspaceId={workspaceId}
+            alreadyPrioritized={Boolean(
+              (campaign as Campaign & { priorityReviewAt?: string | null }).priorityReviewAt,
+            )}
+            onSuccess={() => void reload()}
+          />
+        </div>
+      )}
       <CampaignTeamNotesPanel campaignId={campaign.id} />
       {action.notice && <Notice message={action.notice} error={action.failed} />}
     </article>
@@ -2079,7 +2104,12 @@ export function OpportunitiesScreen({ preferredCampaignId }: { preferredCampaign
       )}
 
       {activeTab === "invitations" && <CreatorInvitationsAndUgcPanel mode="invitations" />}
-      {activeTab === "ugc" && <CreatorInvitationsAndUgcPanel mode="ugc" />}
+      {activeTab === "ugc" && (
+        <>
+          <CreatorInvitationsAndUgcPanel mode="ugc" />
+          <UgcPrecheckWidget />
+        </>
+      )}
 
       <div className="form-actions">
         <Link className="text-link" href="/app/events">

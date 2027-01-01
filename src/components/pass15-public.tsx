@@ -48,6 +48,7 @@ import { ProofOfLiabilitiesCard } from "./pass23-security-pol-ux";
 import { FloatingBackToTopButton, ZenModeToggle } from "./pass24-clarity-chrome";
 import { UnifiedTransparencyBundleButton } from "./pass24-security-audit-ux";
 import { PublicCampaignBudgetSplitSimulator } from "./pass27-ambient-gallery-ux";
+import { PublicAmbientStage } from "./pass28-public-bento-ux";
 import { formatIndicativeCurrencyFromEurMinor, type DisplayCurrencyCode } from "@/lib/pass22";
 import { useToast } from "./toast";
 
@@ -96,272 +97,279 @@ export function PublicEconomyTrustCenter({ metrics }: { metrics: PublicTrustMetr
   ];
 
   return (
-    <>
-      <ReadingProgressBar />
-      <PublicNav />
-      <main id="main" className="public-page economy-page" data-testid="economy-trust-page">
-        <section className="wrap explore-hero">
-          <div className="explore-hero-copy">
-            <Eyebrow>{t("p15EconomyEyebrow")}</Eyebrow>
-            <h1>{t("p15EconomyTitle")}</h1>
-            <p className="lead">{t("p15EconomySubtitle")}</p>
-            <div className="button-row" style={{ marginTop: 18 }}>
-              <span
-                className={`pill-tag ${metrics.ledgerBalanced ? "report-status-active" : "report-status-revoked"}`}
-                data-testid="economy-ledger-badge"
-              >
-                <ShieldCheck size={14} />
-                {metrics.ledgerBalanced
-                  ? t("p15EconomyLedgerBalanced")
-                  : t("p15EconomyLedgerUnbalanced")}
-              </span>
-              {metrics.isDevelopment && (
-                <span className="dev-banner compact">
-                  <FlaskConical size={14} />
-                  {t("development")}
+    <div className="p28-public-glass-shell">
+      <PublicAmbientStage variant="heroBg" />
+      <div className="p28-public-glass-content">
+        <ReadingProgressBar />
+        <PublicNav />
+        <main id="main" className="public-page economy-page" data-testid="economy-trust-page">
+          <section className="wrap explore-hero">
+            <div className="explore-hero-copy">
+              <Eyebrow>{t("p15EconomyEyebrow")}</Eyebrow>
+              <h1>{t("p15EconomyTitle")}</h1>
+              <p className="lead">{t("p15EconomySubtitle")}</p>
+              <div className="button-row" style={{ marginTop: 18 }}>
+                <span
+                  className={`pill-tag ${metrics.ledgerBalanced ? "report-status-active" : "report-status-revoked"}`}
+                  data-testid="economy-ledger-badge"
+                >
+                  <ShieldCheck size={14} />
+                  {metrics.ledgerBalanced
+                    ? t("p15EconomyLedgerBalanced")
+                    : t("p15EconomyLedgerUnbalanced")}
                 </span>
-              )}
-              <a
-                href="/api/public/economy/solvency-proof?download=1"
-                className="button button-small button-secondary"
-                download
-                data-testid="economy-solvency-proof-btn"
-              >
-                <Download size={14} aria-hidden="true" />
-                {t("p20SolvencyProofBtn")}
-              </a>
-              <ZenModeToggle />
-              <Link href="/status" className="text-link">
-                {t("p20StatusNavLabel")} <ArrowUpRight size={14} aria-hidden="true" />
-              </Link>
-            </div>
-            <div style={{ marginTop: 12 }}>
-              <UnifiedTransparencyBundleButton />
-            </div>
-          </div>
-          <Orb className="explore-hero-orb" size={210} priority />
-        </section>
-
-        {/* Live zero-PII public integrity metrics */}
-        <section className="wrap" style={{ marginBottom: 28 }}>
-          <div className="panel">
-            <div className="panel-header" style={{ marginBottom: 14 }}>
-              <h2>{t("p15EconomyLiveTitle")}</h2>
-              <span className="tag">
-                {new Date(metrics.checkedAt).toLocaleDateString(
-                  locale === "fr" ? "fr-FR" : "en-US",
+                {metrics.isDevelopment && (
+                  <span className="dev-banner compact">
+                    <FlaskConical size={14} />
+                    {t("development")}
+                  </span>
                 )}
-              </span>
-            </div>
-            <div className="economy-metrics-grid" data-testid="economy-live-metrics">
-              <div className="estimator-kpi">
-                <span>
-                  <Users size={14} /> {t("p15EconomyMetricCreators")}
-                </span>
-                <strong>{metrics.publicCreatorsCount.toLocaleString(locale)}</strong>
-                <small>
-                  {metrics.verifiedCreatorsCount.toLocaleString(locale)}{" "}
-                  {t("p15EconomyMetricVerified")}
-                </small>
+                <a
+                  href="/api/public/economy/solvency-proof?download=1"
+                  className="button button-small button-secondary"
+                  download
+                  data-testid="economy-solvency-proof-btn"
+                >
+                  <Download size={14} aria-hidden="true" />
+                  {t("p20SolvencyProofBtn")}
+                </a>
+                <ZenModeToggle />
+                <Link href="/status" className="text-link">
+                  {t("p20StatusNavLabel")} <ArrowUpRight size={14} aria-hidden="true" />
+                </Link>
               </div>
-              <div className="estimator-kpi">
-                <span>
-                  <CheckCircle2 size={14} /> {t("p15EconomyMetricCampaigns")}
-                </span>
-                <strong>{metrics.reviewedCampaignsCount.toLocaleString(locale)}</strong>
-                <small>
-                  {t("p15EconomyMetricEvents")}: {metrics.eventsCount.toLocaleString(locale)}
-                </small>
-              </div>
-              <div className="estimator-kpi">
-                <span>
-                  <Package size={14} /> {t("p15EconomyMetricPacks")}
-                </span>
-                <strong>{metrics.publicPacksCount.toLocaleString(locale)}</strong>
-                <small>/packs</small>
-              </div>
-              <div className="estimator-kpi">
-                <span>
-                  <ShieldCheck size={14} /> {t("p15EconomyMetricLedgerTx")}
-                </span>
-                <strong>{metrics.ledgerTransactionsCount.toLocaleString(locale)}</strong>
-                <small>SUM(entries) = 0</small>
+              <div style={{ marginTop: 12 }}>
+                <UnifiedTransparencyBundleButton />
               </div>
             </div>
-          </div>
-        </section>
+            <Orb className="explore-hero-orb" size={210} priority />
+          </section>
 
-        {/* Interactive 4-Step Visual Campaign Lifecycle Flow (Pass 16) */}
-        <EconomyLifecycleFlowCard />
-
-        {/* 4 permanently separated value systems */}
-        <section className="wrap" style={{ marginBottom: 28 }}>
-          <Eyebrow>{t("p15EconomySystemsEyebrow")}</Eyebrow>
-          <h2 style={{ marginBottom: 16 }}>{t("p15EconomySystemsTitle")}</h2>
-          <div className="economy-systems-grid">
-            <article className="panel economy-system-card">
-              <CircleDollarSign size={22} className="accent-icon" />
-              <h3>{t("p15EconomySysMoneyTitle")}</h3>
-              <p className="muted-copy">{t("p15EconomySysMoneyDesc")}</p>
-            </article>
-            <article className="panel economy-system-card">
-              <Layers3 size={22} className="accent-icon" />
-              <h3>{t("p15EconomySysRuTitle")}</h3>
-              <p className="muted-copy">{t("p15EconomySysRuDesc")}</p>
-            </article>
-            <article className="panel economy-system-card">
-              <Zap size={22} className="accent-icon" />
-              <h3>{t("p15EconomySysXpTitle")}</h3>
-              <p className="muted-copy">{t("p15EconomySysXpDesc")}</p>
-            </article>
-            <article className="panel economy-system-card">
-              <Trophy size={22} className="accent-icon" />
-              <h3>{t("p15EconomySysEventTitle")}</h3>
-              <p className="muted-copy">{t("p15EconomySysEventDesc")}</p>
-            </article>
-          </div>
-        </section>
-
-        {/* Interactive Pedagogical Margin Governor & Largest-Remainder Demo */}
-        <section className="wrap" style={{ marginBottom: 28 }}>
-          <div className="panel" data-testid="economy-pedagogical-simulator">
-            <Eyebrow>{t("p15EconomySimEyebrow")}</Eyebrow>
-            <h2>{t("p15EconomySimTitle")}</h2>
-            <p className="muted-copy" style={{ marginBottom: 16 }}>
-              {t("p15EconomySimDesc")}
-            </p>
-            <IndicativeCurrencySelector
-              value={displayCurrency}
-              onChange={setDisplayCurrency}
-              testId="economy-currency-selector"
-            />
-            <div className="economy-sim-controls">
-              <label className="field">
-                <span>{t("p15EconomySimPoolLabel")}</span>
-                <input
-                  type="number"
-                  min={1}
-                  max={1000000}
-                  step="1"
-                  value={poolEur}
-                  onChange={(e) => setPoolEur(e.target.value)}
-                  data-testid="economy-sim-pool-input"
-                />
-              </label>
-              <label className="field">
-                <span>
-                  {t("p15EconomySimReserveLabel")}: <strong>{reservePct}%</strong>
-                </span>
-                <input
-                  type="range"
-                  min={5}
-                  max={50}
-                  step={5}
-                  value={reservePct}
-                  onChange={(e) => setReservePct(Number(e.target.value))}
-                  data-testid="economy-sim-reserve-slider"
-                />
-              </label>
-            </div>
-
-            <div className="reach-estimator-results" style={{ marginBottom: 14 }}>
-              <div className="estimator-kpi">
-                <span>{t("p15EconomySimReserveOut")}</span>
-                <strong data-testid="economy-sim-reserve-out">
-                  {formatIndicativeCurrencyFromEurMinor(demo.reserveMinor, displayCurrency, locale)}
-                </strong>
-                {displayCurrency !== "EUR" && (
-                  <small>EUR: {minorMoney(demo.reserveMinor, locale)}</small>
-                )}
-              </div>
-              <div className="estimator-kpi">
-                <span>{t("p15EconomySimDistributable")}</span>
-                <strong data-testid="economy-sim-distributable-out">
-                  {formatIndicativeCurrencyFromEurMinor(
-                    demo.distributableMinor,
-                    displayCurrency,
-                    locale,
+          {/* Live zero-PII public integrity metrics */}
+          <section className="wrap" style={{ marginBottom: 28 }}>
+            <div className="panel">
+              <div className="panel-header" style={{ marginBottom: 14 }}>
+                <h2>{t("p15EconomyLiveTitle")}</h2>
+                <span className="tag">
+                  {new Date(metrics.checkedAt).toLocaleDateString(
+                    locale === "fr" ? "fr-FR" : "en-US",
                   )}
-                </strong>
-                {displayCurrency !== "EUR" && (
-                  <small>EUR: {minorMoney(demo.distributableMinor, locale)}</small>
-                )}
+                </span>
+              </div>
+              <div className="economy-metrics-grid" data-testid="economy-live-metrics">
+                <div className="estimator-kpi">
+                  <span>
+                    <Users size={14} /> {t("p15EconomyMetricCreators")}
+                  </span>
+                  <strong>{metrics.publicCreatorsCount.toLocaleString(locale)}</strong>
+                  <small>
+                    {metrics.verifiedCreatorsCount.toLocaleString(locale)}{" "}
+                    {t("p15EconomyMetricVerified")}
+                  </small>
+                </div>
+                <div className="estimator-kpi">
+                  <span>
+                    <CheckCircle2 size={14} /> {t("p15EconomyMetricCampaigns")}
+                  </span>
+                  <strong>{metrics.reviewedCampaignsCount.toLocaleString(locale)}</strong>
+                  <small>
+                    {t("p15EconomyMetricEvents")}: {metrics.eventsCount.toLocaleString(locale)}
+                  </small>
+                </div>
+                <div className="estimator-kpi">
+                  <span>
+                    <Package size={14} /> {t("p15EconomyMetricPacks")}
+                  </span>
+                  <strong>{metrics.publicPacksCount.toLocaleString(locale)}</strong>
+                  <small>/packs</small>
+                </div>
+                <div className="estimator-kpi">
+                  <span>
+                    <ShieldCheck size={14} /> {t("p15EconomyMetricLedgerTx")}
+                  </span>
+                  <strong>{metrics.ledgerTransactionsCount.toLocaleString(locale)}</strong>
+                  <small>SUM(entries) = 0</small>
+                </div>
               </div>
             </div>
+          </section>
 
-            <div className="table-scroll">
-              <table>
-                <thead>
-                  <tr>
-                    <th>{t("p15EconomySimParticipant")}</th>
-                    <th className="number">{t("p15EconomySimExactShare")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {demo.allocations.map((row) => (
-                    <tr key={row.id}>
-                      <td>{row.id}</td>
-                      <td className="number">
-                        <strong>
-                          {formatIndicativeCurrencyFromEurMinor(
-                            row.shareMinor,
-                            displayCurrency,
-                            locale,
-                          )}
-                        </strong>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+          {/* Interactive 4-Step Visual Campaign Lifecycle Flow (Pass 16) */}
+          <EconomyLifecycleFlowCard />
+
+          {/* 4 permanently separated value systems */}
+          <section className="wrap" style={{ marginBottom: 28 }}>
+            <Eyebrow>{t("p15EconomySystemsEyebrow")}</Eyebrow>
+            <h2 style={{ marginBottom: 16 }}>{t("p15EconomySystemsTitle")}</h2>
+            <div className="economy-systems-grid">
+              <article className="panel economy-system-card">
+                <CircleDollarSign size={22} className="accent-icon" />
+                <h3>{t("p15EconomySysMoneyTitle")}</h3>
+                <p className="muted-copy">{t("p15EconomySysMoneyDesc")}</p>
+              </article>
+              <article className="panel economy-system-card">
+                <Layers3 size={22} className="accent-icon" />
+                <h3>{t("p15EconomySysRuTitle")}</h3>
+                <p className="muted-copy">{t("p15EconomySysRuDesc")}</p>
+              </article>
+              <article className="panel economy-system-card">
+                <Zap size={22} className="accent-icon" />
+                <h3>{t("p15EconomySysXpTitle")}</h3>
+                <p className="muted-copy">{t("p15EconomySysXpDesc")}</p>
+              </article>
+              <article className="panel economy-system-card">
+                <Trophy size={22} className="accent-icon" />
+                <h3>{t("p15EconomySysEventTitle")}</h3>
+                <p className="muted-copy">{t("p15EconomySysEventDesc")}</p>
+              </article>
             </div>
-            <p className="field-hint" style={{ marginTop: 10 }}>
-              <Check size={13} style={{ display: "inline", verticalAlign: "middle" }} />{" "}
-              {t("p15EconomySimZeroDust")} ({minorMoney(demo.sumAllocatedMinor, locale)} /{" "}
-              {minorMoney(demo.distributableMinor, locale)})
-            </p>
-          </div>
-        </section>
+          </section>
 
-        {/* Transparent Campaign Budget & Multi-Creator Split Simulator (Pass 27) */}
-        <PublicCampaignBudgetSplitSimulator />
+          {/* Interactive Pedagogical Margin Governor & Largest-Remainder Demo */}
+          <section className="wrap" style={{ marginBottom: 28 }}>
+            <div className="panel" data-testid="economy-pedagogical-simulator">
+              <Eyebrow>{t("p15EconomySimEyebrow")}</Eyebrow>
+              <h2>{t("p15EconomySimTitle")}</h2>
+              <p className="muted-copy" style={{ marginBottom: 16 }}>
+                {t("p15EconomySimDesc")}
+              </p>
+              <IndicativeCurrencySelector
+                value={displayCurrency}
+                onChange={setDisplayCurrency}
+                testId="economy-currency-selector"
+              />
+              <div className="economy-sim-controls">
+                <label className="field">
+                  <span>{t("p15EconomySimPoolLabel")}</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={1000000}
+                    step="1"
+                    value={poolEur}
+                    onChange={(e) => setPoolEur(e.target.value)}
+                    data-testid="economy-sim-pool-input"
+                  />
+                </label>
+                <label className="field">
+                  <span>
+                    {t("p15EconomySimReserveLabel")}: <strong>{reservePct}%</strong>
+                  </span>
+                  <input
+                    type="range"
+                    min={5}
+                    max={50}
+                    step={5}
+                    value={reservePct}
+                    onChange={(e) => setReservePct(Number(e.target.value))}
+                    data-testid="economy-sim-reserve-slider"
+                  />
+                </label>
+              </div>
 
-        {/* Interactive 4-System Separation Explorer (Pass 18) */}
-        <FourSystemsSeparationExplorerCard />
+              <div className="reach-estimator-results" style={{ marginBottom: 14 }}>
+                <div className="estimator-kpi">
+                  <span>{t("p15EconomySimReserveOut")}</span>
+                  <strong data-testid="economy-sim-reserve-out">
+                    {formatIndicativeCurrencyFromEurMinor(
+                      demo.reserveMinor,
+                      displayCurrency,
+                      locale,
+                    )}
+                  </strong>
+                  {displayCurrency !== "EUR" && (
+                    <small>EUR: {minorMoney(demo.reserveMinor, locale)}</small>
+                  )}
+                </div>
+                <div className="estimator-kpi">
+                  <span>{t("p15EconomySimDistributable")}</span>
+                  <strong data-testid="economy-sim-distributable-out">
+                    {formatIndicativeCurrencyFromEurMinor(
+                      demo.distributableMinor,
+                      displayCurrency,
+                      locale,
+                    )}
+                  </strong>
+                  {displayCurrency !== "EUR" && (
+                    <small>EUR: {minorMoney(demo.distributableMinor, locale)}</small>
+                  )}
+                </div>
+              </div>
 
-        {/* Versioned Public Economic Governance Changelog (Pass 21) */}
-        <section className="wrap" style={{ marginBottom: 28 }}>
-          <PublicGovernanceChangelogCard />
-        </section>
+              <div className="table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>{t("p15EconomySimParticipant")}</th>
+                      <th className="number">{t("p15EconomySimExactShare")}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {demo.allocations.map((row) => (
+                      <tr key={row.id}>
+                        <td>{row.id}</td>
+                        <td className="number">
+                          <strong>
+                            {formatIndicativeCurrencyFromEurMinor(
+                              row.shareMinor,
+                              displayCurrency,
+                              locale,
+                            )}
+                          </strong>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className="field-hint" style={{ marginTop: 10 }}>
+                <Check size={13} style={{ display: "inline", verticalAlign: "middle" }} />{" "}
+                {t("p15EconomySimZeroDust")} ({minorMoney(demo.sumAllocatedMinor, locale)} /{" "}
+                {minorMoney(demo.distributableMinor, locale)})
+              </p>
+            </div>
+          </section>
 
-        {/* RFC-6962 Chained Ledger Merkle Checkpoint (Pass 22) */}
-        <LedgerMerkleCheckpointCard />
+          {/* Transparent Campaign Budget & Multi-Creator Split Simulator (Pass 27) */}
+          <PublicCampaignBudgetSplitSimulator />
 
-        {/* Privacy-Preserving Proof of Liabilities Merkle-Sum Tree (Pass 23) */}
-        <section className="wrap" style={{ marginBottom: 28 }}>
-          <ProofOfLiabilitiesCard mode="public" />
-        </section>
+          {/* Interactive 4-System Separation Explorer (Pass 18) */}
+          <FourSystemsSeparationExplorerCard />
 
-        {/* Browser-Only WebCrypto Offline SHA-256 + Ed25519 Receipt & Archive Verifier */}
-        <OfflineSha256VerifierCard />
+          {/* Versioned Public Economic Governance Changelog (Pass 21) */}
+          <section className="wrap" style={{ marginBottom: 28 }}>
+            <PublicGovernanceChangelogCard />
+          </section>
 
-        {/* Structured FAQ */}
-        <section className="wrap" style={{ marginBottom: 40 }}>
-          <Eyebrow>{t("p15EconomyFaqEyebrow")}</Eyebrow>
-          <h2 style={{ marginBottom: 14 }}>{t("p15EconomyFaqTitle")}</h2>
-          <div className="economy-faq-list">
-            {faqs.map((f) => (
-              <details key={f.q} className="panel economy-faq-item" open>
-                <summary>{f.q}</summary>
-                <p className="muted-copy">{f.a}</p>
-              </details>
-            ))}
-          </div>
-        </section>
-      </main>
-      <FloatingBackToTopButton />
-      <Footer />
-    </>
+          {/* RFC-6962 Chained Ledger Merkle Checkpoint (Pass 22) */}
+          <LedgerMerkleCheckpointCard />
+
+          {/* Privacy-Preserving Proof of Liabilities Merkle-Sum Tree (Pass 23) */}
+          <section className="wrap" style={{ marginBottom: 28 }}>
+            <ProofOfLiabilitiesCard mode="public" />
+          </section>
+
+          {/* Browser-Only WebCrypto Offline SHA-256 + Ed25519 Receipt & Archive Verifier */}
+          <OfflineSha256VerifierCard />
+
+          {/* Structured FAQ */}
+          <section className="wrap" style={{ marginBottom: 40 }}>
+            <Eyebrow>{t("p15EconomyFaqEyebrow")}</Eyebrow>
+            <h2 style={{ marginBottom: 14 }}>{t("p15EconomyFaqTitle")}</h2>
+            <div className="economy-faq-list">
+              {faqs.map((f) => (
+                <details key={f.q} className="panel economy-faq-item" open>
+                  <summary>{f.q}</summary>
+                  <p className="muted-copy">{f.a}</p>
+                </details>
+              ))}
+            </div>
+          </section>
+        </main>
+        <FloatingBackToTopButton />
+        <Footer />
+      </div>
+    </div>
   );
 }
 
@@ -477,207 +485,210 @@ export function PublicPacksDirectory({
   }
 
   return (
-    <>
-      <PublicNav />
-      <main id="main" className="public-page" data-testid="packs-directory">
-        <section className="wrap explore-hero">
-          <div className="explore-hero-copy">
-            <Eyebrow>{t("p15PacksEyebrow")}</Eyebrow>
-            <h1>{t("p15PacksTitle")}</h1>
-            <p className="lead">{t("p15PacksSubtitle")}</p>
-            <div className="button-row" style={{ marginTop: 16 }}>
-              <ButtonLink href="/creators" secondary small>
-                {t("p14NavCreatorsDir")}
-              </ButtonLink>
-              <ButtonLink href="/deals" secondary small>
-                {t("p12NavDeals")}
-              </ButtonLink>
-            </div>
-          </div>
-          <Orb className="explore-hero-orb" size={200} priority />
-        </section>
-
-        <section className="wrap" style={{ paddingBottom: 56 }}>
-          <form className="panel creators-filter-panel" onSubmit={handleSubmit}>
-            <div className="packs-filter-row">
-              <div className="search-input-wrap">
-                <Search size={15} />
-                <input
-                  value={q}
-                  onChange={(e) => setQ(e.target.value)}
-                  placeholder={t("p15PacksSearchPlaceholder")}
-                  aria-label={t("p15PacksSearchPlaceholder")}
-                  data-testid="packs-search-input"
-                />
+    <div className="p28-public-glass-shell">
+      <PublicAmbientStage variant="heroCard" />
+      <div className="p28-public-glass-content">
+        <PublicNav />
+        <main id="main" className="public-page" data-testid="packs-directory">
+          <section className="wrap explore-hero">
+            <div className="explore-hero-copy">
+              <Eyebrow>{t("p15PacksEyebrow")}</Eyebrow>
+              <h1>{t("p15PacksTitle")}</h1>
+              <p className="lead">{t("p15PacksSubtitle")}</p>
+              <div className="button-row" style={{ marginTop: 16 }}>
+                <ButtonLink href="/creators" secondary small>
+                  {t("p14NavCreatorsDir")}
+                </ButtonLink>
+                <ButtonLink href="/deals" secondary small>
+                  {t("p12NavDeals")}
+                </ButtonLink>
               </div>
-              <select
-                value={category}
-                onChange={(e) => {
-                  setCategory(e.target.value);
-                  void runQuery({ category: e.target.value });
-                }}
-                aria-label={t("p14CreatorsFilterAllCategories")}
-              >
-                <option value="">{t("p14CreatorsFilterAllCategories")}</option>
-                {data.categories.map((cat) => (
-                  <option key={cat} value={cat}>
-                    {cat}
-                  </option>
-                ))}
-              </select>
-              <select
-                value={sort}
-                onChange={(e) => {
-                  const s = e.target.value as "featured" | "offers" | "recent";
-                  setSort(s);
-                  void runQuery({ sort: s });
-                }}
-                aria-label={t("p14OppSortLabel")}
-              >
-                <option value="featured">{t("p15PacksSortFeatured")}</option>
-                <option value="offers">{t("p15PacksSortOffers")}</option>
-                <option value="recent">{t("p15PacksSortRecent")}</option>
-              </select>
             </div>
-            <div className="creators-toggle-row">
-              <div className="creators-toggle-pills">
-                <button
-                  type="button"
-                  className={`pill-btn ${verifiedOnly ? "is-active" : ""}`}
-                  onClick={() => {
-                    const next = !verifiedOnly;
-                    setVerifiedOnly(next);
-                    void runQuery({ verified: next });
+            <Orb className="explore-hero-orb" size={200} priority />
+          </section>
+
+          <section className="wrap" style={{ paddingBottom: 56 }}>
+            <form className="panel creators-filter-panel" onSubmit={handleSubmit}>
+              <div className="packs-filter-row">
+                <div className="search-input-wrap">
+                  <Search size={15} />
+                  <input
+                    value={q}
+                    onChange={(e) => setQ(e.target.value)}
+                    placeholder={t("p15PacksSearchPlaceholder")}
+                    aria-label={t("p15PacksSearchPlaceholder")}
+                    data-testid="packs-search-input"
+                  />
+                </div>
+                <select
+                  value={category}
+                  onChange={(e) => {
+                    setCategory(e.target.value);
+                    void runQuery({ category: e.target.value });
                   }}
-                  data-testid="packs-filter-verified"
+                  aria-label={t("p14CreatorsFilterAllCategories")}
                 >
-                  <BadgeCheck size={14} />
-                  {t("p15PacksVerifiedOnly")}
-                </button>
-                {creator && (
-                  <span className="pill-tag">
-                    @{creator}
-                    <button
-                      type="button"
-                      className="icon-clear-mini"
-                      onClick={() => {
-                        setCreator("");
-                        void runQuery({ creator: "" });
-                      }}
-                      aria-label={t("close")}
-                    >
-                      <X size={12} />
-                    </button>
-                  </span>
-                )}
+                  <option value="">{t("p14CreatorsFilterAllCategories")}</option>
+                  {data.categories.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={sort}
+                  onChange={(e) => {
+                    const s = e.target.value as "featured" | "offers" | "recent";
+                    setSort(s);
+                    void runQuery({ sort: s });
+                  }}
+                  aria-label={t("p14OppSortLabel")}
+                >
+                  <option value="featured">{t("p15PacksSortFeatured")}</option>
+                  <option value="offers">{t("p15PacksSortOffers")}</option>
+                  <option value="recent">{t("p15PacksSortRecent")}</option>
+                </select>
               </div>
-              <div className="button-row">
-                <button type="submit" className="button button-small" disabled={loading}>
-                  <Filter size={14} />
-                  {t("p7ExploreApplyFilters")}
-                </button>
-                <button
-                  type="button"
-                  className="button button-small button-secondary"
-                  disabled={loading}
-                  onClick={resetAll}
-                >
-                  {t("p7ExploreResetFilters")}
-                </button>
-                <button
-                  type="button"
-                  className="button button-small button-secondary"
-                  onClick={() => void copySearchLink()}
-                  data-testid="packs-copy-search-btn"
-                >
-                  <Link2 size={14} />
-                  {t("p17DirCopySearchBtn")}
-                </button>
+              <div className="creators-toggle-row">
+                <div className="creators-toggle-pills">
+                  <button
+                    type="button"
+                    className={`pill-btn ${verifiedOnly ? "is-active" : ""}`}
+                    onClick={() => {
+                      const next = !verifiedOnly;
+                      setVerifiedOnly(next);
+                      void runQuery({ verified: next });
+                    }}
+                    data-testid="packs-filter-verified"
+                  >
+                    <BadgeCheck size={14} />
+                    {t("p15PacksVerifiedOnly")}
+                  </button>
+                  {creator && (
+                    <span className="pill-tag">
+                      @{creator}
+                      <button
+                        type="button"
+                        className="icon-clear-mini"
+                        onClick={() => {
+                          setCreator("");
+                          void runQuery({ creator: "" });
+                        }}
+                        aria-label={t("close")}
+                      >
+                        <X size={12} />
+                      </button>
+                    </span>
+                  )}
+                </div>
+                <div className="button-row">
+                  <button type="submit" className="button button-small" disabled={loading}>
+                    <Filter size={14} />
+                    {t("p7ExploreApplyFilters")}
+                  </button>
+                  <button
+                    type="button"
+                    className="button button-small button-secondary"
+                    disabled={loading}
+                    onClick={resetAll}
+                  >
+                    {t("p7ExploreResetFilters")}
+                  </button>
+                  <button
+                    type="button"
+                    className="button button-small button-secondary"
+                    onClick={() => void copySearchLink()}
+                    data-testid="packs-copy-search-btn"
+                  >
+                    <Link2 size={14} />
+                    {t("p17DirCopySearchBtn")}
+                  </button>
+                </div>
               </div>
-            </div>
-          </form>
+            </form>
 
-          <p className="field-hint" style={{ margin: "16px 0 12px" }}>
-            <strong>{data.totalMatching}</strong> {t("p15PacksCountLabel")}
-          </p>
+            <p className="field-hint" style={{ margin: "16px 0 12px" }}>
+              <strong>{data.totalMatching}</strong> {t("p15PacksCountLabel")}
+            </p>
 
-          {data.packs.length === 0 ? (
-            <Empty>{t("p15PacksEmpty")}</Empty>
-          ) : (
-            <div className="creators-dir-grid">
-              {data.packs.map((pack) => (
-                <article
-                  key={pack.id}
-                  className="panel creator-dir-card"
-                  data-testid={`pack-card-${pack.slug}`}
-                >
-                  <div className="creator-dir-head">
-                    <AvatarBadge
-                      avatarUrl={pack.creator.avatarUrl}
-                      name={pack.creator.displayName}
-                      size={46}
-                    />
-                    <div className="creator-dir-identity">
-                      <h3>{pack.title}</h3>
-                      <span className="handle">
-                        {pack.creator.displayName} · @{pack.creator.handle}
-                      </span>
-                      <div className="profile-badge-row" style={{ justifyContent: "flex-start" }}>
-                        <span className="tag">{pack.creator.category}</span>
-                        {pack.creator.audienceStatus === "VERIFIED" && (
-                          <span className="tag tag-verified">
-                            <BadgeCheck size={12} />
-                            {t("p4AudienceVerifiedBadge")}
-                          </span>
-                        )}
+            {data.packs.length === 0 ? (
+              <Empty>{t("p15PacksEmpty")}</Empty>
+            ) : (
+              <div className="creators-dir-grid">
+                {data.packs.map((pack) => (
+                  <article
+                    key={pack.id}
+                    className="panel creator-dir-card"
+                    data-testid={`pack-card-${pack.slug}`}
+                  >
+                    <div className="creator-dir-head">
+                      <AvatarBadge
+                        avatarUrl={pack.creator.avatarUrl}
+                        name={pack.creator.displayName}
+                        size={46}
+                      />
+                      <div className="creator-dir-identity">
+                        <h3>{pack.title}</h3>
+                        <span className="handle">
+                          {pack.creator.displayName} · @{pack.creator.handle}
+                        </span>
+                        <div className="profile-badge-row" style={{ justifyContent: "flex-start" }}>
+                          <span className="tag">{pack.creator.category}</span>
+                          {pack.creator.audienceStatus === "VERIFIED" && (
+                            <span className="tag tag-verified">
+                              <BadgeCheck size={12} />
+                              {t("p4AudienceVerifiedBadge")}
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                  {pack.description && <p className="creator-dir-bio">{pack.description}</p>}
-                  <div className="creator-dir-metrics">
-                    <span>
-                      <Package size={14} />
-                      <strong>{pack.offersCount}</strong> {t("p15PacksOffersCount")}
-                    </span>
-                    <span>
-                      <Eye size={14} />
-                      <strong>{pack.viewsCount.toLocaleString(locale)}</strong>{" "}
-                      {t("p15PacksViewsCount")}
-                    </span>
-                  </div>
-                  {pack.offersPreview.length > 0 && (
-                    <div className="creator-dir-offers">
-                      {pack.offersPreview.map((o) => (
-                        <div key={o.id} className="creator-dir-offer-pill">
-                          <span>{o.name}</span>
-                          <strong>{o.objective}</strong>
-                        </div>
-                      ))}
+                    {pack.description && <p className="creator-dir-bio">{pack.description}</p>}
+                    <div className="creator-dir-metrics">
+                      <span>
+                        <Package size={14} />
+                        <strong>{pack.offersCount}</strong> {t("p15PacksOffersCount")}
+                      </span>
+                      <span>
+                        <Eye size={14} />
+                        <strong>{pack.viewsCount.toLocaleString(locale)}</strong>{" "}
+                        {t("p15PacksViewsCount")}
+                      </span>
                     </div>
-                  )}
-                  <div className="button-row creator-dir-actions">
-                    <Link
-                      href={`/c/${encodeURIComponent(pack.creator.handle)}/${encodeURIComponent(pack.slug)}`}
-                      className="button button-small"
-                    >
-                      {t("p15PacksOpenPack")}
-                      <ArrowUpRight size={14} />
-                    </Link>
-                    <Link
-                      href={`/media-kit/${encodeURIComponent(pack.creator.handle)}`}
-                      className="button button-small button-secondary"
-                    >
-                      {t("p15CompareOpenKit")}
-                    </Link>
-                  </div>
-                </article>
-              ))}
-            </div>
-          )}
-        </section>
-      </main>
-      <Footer />
-    </>
+                    {pack.offersPreview.length > 0 && (
+                      <div className="creator-dir-offers">
+                        {pack.offersPreview.map((o) => (
+                          <div key={o.id} className="creator-dir-offer-pill">
+                            <span>{o.name}</span>
+                            <strong>{o.objective}</strong>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    <div className="button-row creator-dir-actions">
+                      <Link
+                        href={`/c/${encodeURIComponent(pack.creator.handle)}/${encodeURIComponent(pack.slug)}`}
+                        className="button button-small"
+                      >
+                        {t("p15PacksOpenPack")}
+                        <ArrowUpRight size={14} />
+                      </Link>
+                      <Link
+                        href={`/media-kit/${encodeURIComponent(pack.creator.handle)}`}
+                        className="button button-small button-secondary"
+                      >
+                        {t("p15CompareOpenKit")}
+                      </Link>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+        </main>
+        <Footer />
+      </div>
+    </div>
   );
 }
 

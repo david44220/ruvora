@@ -34,7 +34,14 @@ export interface PaletteCommand {
     | "SET_AMBIENCE_GALLERY"
     | "SET_AMBIENCE_BALANCED"
     | "SET_AMBIENCE_MINIMAL"
-    | "TOGGLE_GALLERY_FOCUS";
+    | "TOGGLE_GALLERY_FOCUS"
+    | "SET_FROST_LIGHT"
+    | "SET_FROST_SIGNATURE"
+    | "SET_FROST_DENSE"
+    | "SET_LENS_ALL"
+    | "SET_LENS_CREATOR"
+    | "SET_LENS_ADVERTISER"
+    | "SET_LENS_ADMIN";
   copyValue?: string;
   external?: boolean;
 }

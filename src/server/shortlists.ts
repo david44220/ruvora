@@ -110,11 +110,19 @@ export async function listCreatorShortlists(user: User, workspaceId?: string) {
 export async function createCreatorShortlist(user: User, input: unknown, workspaceId?: string) {
   const ws = await resolveAdvertiserWorkspace(user, workspaceId, "MANAGE_CAMPAIGNS");
   const value = createShortlistSchema.parse(input);
-  const existingCount = await db.creatorShortlist.count({ where: { ownerId: ws.ownerId } });
+  const [existingCount, sub] = await Promise.all([
+    db.creatorShortlist.count({ where: { ownerId: ws.ownerId } }),
+    db.workspaceSubscription.findUnique({
+      where: { ownerId: ws.ownerId },
+      select: { planCode: true, status: true },
+    }),
+  ]);
+  const planCode = sub?.status === "ACTIVE" ? sub.planCode : "FREE";
+  const maxShortlists = planCode === "AGENCY" ? 100 : planCode === "PRO" ? 20 : 5;
   assert(
-    existingCount < 25,
+    existingCount < maxShortlists,
     "SHORTLIST_LIMIT_REACHED",
-    "Maximum 25 creator shortlists per workspace.",
+    `Maximum ${maxShortlists} creator shortlists for your ${planCode} workspace plan.`,
     409,
   );
   const created = await db.creatorShortlist.create({

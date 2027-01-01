@@ -34,6 +34,7 @@ import {
   type AmbientBackgroundMode,
 } from "@/lib/pass27";
 import { usePrivacyEye } from "./pass17-visual-ux";
+import { GlassFrostSelector } from "./pass28-public-bento-ux";
 import { Eyebrow } from "./ui";
 
 export function useAmbientMode(): AmbientBackgroundMode {
@@ -168,6 +169,7 @@ export function DisplayAmbiencePopover({ onOpenShortcuts }: { onOpenShortcuts: (
                 </button>
               ))}
             </div>
+            <GlassFrostSelector />
           </div>
 
           <button

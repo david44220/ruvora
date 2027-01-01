@@ -624,15 +624,23 @@ export function PromoteHubScreen({ onProfileUpdated }: { onProfileUpdated?: () =
 /**
  * Upgraded viral direct-referral kit + transparent funnel + channel-tracked links rendered inside /app/referrals.
  */
-export function ReferralViralKitPanel({ handle }: { handle: string | null }) {
+export function ReferralViralKitPanel({
+  handle,
+  funnelData,
+}: {
+  handle: string | null;
+  funnelData?: ReferralFunnelData | null;
+}) {
   const { t, locale } = useLocale();
-  const funnelRes = useResource<ReferralFunnelData>("/referrals/funnel");
+  const funnelRes = useResource<ReferralFunnelData>(
+    funnelData !== undefined ? null : "/referrals/funnel",
+  );
   const shareAction = useAction();
   const [copied, setCopied] = useState(false);
   const [refChannel, setRefChannel] = useState<SocialChannel>("TIKTOK");
   const [channelCopied, setChannelCopied] = useState(false);
 
-  const f = funnelRes.data;
+  const f = funnelData !== undefined ? funnelData : funnelRes.data;
   const referralUrl =
     typeof window !== "undefined" && handle
       ? `${window.location.origin}/r/${handle}`

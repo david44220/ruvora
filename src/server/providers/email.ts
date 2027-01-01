@@ -150,6 +150,43 @@ export class ResendEmailProvider implements EmailProvider {
       text = isFr
         ? `Bonjour,\n\nVotre règle d'alerte personnalisée « ${ruleName} » (${metric}) vient de se déclencher.\nValeur mesurée : ${currentValue} · Seuil configuré : ${thresholdValue}.\n\nAucune action automatique n'a été exécutée (0 € / 0 RU).`
         : `Hello,\n\nYour custom threshold alert rule "${ruleName}" (${metric}) was just triggered.\nMeasured value: ${currentValue} · Configured threshold: ${thresholdValue}.\n\nNo automated financial mutation was executed (0 EUR / 0 RU).`;
+    } else if (message.template === "WEEKLY_DIGEST_READY") {
+      const scope = message.variables.scope === "WORKSPACE" ? "WORKSPACE" : "PERSONAL";
+      const name = message.variables.displayName ?? "";
+      const url = message.variables.url ?? "";
+      subject =
+        scope === "WORKSPACE"
+          ? isFr
+            ? "Ruvora — Votre digest exécutif agence hebdomadaire est prêt"
+            : "Ruvora — Your weekly agency executive digest is ready"
+          : isFr
+            ? "Ruvora — Votre brief hebdomadaire signé Ed25519 est prêt"
+            : "Ruvora — Your signed Ed25519 weekly brief is ready";
+      text = isFr
+        ? `Bonjour ${name},\n\nVotre synthèse hebdomadaire programmée est prête à être consultée et téléchargée (JSON signé Ed25519 + PDF) sur Ruvora :\n${url}\n\nNote : Les métriques d'activité ne constituent aucune garantie de revenu.`
+        : `Hello ${name},\n\nYour scheduled weekly summary is ready to view and download (Ed25519-signed JSON + PDF) on Ruvora:\n${url}\n\nNote: Activity metrics never guarantee income.`;
+    } else if (message.template === "CREATOR_STORE_ORDER") {
+      const title = message.variables.productTitle ?? "Storefront item";
+      const grossEur = message.variables.grossEur ?? "";
+      const netEur = message.variables.netEur ?? "";
+      const url = message.variables.url ?? "";
+      subject = isFr
+        ? `Ruvora — Nouvelle vente boutique : ${title}`
+        : `Ruvora — New storefront order: ${title}`;
+      text = isFr
+        ? `Bonjour,\n\nUne nouvelle commande a été enregistrée sur votre boutique créateur Ruvora :\n- Produit : ${title}\n- Montant brut : ${grossEur}\n- Net crédité sur votre solde EUR : ${netEur} (frais plateforme 5 %, 0 RU généré)\n\nConsulter votre studio créateur : ${url}`
+        : `Hello,\n\nA new order was completed on your Ruvora creator storefront:\n- Item: ${title}\n- Gross amount: ${grossEur}\n- Net credited to your EUR balance: ${netEur} (5% platform fee, 0 RU minted)\n\nOpen your Creator Studio: ${url}`;
+    } else if (message.template === "CREATOR_SUPPORT_RECEIVED") {
+      const supporter = message.variables.supporterName ?? "Member";
+      const grossEur = message.variables.grossEur ?? "";
+      const netEur = message.variables.netEur ?? "";
+      const url = message.variables.url ?? "";
+      subject = isFr
+        ? `Ruvora — Nouveau soutien direct reçu de ${supporter}`
+        : `Ruvora — New direct support received from ${supporter}`;
+      text = isFr
+        ? `Bonjour,\n\n${supporter} vient de vous envoyer un soutien direct sur Ruvora :\n- Montant brut : ${grossEur}\n- Net crédité sur votre solde EUR : ${netEur} (frais plateforme 5 %, 0 RU généré)\n\nGérer vos soutiens dans votre studio : ${url}`
+        : `Hello,\n\n${supporter} just sent you direct support on Ruvora:\n- Gross amount: ${grossEur}\n- Net credited to your EUR balance: ${netEur} (5% platform fee, 0 RU minted)\n\nManage your support messages in your studio: ${url}`;
     } else {
       subject =
         message.template === "password_reset" || message.template === "RESET_PASSWORD"

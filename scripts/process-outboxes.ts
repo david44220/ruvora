@@ -8,6 +8,7 @@ import { processWebhookInbox } from "../src/server/webhooks";
 import { queueDueWeeklyDigests } from "../src/server/retention";
 import { processScheduledBroadcasts } from "../src/server/audience-capture";
 import { evaluateUserAlertRulesBatch } from "../src/server/pass27";
+import { dispatchScheduledDigestsBatch } from "../src/server/pass28";
 import { validateRuntimeEnvironment } from "../src/server/environment";
 import { AppError } from "../src/server/errors";
 import { db, withAdvisoryLock } from "../src/server/db";
@@ -18,6 +19,7 @@ type WorkerOperations = {
   digests?: () => Promise<{ queued: number }>;
   scheduledBroadcasts?: () => Promise<{ dispatched: number; queuedEmails: number }>;
   alertRules?: () => Promise<{ evaluated: number; triggered: number }>;
+  scheduledDigests?: () => Promise<{ personalDispatched: number; workspaceDispatched: number }>;
   mail: () => Promise<{ processed: { id: string; status: string }[] }>;
   webhooks: () => Promise<{
     processed: { eventId: string; status: string; errorCode?: string }[];
@@ -35,6 +37,7 @@ export async function processOutboxes(
     digests: queueDueWeeklyDigests,
     scheduledBroadcasts: processScheduledBroadcasts,
     alertRules: evaluateUserAlertRulesBatch,
+    scheduledDigests: dispatchScheduledDigestsBatch,
     mail: processMailOutbox,
     webhooks: processWebhookInbox,
     expire: expireApprovals,
@@ -49,6 +52,9 @@ export async function processOutboxes(
       ? await operations.scheduledBroadcasts()
       : undefined;
     const alerts = operations.alertRules ? await operations.alertRules() : undefined;
+    const scheduledDigests = operations.scheduledDigests
+      ? await operations.scheduledDigests()
+      : undefined;
     const mail = await operations.mail();
     const webhooks = await operations.webhooks();
     const approvals = await operations.expire();
@@ -67,6 +73,12 @@ export async function processOutboxes(
         ? {
             alertRulesEvaluated: alerts.evaluated,
             alertRulesTriggered: alerts.triggered,
+          }
+        : {}),
+      ...(scheduledDigests !== undefined
+        ? {
+            scheduledPersonalDigestsDispatched: scheduledDigests.personalDispatched,
+            scheduledWorkspaceDigestsDispatched: scheduledDigests.workspaceDispatched,
           }
         : {}),
       mail: {

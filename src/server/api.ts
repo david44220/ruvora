@@ -342,6 +342,37 @@ import {
   updateCampaignTeamNote,
   updateUserAlertRule,
 } from "./pass27";
+import {
+  brandCounterSignAgreement,
+  createCreatorStoreProduct,
+  creatorSignInquiryAgreement,
+  deleteCreatorStoreProduct,
+  dryRunUserAlertRule,
+  exportInquiryAgreementJson,
+  exportStoreOrderReceipt,
+  exportSupportTipReceipt,
+  generateInquiryAgreementPdf,
+  generateWorkspaceSubscriptionInvoicePdf,
+  getAdminRevenuePnlReport,
+  getInquiryAgreement,
+  getPersonalDigestSchedule,
+  getPublicCreatorStorefront,
+  getWorkspaceSubscription,
+  listActiveFeaturedCampaigns,
+  listCreatorStoreManager,
+  moderateCreatorSupportTip,
+  precheckUgcDeliverable,
+  purchaseCampaignFeaturedBoost,
+  purchaseCampaignPriorityReview,
+  purchaseCreatorStoreProduct,
+  purchaseEventPriorityReview,
+  sendCreatorSupportTip,
+  updateCreatorStoreProduct,
+  updatePersonalDigestSchedule,
+  updateWorkspaceDigestSchedule,
+  updateWorkspaceSubscription,
+  upsertInquiryAgreement,
+} from "./pass28";
 export async function readJson(request: Request): Promise<unknown> {
   assert(
     request.headers.get("content-type")?.split(";")[0] === "application/json",
@@ -1781,6 +1812,180 @@ export async function handleApi(request: NextRequest, path: string[]) {
         );
       if (route === "dashboard")
         return response(await getDashboard(await requireUser()), requestId);
+      if (route === "campaigns/featured") {
+        await limitRate("featured-list-ip", ip, 120, 60);
+        return response(await listActiveFeaturedCampaigns(), requestId);
+      }
+      if (
+        path[0] === "public" &&
+        path[1] === "profiles" &&
+        path.length === 4 &&
+        path[3] === "store"
+      ) {
+        await limitRate("public-store-ip", ip, 120, 60);
+        return response(
+          await getPublicCreatorStorefront(path[2]!, await getCurrentUser()),
+          requestId,
+        );
+      }
+      if (path[0] === "workspaces" && path.length === 3 && path[2] === "subscription") {
+        const targetWs = path[1] === "self" ? workspaceId : path[1];
+        return response(await getWorkspaceSubscription(await requireUser(), targetWs), requestId);
+      }
+      if (
+        path[0] === "workspaces" &&
+        path.length === 4 &&
+        path[2] === "subscription" &&
+        path[3] === "invoice.pdf"
+      ) {
+        const targetWs = path[1] === "self" ? workspaceId : path[1];
+        const pdf = await generateWorkspaceSubscriptionInvoicePdf(await requireUser(), targetWs);
+        return new NextResponse(new Uint8Array(pdf.buffer), {
+          status: 200,
+          headers: {
+            "content-type": "application/pdf",
+            "content-disposition": `attachment; filename="${pdf.filename}"`,
+            "cache-control": "private, no-store",
+            "x-content-type-options": "nosniff",
+            "x-content-sha256": pdf.sha256,
+            "x-ruvora-watermark": pdf.watermarkCode,
+            "x-request-id": requestId,
+          },
+        });
+      }
+      if (route === "creator/store/products" || route === "creator/support") {
+        return response(await listCreatorStoreManager(await requireUser()), requestId);
+      }
+      if (
+        path[0] === "store" &&
+        path[1] === "orders" &&
+        path.length === 4 &&
+        path[3] === "receipt.json"
+      ) {
+        const receipt = await exportStoreOrderReceipt(await requireUser(), path[2]!);
+        return new NextResponse(JSON.stringify(receipt.envelope, null, 2), {
+          status: 200,
+          headers: {
+            "content-type": "application/json; charset=utf-8",
+            "content-disposition": `attachment; filename="${receipt.filename}"`,
+            "cache-control": "private, no-store",
+            "x-content-type-options": "nosniff",
+            "x-canonical-payload-sha256": receipt.canonicalPayloadSha256,
+            "x-ruvora-signature-ed25519": receipt.ed25519Signature,
+            "x-ruvora-watermark": receipt.watermarkCode,
+            "x-request-id": requestId,
+          },
+        });
+      }
+      if (
+        path[0] === "support" &&
+        path[1] === "tips" &&
+        path.length === 4 &&
+        path[3] === "receipt.json"
+      ) {
+        const receipt = await exportSupportTipReceipt(await requireUser(), path[2]!);
+        return new NextResponse(JSON.stringify(receipt.envelope, null, 2), {
+          status: 200,
+          headers: {
+            "content-type": "application/json; charset=utf-8",
+            "content-disposition": `attachment; filename="${receipt.filename}"`,
+            "cache-control": "private, no-store",
+            "x-content-type-options": "nosniff",
+            "x-canonical-payload-sha256": receipt.canonicalPayloadSha256,
+            "x-ruvora-signature-ed25519": receipt.ed25519Signature,
+            "x-ruvora-watermark": receipt.watermarkCode,
+            "x-request-id": requestId,
+          },
+        });
+      }
+      if (
+        path[0] === "creator" &&
+        path[1] === "inquiries" &&
+        path.length === 4 &&
+        path[3] === "agreement"
+      ) {
+        return response(await getInquiryAgreement(await requireUser(), path[2]!), requestId);
+      }
+      if (
+        path[0] === "creator" &&
+        path[1] === "inquiries" &&
+        path.length === 4 &&
+        path[3] === "agreement.json"
+      ) {
+        const exported = await exportInquiryAgreementJson(await requireUser(), path[2]!);
+        return new NextResponse(JSON.stringify(exported.envelope, null, 2), {
+          status: 200,
+          headers: {
+            "content-type": "application/json; charset=utf-8",
+            "content-disposition": `attachment; filename="${exported.filename}"`,
+            "cache-control": "private, no-store",
+            "x-content-type-options": "nosniff",
+            "x-canonical-payload-sha256": exported.canonicalPayloadSha256,
+            "x-ruvora-signature-ed25519": exported.ed25519Signature,
+            "x-ruvora-watermark": exported.watermarkCode,
+            "x-request-id": requestId,
+          },
+        });
+      }
+      if (
+        path[0] === "creator" &&
+        path[1] === "inquiries" &&
+        path.length === 4 &&
+        path[3] === "agreement.pdf"
+      ) {
+        const pdf = await generateInquiryAgreementPdf(await requireUser(), path[2]!);
+        return new NextResponse(new Uint8Array(pdf.buffer), {
+          status: 200,
+          headers: {
+            "content-type": "application/pdf",
+            "content-disposition": `attachment; filename="${pdf.filename}"`,
+            "cache-control": "private, no-store",
+            "x-content-type-options": "nosniff",
+            "x-content-sha256": pdf.sha256,
+            "x-ruvora-watermark": pdf.watermarkCode,
+            "x-request-id": requestId,
+          },
+        });
+      }
+      if (route === "settings/digest-schedule") {
+        return response(await getPersonalDigestSchedule(await requireUser()), requestId);
+      }
+      if (route === "admin/economy/revenue-pnl") {
+        const user = await requireUser();
+        const fmtRaw = request.nextUrl.searchParams.get("format");
+        const format = fmtRaw === "csv" ? "csv" : fmtRaw === "signed" ? "signed" : "json";
+        const report = await getAdminRevenuePnlReport(user, sessionToken, format);
+        if (report.format === "csv") {
+          return new NextResponse(report.csv, {
+            status: 200,
+            headers: {
+              "content-type": "text/csv; charset=utf-8",
+              "content-disposition": `attachment; filename="${report.filename}"`,
+              "cache-control": "private, no-store",
+              "x-content-type-options": "nosniff",
+              "x-content-sha256": report.sha256,
+              "x-ruvora-watermark": report.watermarkCode,
+              "x-request-id": requestId,
+            },
+          });
+        }
+        if (report.format === "signed") {
+          return new NextResponse(JSON.stringify(report.envelope, null, 2), {
+            status: 200,
+            headers: {
+              "content-type": "application/json; charset=utf-8",
+              "content-disposition": `attachment; filename="${report.filename}"`,
+              "cache-control": "private, no-store",
+              "x-content-type-options": "nosniff",
+              "x-canonical-payload-sha256": report.canonicalPayloadSha256,
+              "x-ruvora-signature-ed25519": report.ed25519Signature,
+              "x-ruvora-watermark": report.watermarkCode,
+              "x-request-id": requestId,
+            },
+          });
+        }
+        return response(report, requestId);
+      }
       if (route === "admin") {
         const user = await requireUser();
         if (!isDevelopment()) await requireAdminMfaSession(user, sessionToken);
@@ -1800,6 +2005,9 @@ export async function handleApi(request: NextRequest, path: string[]) {
       }
       if (path[0] === "profiles" && path.length === 3 && path[2] === "inquiries") {
         return response(await submitBrandInquiry(path[1]!, input, ip), requestId, 201);
+      }
+      if (route === "public/agreements/sign") {
+        return response(await brandCounterSignAgreement(input, ip), requestId);
       }
       if (path[0] === "audience" && path.length === 3 && path[2] === "subscribe") {
         return response(await subscribeToCreatorAudience(path[1]!, input, ip), requestId, 201);
@@ -2478,6 +2686,77 @@ export async function handleApi(request: NextRequest, path: string[]) {
         return response(await createDistributionPreview(user, input), requestId);
       if (route === "admin/distributions/finalize")
         return response(await commitDistribution(user, input), requestId);
+      // Pass 28: Legitimate revenue streams, creator storefront, tips, Deal Room, UGC precheck & alert dry-run
+      if (path[0] === "workspaces" && path.length === 3 && path[2] === "subscription") {
+        const targetWs = path[1] === "self" ? workspaceId : path[1];
+        return response(await updateWorkspaceSubscription(user, targetWs, input), requestId);
+      }
+      if (path[0] === "campaigns" && path.length === 3 && path[2] === "featured-boost") {
+        return response(
+          await purchaseCampaignFeaturedBoost(user, path[1]!, input, workspaceId),
+          requestId,
+          201,
+        );
+      }
+      if (path[0] === "campaigns" && path.length === 3 && path[2] === "priority-review") {
+        return response(
+          await purchaseCampaignPriorityReview(user, path[1]!, workspaceId),
+          requestId,
+          201,
+        );
+      }
+      if (path[0] === "events" && path.length === 3 && path[2] === "priority-review") {
+        return response(await purchaseEventPriorityReview(user, path[1]!), requestId, 201);
+      }
+      if (route === "creator/store/products") {
+        return response(await createCreatorStoreProduct(user, input), requestId, 201);
+      }
+      if (
+        path[0] === "store" &&
+        path[1] === "products" &&
+        path.length === 4 &&
+        path[3] === "purchase"
+      ) {
+        return response(await purchaseCreatorStoreProduct(user, path[2]!, input), requestId, 201);
+      }
+      if (
+        path[0] === "public" &&
+        path[1] === "profiles" &&
+        path.length === 4 &&
+        path[3] === "support"
+      ) {
+        return response(await sendCreatorSupportTip(user, path[2]!, input), requestId, 201);
+      }
+      if (
+        path[0] === "creator" &&
+        path[1] === "inquiries" &&
+        path.length === 4 &&
+        path[3] === "agreement"
+      ) {
+        return response(await upsertInquiryAgreement(user, path[2]!, input), requestId, 201);
+      }
+      if (
+        path[0] === "creator" &&
+        path[1] === "inquiries" &&
+        path.length === 5 &&
+        path[3] === "agreement" &&
+        path[4] === "sign"
+      ) {
+        return response(await creatorSignInquiryAgreement(user, path[2]!), requestId);
+      }
+      if (route === "deliverables/precheck") {
+        return response(await precheckUgcDeliverable(user, input), requestId);
+      }
+      if (
+        (path[0] === "alerts" &&
+          path[1] === "rules" &&
+          path.length === 4 &&
+          path[3] === "dry-run") ||
+        (path[0] === "alert-rules" && path.length === 3 && path[2] === "dry-run")
+      ) {
+        const ruleId = path[0] === "alerts" ? path[2]! : path[1]!;
+        return response(await dryRunUserAlertRule(user, ruleId), requestId);
+      }
     }
     if (request.method === "PATCH") {
       assertOrigin(request);
@@ -2487,6 +2766,10 @@ export async function handleApi(request: NextRequest, path: string[]) {
       if (path[0] === "admin") {
         await assertAdminIpAllowed(user, ip);
       }
+      const workspaceId =
+        request.nextUrl.searchParams.get("workspaceId") ||
+        request.headers.get("x-ruvora-workspace") ||
+        undefined;
       if (path[0] === "security" && path[1] === "passkeys" && path.length === 3)
         return response(await renameUserPasskey(user, path[2]!, input), requestId);
       if (path[0] === "saved-campaigns" && path.length === 3 && path[2] === "note")
@@ -2498,6 +2781,29 @@ export async function handleApi(request: NextRequest, path: string[]) {
       if (path[0] === "campaigns" && path.length === 4 && path[2] === "team-notes") {
         await limitRate("team-note-mut", user.id, 40, 600);
         return response(await updateCampaignTeamNote(user, path[1]!, path[3]!, input), requestId);
+      }
+      if (
+        path[0] === "creator" &&
+        path[1] === "store" &&
+        path[2] === "products" &&
+        path.length === 4
+      ) {
+        return response(await updateCreatorStoreProduct(user, path[3]!, input), requestId);
+      }
+      if (
+        path[0] === "creator" &&
+        path[1] === "support" &&
+        path.length === 4 &&
+        path[3] === "visibility"
+      ) {
+        return response(await moderateCreatorSupportTip(user, path[2]!, input), requestId);
+      }
+      if (route === "settings/digest-schedule") {
+        return response(await updatePersonalDigestSchedule(user, input), requestId);
+      }
+      if (path[0] === "workspaces" && path.length === 3 && path[2] === "digest-schedule") {
+        const targetWs = path[1] === "self" ? workspaceId : path[1];
+        return response(await updateWorkspaceDigestSchedule(user, targetWs, input), requestId);
       }
     }
     if (request.method === "DELETE") {
@@ -2518,6 +2824,14 @@ export async function handleApi(request: NextRequest, path: string[]) {
       if (path[0] === "campaigns" && path.length === 4 && path[2] === "team-notes") {
         await limitRate("team-note-mut", user.id, 40, 600);
         return response(await deleteCampaignTeamNote(user, path[1]!, path[3]!), requestId);
+      }
+      if (
+        path[0] === "creator" &&
+        path[1] === "store" &&
+        path[2] === "products" &&
+        path.length === 4
+      ) {
+        return response(await deleteCreatorStoreProduct(user, path[3]!), requestId);
       }
       if (path[0] === "opportunities" && path[1] === "mute" && path.length === 3)
         return response(await unmuteCampaignForUser(user, path[2]!), requestId);

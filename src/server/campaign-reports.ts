@@ -222,6 +222,10 @@ export interface PublicCampaignReportData {
     dailyBurnMinor: string;
     status: string;
   } | null;
+  whiteLabel?: {
+    brandLabel: string;
+    brandAccentHex: string;
+  } | null;
 }
 
 /**
@@ -254,7 +258,20 @@ export async function getPublicCampaignShareReport(
           startAt: true,
           endAt: true,
           isDemo: true,
-          advertiser: { select: { displayName: true, suspended: true } },
+          advertiser: {
+            select: {
+              displayName: true,
+              suspended: true,
+              workspaceSubscription: {
+                select: {
+                  planCode: true,
+                  status: true,
+                  brandLabel: true,
+                  brandAccentHex: true,
+                },
+              },
+            },
+          },
         },
       },
     },
@@ -376,6 +393,15 @@ export async function getPublicCampaignShareReport(
     };
   }
 
+  const sub = report.campaign.advertiser.workspaceSubscription;
+  const whiteLabel =
+    sub && sub.status === "ACTIVE" && sub.planCode === "AGENCY" && sub.brandLabel.trim()
+      ? {
+          brandLabel: sub.brandLabel.trim(),
+          brandAccentHex: sub.brandAccentHex.trim(),
+        }
+      : null;
+
   return {
     label: report.label || report.campaign.name,
     createdAt: report.createdAt.toISOString(),
@@ -402,5 +428,6 @@ export async function getPublicCampaignShareReport(
     daily,
     topCreators,
     budget,
+    whiteLabel,
   };
 }
