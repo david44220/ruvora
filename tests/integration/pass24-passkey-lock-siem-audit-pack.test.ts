@@ -526,7 +526,7 @@ describe("Pass 24 integration: Passkey-Only Lock, Idle Cap, SIEM, 2FA Drill, Sta
       integrity: { recordCounts: Record<string, number> };
       mutedCampaigns: { campaignId: string }[];
     };
-    expect(Object.keys(gdpr.integrity.recordCounts)).toHaveLength(41);
+    expect(Object.keys(gdpr.integrity.recordCounts)).toHaveLength(47);
     expect(gdpr.integrity.recordCounts.mutedCampaigns).toBe(1);
     expect(gdpr.mutedCampaigns[0]?.campaignId).toBe(campaignId);
 

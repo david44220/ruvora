@@ -41,6 +41,7 @@ export interface PublicExploreCampaign {
   hasSmartRouting: boolean;
   budgetRemainingPct: number;
   advertiserName: string;
+  verifiedBrand?: boolean;
   endAt: string;
   featured: boolean;
   featuredEndsAt: string | null;
@@ -115,7 +116,12 @@ export async function getExploreMarketplace(
           : {}),
       },
       include: {
-        advertiser: { select: { displayName: true } },
+        advertiser: {
+          select: {
+            displayName: true,
+            workspaceVerifiedBadge: { select: { status: true, expiresAt: true } },
+          },
+        },
       },
       orderBy: [{ createdAt: "desc" }],
       take: 48,
@@ -220,6 +226,10 @@ export async function getExploreMarketplace(
         ? Math.max(0, Math.min(100, Number((remaining * 100n) / c.budgetMinor)))
         : 0;
     const featuredEndsAt = featuredEndsByCampaign.get(c.id) ?? null;
+    const kyb = c.advertiser.workspaceVerifiedBadge;
+    const verifiedBrand = Boolean(
+      kyb && kyb.status === "APPROVED" && kyb.expiresAt && kyb.expiresAt > now,
+    );
     campaigns.push({
       id: c.id,
       name: c.name,
@@ -236,6 +246,7 @@ export async function getExploreMarketplace(
       hasSmartRouting: Boolean(normalizeSmartRouting(c.smartRouting)),
       budgetRemainingPct: pct,
       advertiserName: c.advertiser.displayName,
+      verifiedBrand,
       endAt: c.endAt.toISOString(),
       featured: Boolean(featuredEndsAt),
       featuredEndsAt,
@@ -320,6 +331,7 @@ export interface PublicDealItem {
   campaignDescription: string;
   objective: string;
   advertiserName: string;
+  verifiedBrand?: boolean;
   creatorHandle: string;
   creatorName: string;
   creatorAvatarUrl: string | null;
@@ -391,7 +403,12 @@ export async function getPublicDeals(
           allowedPlatforms: true,
           creatorCategories: true,
           isDemo: true,
-          advertiser: { select: { displayName: true } },
+          advertiser: {
+            select: {
+              displayName: true,
+              workspaceVerifiedBadge: { select: { status: true, expiresAt: true } },
+            },
+          },
         },
       },
     },
@@ -466,6 +483,10 @@ export async function getPublicDeals(
     }
 
     const featuredEndsAt = featuredEndsByCampaign.get(row.campaign.id) ?? null;
+    const kyb = row.campaign.advertiser.workspaceVerifiedBadge;
+    const verifiedBrand = Boolean(
+      kyb && kyb.status === "APPROVED" && kyb.expiresAt && kyb.expiresAt > now,
+    );
     deals.push({
       id: row.id,
       code: row.code,
@@ -478,6 +499,7 @@ export async function getPublicDeals(
       campaignDescription: row.campaign.description,
       objective: row.campaign.objective,
       advertiserName: row.campaign.advertiser.displayName,
+      verifiedBrand,
       creatorHandle: row.creator.handle,
       creatorName: row.creator.displayName,
       creatorAvatarUrl: userAvatarUrl(row.creator.handle, row.creator.avatarStorageKey),
@@ -641,6 +663,10 @@ export interface PublicCreatorDirectoryItem {
   serviceOffersCount: number;
   serviceOffersPreview: { title: string; platform: string; indicativePriceLabel: string }[];
   hasSpotlight: boolean;
+  creatorPro?: boolean;
+  storeProductsCount?: number;
+  isSponsored?: boolean;
+  sponsoredEndsAt?: string | null;
   showcaseCount: number;
   updatedAt: string;
   isDemo: boolean;
@@ -663,6 +689,7 @@ export async function getPublicCreatorsDirectory(
   rawFilters: Record<string, string | undefined> = {},
 ): Promise<PublicCreatorsDirectoryData> {
   const dev = isDevelopment();
+  const now = new Date();
   const qLower = (rawFilters.q ?? "").trim().toLowerCase();
   const catLower = (rawFilters.category ?? "").trim().toLowerCase();
   const countryUpper = (rawFilters.country ?? "").trim().toUpperCase();
@@ -671,43 +698,65 @@ export async function getPublicCreatorsDirectory(
   const verifiedOnly = rawFilters.verified === "1" || rawFilters.verified === "true";
   const openToBrandsOnly = rawFilters.openToBrands === "1" || rawFilters.openToBrands === "true";
   const hasRateCardOnly = rawFilters.hasRateCard === "1" || rawFilters.hasRateCard === "true";
+  const proOnly = rawFilters.pro === "1" || rawFilters.pro === "true";
+  const storeOnly = rawFilters.store === "1" || rawFilters.store === "true";
+  const sponsoredOnly = rawFilters.sponsored === "1" || rawFilters.sponsored === "true";
   const sort =
     rawFilters.sort === "followers" || rawFilters.sort === "recent" ? rawFilters.sort : "trust";
 
-  const rows = await db.user.findMany({
-    where: {
-      suspended: false,
-      economicHold: false,
-      directoryOptIn: true,
-      onboarded: true,
-      handle: { not: null },
-      roles: { has: "CREATOR" },
-      ...(dev ? {} : { isDemo: false }),
-    },
-    select: {
-      handle: true,
-      displayName: true,
-      bio: true,
-      category: true,
-      city: true,
-      country: true,
-      followers: true,
-      audienceStatus: true,
-      audienceVerifiedPlatform: true,
-      profileTheme: true,
-      avatarStorageKey: true,
-      socialLinks: true,
-      brandInquiriesEnabled: true,
-      serviceOffers: true,
-      spotlightBanner: true,
-      partnershipAvailability: true,
-      updatedAt: true,
-      isDemo: true,
-      _count: { select: { showcaseItems: { where: { pinned: true } } } },
-    },
-    orderBy: [{ followers: "desc" }, { updatedAt: "desc" }],
-    take: 120,
-  });
+  const [rows, activeSpotlights] = await Promise.all([
+    db.user.findMany({
+      where: {
+        suspended: false,
+        economicHold: false,
+        directoryOptIn: true,
+        onboarded: true,
+        handle: { not: null },
+        roles: { has: "CREATOR" },
+        ...(dev ? {} : { isDemo: false }),
+      },
+      select: {
+        id: true,
+        handle: true,
+        displayName: true,
+        bio: true,
+        category: true,
+        city: true,
+        country: true,
+        followers: true,
+        audienceStatus: true,
+        audienceVerifiedPlatform: true,
+        profileTheme: true,
+        avatarStorageKey: true,
+        socialLinks: true,
+        brandInquiriesEnabled: true,
+        serviceOffers: true,
+        spotlightBanner: true,
+        partnershipAvailability: true,
+        updatedAt: true,
+        isDemo: true,
+        creatorSubscription: {
+          select: { planCode: true, status: true, currentPeriodEnd: true },
+        },
+        _count: {
+          select: {
+            showcaseItems: { where: { pinned: true } },
+            storeProducts: { where: { active: true } },
+          },
+        },
+      },
+      orderBy: [{ followers: "desc" }, { updatedAt: "desc" }],
+      take: 120,
+    }),
+    db.creatorSpotlightBoost.findMany({
+      where: { status: "ACTIVE", endsAt: { gt: now } },
+      select: { creatorId: true, endsAt: true },
+      orderBy: { createdAt: "asc" },
+      take: 12,
+    }),
+  ]);
+
+  const sponsoredMap = new Map(activeSpotlights.map((b) => [b.creatorId, b.endsAt.toISOString()]));
 
   const allCategories = new Set<string>();
   const allCountries = new Set<string>();
@@ -725,6 +774,15 @@ export async function getPublicCreatorsDirectory(
     const offers = normalizeServiceOffers(u.serviceOffers);
     const spotlight = normalizeSpotlightBanner(u.spotlightBanner);
     const availability = normalizePartnershipAvailability(u.partnershipAvailability);
+    const creatorPro = Boolean(
+      u.creatorSubscription &&
+      u.creatorSubscription.planCode === "CREATOR_PRO" &&
+      u.creatorSubscription.status === "ACTIVE" &&
+      u.creatorSubscription.currentPeriodEnd > now,
+    );
+    const storeProductsCount = u._count.storeProducts;
+    const sponsoredEndsAt = sponsoredMap.get(u.id) ?? null;
+    const isSponsored = Boolean(sponsoredEndsAt);
 
     if (u.category) allCategories.add(u.category);
     if (u.country) allCountries.add(u.country);
@@ -733,6 +791,9 @@ export async function getPublicCreatorsDirectory(
     if (verifiedOnly && u.audienceStatus !== "VERIFIED") continue;
     if (openToBrandsOnly && !u.brandInquiriesEnabled) continue;
     if (hasRateCardOnly && offers.length === 0) continue;
+    if (proOnly && !creatorPro) continue;
+    if (storeOnly && storeProductsCount === 0) continue;
+    if (sponsoredOnly && !isSponsored) continue;
     if (
       availUpper &&
       (availUpper === "OPEN" || availUpper === "LIMITED" || availUpper === "BOOKED") &&
@@ -776,6 +837,10 @@ export async function getPublicCreatorsDirectory(
         indicativePriceLabel: o.indicativePriceLabel,
       })),
       hasSpotlight: isSpotlightActive(spotlight),
+      creatorPro,
+      storeProductsCount,
+      isSponsored,
+      sponsoredEndsAt,
       showcaseCount: u._count.showcaseItems,
       updatedAt: u.updatedAt.toISOString(),
       isDemo: u.isDemo,
@@ -783,6 +848,9 @@ export async function getPublicCreatorsDirectory(
   }
 
   matched.sort((a, b) => {
+    const aSp = Number(Boolean(a.isSponsored));
+    const bSp = Number(Boolean(b.isSponsored));
+    if (aSp !== bSp) return bSp - aSp;
     if (sort === "followers") return b.followers - a.followers;
     if (sort === "recent") return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
     const aVer = Number(a.audienceStatus === "VERIFIED");

@@ -827,6 +827,66 @@ const errors: Record<string, [string, string]> = {
     "This creator storefront is currently unavailable.",
     "Cette boutique créateur est actuellement indisponible.",
   ],
+  COMMERCE_VELOCITY_BLOCKED: [
+    "Commerce velocity safety ceiling reached (max €2,000/24h or 15 transactions/hour). Try again later.",
+    "Plafond de sécurité vélocité commerce atteint (max 2 000 €/24 h ou 15 transactions/heure). Réessayez plus tard.",
+  ],
+  SELF_ESCROW_FORBIDDEN: [
+    "A creator cannot fund a Deal Room escrow for their own agreement.",
+    "Un créateur ne peut pas financer le séquestre Deal Room de son propre accord.",
+  ],
+  AGREEMENT_NOT_EXECUTED: [
+    "Both creator and brand must sign the agreement before funding escrow.",
+    "Le créateur et la marque doivent signer l’accord avant de financer le séquestre.",
+  ],
+  ESCROW_ALREADY_FUNDED: [
+    "An escrow already exists for this agreement.",
+    "Un séquestre existe déjà pour cet accord.",
+  ],
+  ESCROW_ALREADY_SETTLED: [
+    "This Deal Room escrow has already been finalized.",
+    "Ce séquestre Deal Room a déjà été finalisé.",
+  ],
+  ACTIVE_ESCROW_EXISTS: [
+    "Account erasure is blocked while an active Deal Room escrow is still open.",
+    "L’effacement du compte est bloqué tant qu’un séquestre Deal Room reste ouvert.",
+  ],
+  SPOTLIGHT_ALREADY_ACTIVE: [
+    "Your creator profile already has an active Spotlight Boost on /creators.",
+    "Votre profil créateur dispose déjà d’une mise en avant active sur /creators.",
+  ],
+  SPOTLIGHT_SLOTS_FULL: [
+    "All Creator Spotlight slots are currently occupied. Please try again later.",
+    "Tous les emplacements Profil Sponsorisé sont actuellement occupés. Réessayez plus tard.",
+  ],
+  PROFILE_NOT_PUBLISHED: [
+    "Publish your Ruvora Link handle before activating a Creator Spotlight Boost.",
+    "Publiez votre identifiant Ruvora Link avant d’activer un Profil Sponsorisé.",
+  ],
+  KYB_ALREADY_ACTIVE_OR_PENDING: [
+    "A KYB verification request is already pending or active for this workspace.",
+    "Une vérification KYB est déjà en cours ou active pour cet espace de travail.",
+  ],
+  KYB_SELF_APPROVAL_FORBIDDEN: [
+    "An administrator cannot approve their own workspace's KYB seal or approve twice (4-Eyes rule).",
+    "Un administrateur ne peut pas approuver son propre sceau KYB ni valider deux fois (règle 4-Yeux).",
+  ],
+  STORE_PROMO_INVALID: [
+    "This storefront promo code is invalid, inactive, expired, or exhausted.",
+    "Ce code promo boutique est invalide, inactif, expiré ou épuisé.",
+  ],
+  STORE_PROMO_LIMIT_REACHED: [
+    "You have reached the maximum of 20 storefront promo codes.",
+    "Vous avez atteint la limite de 20 codes promo boutique.",
+  ],
+  COHOST_LIMIT_REACHED: [
+    "This event has reached the maximum of 5 co-hosts.",
+    "Cet événement a atteint la limite de 5 co-hôtes.",
+  ],
+  COHOST_ALREADY_INVITED: [
+    "This creator is already invited or active as a co-host on this event.",
+    "Ce créateur est déjà invité ou actif comme co-hôte sur cet événement.",
+  ],
 };
 export function errorMessage(code: string, locale: Locale) {
   return (

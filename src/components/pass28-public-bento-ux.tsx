@@ -13,6 +13,7 @@ import {
   Minimize2,
   ShoppingBag,
   Sparkles,
+  Tag,
 } from "lucide-react";
 import { useLocale } from "@/i18n/provider";
 import { errorMessage } from "@/i18n/errors";
@@ -30,6 +31,7 @@ import {
   type WorkspaceLens,
 } from "@/lib/pass28";
 import { Notice } from "./ui";
+import { CreatorProBadge } from "./pass29-pricing-and-public-ux";
 
 // ============================================================================
 // 1. Workspace Role Lens Store (Client Ergonomic Filter — Never Alters RBAC)
@@ -317,6 +319,8 @@ interface PublicSupportTip {
 interface PublicStoreResponse {
   creatorHandle: string;
   creatorDisplayName: string;
+  creatorPro?: boolean;
+  hasActivePromoCodes?: boolean;
   viewerAuthenticated?: boolean;
   viewerIsCreator?: boolean;
   platformFeeBps: number;
@@ -328,6 +332,13 @@ interface PublicStoreResponse {
     totalGrossMinor: string;
     recentPublicTips: PublicSupportTip[];
   };
+}
+
+interface PromoPreviewState {
+  productId: string;
+  code: string;
+  discountMinor: string;
+  finalMinor: string;
 }
 
 export function CreatorBentoStoreAndSupport({
@@ -344,6 +355,9 @@ export function CreatorBentoStoreAndSupport({
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [buyerNote, setBuyerNote] = useState("");
+  const [promoCode, setPromoCode] = useState("");
+  const [promoPreview, setPromoPreview] = useState<PromoPreviewState | null>(null);
+  const [promoError, setPromoError] = useState<string | null>(null);
   const [tipAmountMinor, setTipAmountMinor] = useState<number>(500);
   const [tipMessage, setTipMessage] = useState("");
   const [tipPublic, setTipPublic] = useState(true);
@@ -382,17 +396,61 @@ export function CreatorBentoStoreAndSupport({
     };
   }, [handle]);
 
+  async function handleValidatePromo(productId?: string) {
+    const clean = promoCode.trim().toUpperCase();
+    setPromoError(null);
+    if (!clean) {
+      setPromoPreview(null);
+      return;
+    }
+    const targetProductId = productId ?? data?.products[0]?.id;
+    if (!targetProductId) return;
+    try {
+      const res = await api<{
+        valid: boolean;
+        reason?: string;
+        code?: string;
+        discountMinor?: string;
+        finalGrossMinor?: string;
+      }>(
+        `/public/profiles/${encodeURIComponent(handle)}/store/validate-promo?code=${encodeURIComponent(clean)}&productId=${encodeURIComponent(targetProductId)}`,
+      );
+      if (!res.valid || !res.code || !res.discountMinor || !res.finalGrossMinor) {
+        setPromoPreview(null);
+        setPromoError(errorMessage(res.reason || "PROMO_CODE_INVALID", locale));
+        return;
+      }
+      setPromoPreview({
+        productId: targetProductId,
+        code: res.code,
+        discountMinor: res.discountMinor,
+        finalMinor: res.finalGrossMinor,
+      });
+    } catch (err) {
+      setPromoPreview(null);
+      setPromoError(errorMessage(err instanceof ApiError ? err.code : "REQUEST_FAILED", locale));
+    }
+  }
+
   async function handleBuy(productId: string, paymentSource: CommercePaymentSource) {
     setBusyId(productId);
     setNotice(null);
     try {
+      const feePct = data ? Math.round(data.platformFeeBps / 100) : 5;
       const res = await api<{ id: string; receiptUrl: string; deliveryUrl: string | null }>(
         `/store/products/${encodeURIComponent(productId)}/purchase`,
-        { paymentSource, buyerNote: buyerNote.trim() },
+        {
+          paymentSource,
+          buyerNote: buyerNote.trim(),
+          promoCode: promoCode.trim() ? promoCode.trim().toUpperCase() : undefined,
+        },
       );
       setBuyerNote("");
+      setPromoCode("");
+      setPromoPreview(null);
+      setPromoError(null);
       setLastOrderReceiptUrl(res.receiptUrl);
-      setNotice({ text: `${t("p28StorePurchasedBadge")} · 95/5 EUR · 0 RU` });
+      setNotice({ text: `${t("p28StorePurchasedBadge")} · ${100 - feePct}/${feePct} EUR · 0 RU` });
       await reload();
     } catch (err) {
       setNotice({
@@ -439,11 +497,18 @@ export function CreatorBentoStoreAndSupport({
       {/* Bento Card 1: Creator Digital Storefront */}
       <div className="p28-bento-card" data-testid="p28-public-storefront-card">
         <div
-          style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 8,
+            flexWrap: "wrap",
+          }}
         >
           <h3 style={{ display: "inline-flex", alignItems: "center", gap: 8, margin: 0 }}>
             <ShoppingBag size={16} aria-hidden="true" />
             <span>{t("p28StoreTitle")}</span>
+            {data.creatorPro && <CreatorProBadge />}
           </h3>
           <span className="pill-tag">{data.products.length}</span>
         </div>
@@ -460,16 +525,61 @@ export function CreatorBentoStoreAndSupport({
         ) : (
           <div className="p28-store-list">
             {isAuthenticated && !isOwnProfile && (
-              <input
-                type="text"
-                maxLength={280}
-                value={buyerNote}
-                onChange={(e) => setBuyerNote(e.target.value)}
-                placeholder={t("p28StoreNotePlaceholder")}
-                className="input"
-                aria-label={t("p28StoreNotePlaceholder")}
-                data-testid="p28-store-buyer-note"
-              />
+              <div style={{ display: "grid", gap: 8 }}>
+                <input
+                  type="text"
+                  maxLength={280}
+                  value={buyerNote}
+                  onChange={(e) => setBuyerNote(e.target.value)}
+                  placeholder={t("p28StoreNotePlaceholder")}
+                  className="input"
+                  aria-label={t("p28StoreNotePlaceholder")}
+                  data-testid="p28-store-buyer-note"
+                />
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                  <input
+                    type="text"
+                    maxLength={24}
+                    value={promoCode}
+                    onChange={(e) => {
+                      setPromoCode(e.target.value.toUpperCase());
+                      setPromoPreview(null);
+                      setPromoError(null);
+                    }}
+                    placeholder={t("p29StorePromoInputPlaceholder")}
+                    className="input"
+                    style={{ flex: "1 1 160px", minWidth: 0, textTransform: "uppercase" }}
+                    aria-label={t("p29StorePromoInputPlaceholder")}
+                    data-testid="p29-store-promo-input"
+                  />
+                  <button
+                    type="button"
+                    className="button button-ghost button-small"
+                    disabled={!promoCode.trim()}
+                    onClick={() => void handleValidatePromo()}
+                    data-testid="p29-store-promo-apply-btn"
+                  >
+                    <Tag size={13} aria-hidden="true" />
+                    <span>OK</span>
+                  </button>
+                </div>
+                {promoPreview && (
+                  <p
+                    className="field-hint"
+                    style={{ margin: 0, color: "#9fe0b9" }}
+                    data-testid="p29-store-promo-preview"
+                  >
+                    {t("p29StorePromoAppliedPrefix")} <strong>{promoPreview.code}</strong> (−
+                    {minorMoney(promoPreview.discountMinor, locale)} →{" "}
+                    {minorMoney(promoPreview.finalMinor, locale)})
+                  </p>
+                )}
+                {promoError && (
+                  <p className="field-hint" style={{ margin: 0, color: "#f29b91" }}>
+                    {promoError}
+                  </p>
+                )}
+              </div>
             )}
             {data.products.map((item) => (
               <article
@@ -486,7 +596,11 @@ export function CreatorBentoStoreAndSupport({
                       </p>
                     )}
                   </div>
-                  <span className="p28-price-pill">{minorMoney(item.priceMinor, locale)}</span>
+                  <span className="p28-price-pill">
+                    {promoPreview && promoPreview.productId === item.id
+                      ? minorMoney(promoPreview.finalMinor, locale)
+                      : minorMoney(item.priceMinor, locale)}
+                  </span>
                 </div>
 
                 {item.viewerOrderId ? (

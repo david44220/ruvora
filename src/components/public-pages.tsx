@@ -44,6 +44,7 @@ import { PartnershipAvailabilityPill } from "./pass18-clarity-crypto";
 import { EnrichedLegalDocumentPage } from "./pass21-security-trust-ux";
 import { PublicEventPrizeSimulatorCard, SequentialEntityNav } from "./pass23-security-pol-ux";
 import { CreatorBentoStoreAndSupport, PublicAmbientStage } from "./pass28-public-bento-ux";
+import { CreatorProBadge } from "./pass29-pricing-and-public-ux";
 import {
   classifyEventLifecycle,
   filterEventsByLifecycle,
@@ -116,6 +117,9 @@ export interface PublicProfileData {
     xp: number;
     streakWeeks?: number;
     badges?: { code: string; labelKey: MessageKey }[];
+    creatorPro?: boolean;
+    mediaKitTheme?: string;
+    hideRuvoraFooter?: boolean;
   };
   events: RuvoraEvent[];
 }
@@ -241,6 +245,7 @@ export function PublicProfile({
               <p className="handle">@{p.handle}</p>
               <p className="profile-bio">{p.bio}</p>
               <div className="profile-badge-row">
+                {p.creatorPro && <CreatorProBadge />}
                 <span className="tag">{p.category}</span>
                 {p.city && <span className="tag">{p.city}</span>}
                 <span className="tag">
@@ -637,9 +642,11 @@ export function PublicProfile({
               )}
               <p className="profile-disclaimer">{t("noGuarantee")}</p>
               {p.isDemo && <p className="profile-disclaimer">{t("profileDemo")}</p>}
-              <div className="profile-powered">
-                <Brand />
-              </div>
+              {!p.hideRuvoraFooter && (
+                <div className="profile-powered">
+                  <Brand />
+                </div>
+              )}
             </div>
           </article>
           <TrackedShare
@@ -883,229 +890,283 @@ export function EventPage({
   }
   const e = result.data?.event;
   return (
-    <>
-      <PublicNav />
-      <main className="public-page event-detail-page" id="main">
-        <section className="wrap events-page">
-          {result.loading ? (
-            <Loading />
-          ) : result.error ? (
-            <>
-              <Notice error message={t("unavailable")} />
-              <ButtonLink href="/events">{t("eventLink")}</ButtonLink>
-            </>
-          ) : (
-            e && (
+    <div className="p28-public-glass-shell p29-public-glass-page">
+      <PublicAmbientStage variant="eventBanner" />
+      <div className="p28-public-glass-content">
+        <PublicNav />
+        <main className="public-page event-detail-page" id="main">
+          <section className="wrap events-page">
+            {result.loading ? (
+              <Loading />
+            ) : result.error ? (
               <>
-                <div className="event-detail-hero">
-                  <Image src="/assets/events/ruvora-event.webp" alt="" fill priority sizes="90vw" />
-                  <div>
-                    <span className="pill">
-                      <Trophy size={14} />
-                      {t("eventTag")}
-                    </span>
-                    <h1>{e.localizedContent?.[locale]?.title || e.title}</h1>
-                    <p>{e.localizedContent?.[locale]?.description || e.description}</p>
-                    {e.sponsor && (
-                      <span className="event-sponsor">
-                        {t("p2Sponsor")} {e.sponsor}
-                      </span>
-                    )}
-                    <div className="form-actions no-print" style={{ marginTop: 14 }}>
-                      <button
-                        className="button"
-                        onClick={join}
-                        disabled={action.busy || result.data?.joined || e.state !== "ACTIVE"}
-                      >
-                        {t(action.busy ? "working" : result.data?.joined ? "joined" : "joinEvent")}
-                        <ArrowUpRight size={16} />
-                      </button>
-                      <a
-                        href={`/api/events/${encodeURIComponent(e.slug)}/event-kit-zip?lang=${locale}`}
-                        className="button button-secondary"
-                        title={t("p19EventKitZipHint")}
-                        download
-                        data-testid="public-event-kit-zip-btn"
-                      >
-                        <Package size={15} aria-hidden="true" />
-                        {t("p19EventKitZipBtn")}
-                      </a>
-                      {e.settlement && (
-                        <a
-                          href={`/api/events/${encodeURIComponent(e.slug)}/settlement-proof`}
-                          className="button button-secondary"
-                          title={t("p19EventSettlementProofHint")}
-                          download
-                          data-testid="public-event-settlement-proof-btn"
-                        >
-                          <ShieldCheck size={15} aria-hidden="true" />
-                          {t("p19EventSettlementProofBtn")}
-                        </a>
-                      )}
-                      <button
-                        type="button"
-                        className="button button-secondary"
-                        onClick={() => window.print()}
-                        data-testid="public-event-print-btn"
-                      >
-                        <Printer size={15} aria-hidden="true" />
-                        {t("p19EventPrintBtn")}
-                      </button>
-                    </div>
-                    {action.notice && <Notice message={action.notice} error={action.failed} />}
-                  </div>
-                </div>
-                {e.isDemo && <p className="profile-disclaimer">{t("development")}</p>}
-                <EventCountdownBar slug={e.slug} startAt={e.startAt} endAt={e.endAt} />
-                {(e.configuration?.milestones?.length || result.data?.personal) && (
-                  <EventMilestoneProgressCard
-                    points={result.data?.personal?.points || 0}
-                    milestones={
-                      e.configuration?.milestones && e.configuration.milestones.length > 0
-                        ? e.configuration.milestones
-                        : [
-                            { points: 20, title: { en: "Starter", fr: "Départ" } },
-                            { points: 60, title: { en: "Momentum", fr: "Élan" } },
-                            { points: 150, title: { en: "Champion", fr: "Champion" } },
-                          ]
-                    }
-                  />
-                )}
-                <TrackedShare
-                  surface="EVENT"
-                  targetId={e.id}
-                  entryUrl={entryUrl}
-                  cardUrl={"/share-card/event/" + e.slug}
-                />
-                {result.data && result.data.leaderboard.length > 0 && (
-                  <EventTop3Podium leaderboard={result.data.leaderboard} />
-                )}
-                <div className="event-detail-stats">
-                  <div>
-                    <small>{t("p2PrizePool")}</small>
-                    <strong>{minorMoney(e.fundedMinor ?? "0", locale)}</strong>
-                  </div>
-                  <div>
-                    <small>{t("p2YourRank")}</small>
-                    <strong>{result.data?.personal?.rank ?? "—"}</strong>
-                  </div>
-                  <div>
-                    <small>{t("p2YourPrize")}</small>
-                    <strong>{minorMoney(result.data?.personalPrizeMinor ?? "0", locale)}</strong>
-                  </div>
-                  <div>
-                    <small>{t("participantsCount")}</small>
-                    <strong>{e.participantCount || 0}</strong>
-                  </div>
-                  <div>
-                    <small>{t("ends")}</small>
-                    <strong>{new Date(e.endAt).toLocaleDateString(locale)}</strong>
-                  </div>
-                  <div>
-                    <small>{t("eventPoints")}</small>
-                    <strong>{result.data?.personal?.points || 0}</strong>
-                  </div>
-                </div>
-                <div className="event-detail-body">
-                  <section className="panel">
-                    <div className="panel-header">
-                      <h3>{t(e.settlement ? "p2FrozenRanking" : "leaderboard")}</h3>
-                      <Users size={19} />
-                    </div>
-                    {!result.data?.leaderboard.length ? (
-                      <Empty>{t("noRanking")}</Empty>
-                    ) : (
-                      <div className="table-scroll">
-                        <table>
-                          <thead>
-                            <tr>
-                              <th>#</th>
-                              <th>{t("participants")}</th>
-                              <th>{t("eventPoints")}</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {result.data.leaderboard.map((row) => (
-                              <tr key={row.userId}>
-                                <td>{row.rank}</td>
-                                <td>
-                                  <Link href={`/@${row.handle}`}>
-                                    <strong>{row.displayName}</strong>
-                                    <small>@{row.handle}</small>
-                                  </Link>
-                                </td>
-                                <td className="number">{row.points.toLocaleString(locale)}</td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    )}
-                  </section>
-                  <section className="panel">
-                    <h3>{t("rules")}</h3>
-                    <p>
-                      {e.localizedContent?.[locale]?.rules ||
-                        (typeof e.rules === "string"
-                          ? e.rules
-                          : e.rules?.[locale] || e.rules?.en || t("eventRuleText"))}
-                    </p>
-                    <p className="field-hint">
-                      {t("p2RulesVersion")}: {e.configVersion}
-                    </p>
-                    <p>
-                      {t(
-                        BigInt(e.prizeBudgetMinor ?? "0") > 0n ? "p2FundedPrizeNote" : "p2NoPrize",
-                      )}
-                    </p>
-                    {e.configuration?.milestones?.map((m) => (
-                      <div className="event-milestone" key={m.points}>
-                        <Sparkles size={17} />
-                        <span>{m.title[locale]}</span>
-                        <strong>
-                          {m.points} {t("eventPoints")}
-                        </strong>
-                      </div>
-                    ))}
-                    {e.configuration?.rewardTiers?.map((tier) => (
-                      <div className="event-milestone" key={tier.fromRank}>
-                        <span>
-                          #{tier.fromRank}
-                          {tier.toRank > tier.fromRank ? "–" + tier.toRank : ""}
-                        </span>
-                        <strong>{(tier.shareBps / 100).toLocaleString(locale)}%</strong>
-                      </div>
-                    ))}
-                    {e.settlement && <p className="field-hint">{t("p2SettlementNote")}</p>}
-                    <div className="form-actions">
-                      <ButtonLink href="/app/opportunities" secondary small>
-                        {t("opportunities")}
-                      </ButtonLink>
-                    </div>
-                  </section>
-                </div>
-                {adjacent && (
-                  <SequentialEntityNav
-                    kind="event"
-                    prev={
-                      adjacent.prev
-                        ? { href: `/events/${adjacent.prev.slug}`, title: adjacent.prev.title }
-                        : null
-                    }
-                    next={
-                      adjacent.next
-                        ? { href: `/events/${adjacent.next.slug}`, title: adjacent.next.title }
-                        : null
-                    }
-                  />
-                )}
+                <Notice error message={t("unavailable")} />
+                <ButtonLink href="/events">{t("eventLink")}</ButtonLink>
               </>
-            )
-          )}
-        </section>
-      </main>
-      <Footer />
-    </>
+            ) : (
+              e && (
+                <>
+                  <div className="event-detail-hero">
+                    <Image
+                      src="/assets/events/ruvora-event.webp"
+                      alt=""
+                      fill
+                      priority
+                      sizes="90vw"
+                    />
+                    <div>
+                      <span className="pill">
+                        <Trophy size={14} />
+                        {t("eventTag")}
+                      </span>
+                      <h1>{e.localizedContent?.[locale]?.title || e.title}</h1>
+                      <p>{e.localizedContent?.[locale]?.description || e.description}</p>
+                      {e.sponsor && (
+                        <span className="event-sponsor">
+                          {t("p2Sponsor")} {e.sponsor}
+                        </span>
+                      )}
+                      <div className="form-actions no-print" style={{ marginTop: 14 }}>
+                        <button
+                          className="button"
+                          onClick={join}
+                          disabled={action.busy || result.data?.joined || e.state !== "ACTIVE"}
+                        >
+                          {t(
+                            action.busy ? "working" : result.data?.joined ? "joined" : "joinEvent",
+                          )}
+                          <ArrowUpRight size={16} />
+                        </button>
+                        <a
+                          href={`/api/events/${encodeURIComponent(e.slug)}/event-kit-zip?lang=${locale}`}
+                          className="button button-secondary"
+                          title={t("p19EventKitZipHint")}
+                          download
+                          data-testid="public-event-kit-zip-btn"
+                        >
+                          <Package size={15} aria-hidden="true" />
+                          {t("p19EventKitZipBtn")}
+                        </a>
+                        {e.settlement && (
+                          <a
+                            href={`/api/events/${encodeURIComponent(e.slug)}/settlement-proof`}
+                            className="button button-secondary"
+                            title={t("p19EventSettlementProofHint")}
+                            download
+                            data-testid="public-event-settlement-proof-btn"
+                          >
+                            <ShieldCheck size={15} aria-hidden="true" />
+                            {t("p19EventSettlementProofBtn")}
+                          </a>
+                        )}
+                        <button
+                          type="button"
+                          className="button button-secondary"
+                          onClick={() => window.print()}
+                          data-testid="public-event-print-btn"
+                        >
+                          <Printer size={15} aria-hidden="true" />
+                          {t("p19EventPrintBtn")}
+                        </button>
+                      </div>
+                      {action.notice && <Notice message={action.notice} error={action.failed} />}
+                    </div>
+                  </div>
+                  {e.isDemo && <p className="profile-disclaimer">{t("development")}</p>}
+                  {e.coHosts && e.coHosts.length > 0 && (
+                    <section
+                      className="panel"
+                      style={{ marginBottom: 16 }}
+                      data-testid="event-official-cohosts"
+                    >
+                      <div
+                        style={{
+                          display: "flex",
+                          flexWrap: "wrap",
+                          alignItems: "center",
+                          gap: 10,
+                        }}
+                      >
+                        <strong style={{ fontSize: "0.86rem" }}>
+                          {t("p29CoHostPublicSectionTitle")}:
+                        </strong>
+                        <div className="p29-cohost-strip">
+                          {e.coHosts.map((ch) =>
+                            ch.handle ? (
+                              <Link
+                                key={ch.id}
+                                href={`/@${encodeURIComponent(ch.handle)}`}
+                                className="p29-cohost-chip"
+                                data-testid={`event-cohost-chip-${ch.handle}`}
+                              >
+                                <BadgeCheck size={13} aria-hidden="true" />
+                                <span>{ch.displayName}</span>
+                                <small style={{ opacity: 0.72 }}>@{ch.handle}</small>
+                              </Link>
+                            ) : (
+                              <span key={ch.id} className="p29-cohost-chip">
+                                <BadgeCheck size={13} aria-hidden="true" />
+                                <span>{ch.displayName}</span>
+                              </span>
+                            ),
+                          )}
+                        </div>
+                      </div>
+                    </section>
+                  )}
+                  <EventCountdownBar slug={e.slug} startAt={e.startAt} endAt={e.endAt} />
+                  {(e.configuration?.milestones?.length || result.data?.personal) && (
+                    <EventMilestoneProgressCard
+                      points={result.data?.personal?.points || 0}
+                      milestones={
+                        e.configuration?.milestones && e.configuration.milestones.length > 0
+                          ? e.configuration.milestones
+                          : [
+                              { points: 20, title: { en: "Starter", fr: "Départ" } },
+                              { points: 60, title: { en: "Momentum", fr: "Élan" } },
+                              { points: 150, title: { en: "Champion", fr: "Champion" } },
+                            ]
+                      }
+                    />
+                  )}
+                  <TrackedShare
+                    surface="EVENT"
+                    targetId={e.id}
+                    entryUrl={entryUrl}
+                    cardUrl={"/share-card/event/" + e.slug}
+                  />
+                  {result.data && result.data.leaderboard.length > 0 && (
+                    <EventTop3Podium leaderboard={result.data.leaderboard} />
+                  )}
+                  <div className="event-detail-stats">
+                    <div>
+                      <small>{t("p2PrizePool")}</small>
+                      <strong>{minorMoney(e.fundedMinor ?? "0", locale)}</strong>
+                    </div>
+                    <div>
+                      <small>{t("p2YourRank")}</small>
+                      <strong>{result.data?.personal?.rank ?? "—"}</strong>
+                    </div>
+                    <div>
+                      <small>{t("p2YourPrize")}</small>
+                      <strong>{minorMoney(result.data?.personalPrizeMinor ?? "0", locale)}</strong>
+                    </div>
+                    <div>
+                      <small>{t("participantsCount")}</small>
+                      <strong>{e.participantCount || 0}</strong>
+                    </div>
+                    <div>
+                      <small>{t("ends")}</small>
+                      <strong>{new Date(e.endAt).toLocaleDateString(locale)}</strong>
+                    </div>
+                    <div>
+                      <small>{t("eventPoints")}</small>
+                      <strong>{result.data?.personal?.points || 0}</strong>
+                    </div>
+                  </div>
+                  <div className="event-detail-body">
+                    <section className="panel">
+                      <div className="panel-header">
+                        <h3>{t(e.settlement ? "p2FrozenRanking" : "leaderboard")}</h3>
+                        <Users size={19} />
+                      </div>
+                      {!result.data?.leaderboard.length ? (
+                        <Empty>{t("noRanking")}</Empty>
+                      ) : (
+                        <div className="table-scroll">
+                          <table>
+                            <thead>
+                              <tr>
+                                <th>#</th>
+                                <th>{t("participants")}</th>
+                                <th>{t("eventPoints")}</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {result.data.leaderboard.map((row) => (
+                                <tr key={row.userId}>
+                                  <td>{row.rank}</td>
+                                  <td>
+                                    <Link href={`/@${row.handle}`}>
+                                      <strong>{row.displayName}</strong>
+                                      <small>@{row.handle}</small>
+                                    </Link>
+                                  </td>
+                                  <td className="number">{row.points.toLocaleString(locale)}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </section>
+                    <section className="panel">
+                      <h3>{t("rules")}</h3>
+                      <p>
+                        {e.localizedContent?.[locale]?.rules ||
+                          (typeof e.rules === "string"
+                            ? e.rules
+                            : e.rules?.[locale] || e.rules?.en || t("eventRuleText"))}
+                      </p>
+                      <p className="field-hint">
+                        {t("p2RulesVersion")}: {e.configVersion}
+                      </p>
+                      <p>
+                        {t(
+                          BigInt(e.prizeBudgetMinor ?? "0") > 0n
+                            ? "p2FundedPrizeNote"
+                            : "p2NoPrize",
+                        )}
+                      </p>
+                      {e.configuration?.milestones?.map((m) => (
+                        <div className="event-milestone" key={m.points}>
+                          <Sparkles size={17} />
+                          <span>{m.title[locale]}</span>
+                          <strong>
+                            {m.points} {t("eventPoints")}
+                          </strong>
+                        </div>
+                      ))}
+                      {e.configuration?.rewardTiers?.map((tier) => (
+                        <div className="event-milestone" key={tier.fromRank}>
+                          <span>
+                            #{tier.fromRank}
+                            {tier.toRank > tier.fromRank ? "–" + tier.toRank : ""}
+                          </span>
+                          <strong>{(tier.shareBps / 100).toLocaleString(locale)}%</strong>
+                        </div>
+                      ))}
+                      {e.settlement && <p className="field-hint">{t("p2SettlementNote")}</p>}
+                      <div className="form-actions">
+                        <ButtonLink href="/app/opportunities" secondary small>
+                          {t("opportunities")}
+                        </ButtonLink>
+                      </div>
+                    </section>
+                  </div>
+                  {adjacent && (
+                    <SequentialEntityNav
+                      kind="event"
+                      prev={
+                        adjacent.prev
+                          ? { href: `/events/${adjacent.prev.slug}`, title: adjacent.prev.title }
+                          : null
+                      }
+                      next={
+                        adjacent.next
+                          ? { href: `/events/${adjacent.next.slug}`, title: adjacent.next.title }
+                          : null
+                      }
+                    />
+                  )}
+                </>
+              )
+            )}
+          </section>
+        </main>
+        <Footer />
+      </div>
+    </div>
   );
 }
 export function LegalPage({ kind }: { kind: "privacy" | "terms" }) {

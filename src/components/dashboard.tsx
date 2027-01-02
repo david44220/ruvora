@@ -37,6 +37,7 @@ import {
   EyeOff,
   Download,
   ShieldCheck,
+  Crown,
 } from "lucide-react";
 import { useLocale } from "@/i18n/provider";
 import { type MessageKey } from "@/i18n/messages";
@@ -117,6 +118,7 @@ import {
 import { UserAlertRulesPanel } from "./pass27-alerts-notes-ux";
 import { useWorkspaceLens, WorkspaceLensSelector } from "./pass28-public-bento-ux";
 import { PersonalDigestScheduleCard } from "./pass28-monetization-ops-ux";
+import { VerifiedBrandSeal } from "./pass29-pricing-and-public-ux";
 
 const CreatorInquiriesTab = dynamic(
   () => import("./creator/CreatorInquiriesTab").then((m) => m.CreatorInquiriesTab),
@@ -560,13 +562,40 @@ function OverviewScreen({ data, reload }: { data: Dashboard; reload: () => Promi
     }
   }
 
+  const planSummary = data.activePlanSummary;
+  const hasProCreator = planSummary?.creatorPlan === "CREATOR_PRO";
+  const hasPaidWorkspace =
+    planSummary?.workspacePlan === "PRO" || planSummary?.workspacePlan === "AGENCY";
+  const planPillHref =
+    data.user.roles.includes("ADVERTISER") && !hasProCreator
+      ? "/app/advertiser?tab=ops"
+      : data.user.roles.includes("CREATOR")
+        ? "/app/creator?tab=monetization"
+        : "/pricing";
+  const planPillLabel = hasProCreator
+    ? t("p29CockpitPlanPillPro")
+    : hasPaidWorkspace
+      ? `SaaS ${planSummary?.workspacePlan}`
+      : t("p29CockpitPlanPillFree");
+
   return (
     <>
       <PageTitle
         title={`${t("greeting")} ${data.user.displayName.split(" ")[0]}.`}
         description={t("dashboardIntro")}
       >
-        <CockpitViewModeSwitch />
+        <div style={{ display: "inline-flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+          <Link
+            href={planPillHref}
+            className="p29-cockpit-plan-pill"
+            data-testid="cockpit-plan-status-pill"
+          >
+            <Crown size={13} aria-hidden="true" />
+            <span>{planPillLabel}</span>
+          </Link>
+          {planSummary?.verifiedBrand && <VerifiedBrandSeal compact />}
+          <CockpitViewModeSwitch />
+        </div>
       </PageTitle>
       <Stats data={data} />
       <CockpitAccountHealthStrip health={data.cockpit?.healthStrip} />

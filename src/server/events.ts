@@ -800,6 +800,21 @@ export async function getEvent(slug: string, user?: User | null) {
         orderBy: { joinedAt: "asc" },
       },
       settlements: { where: { state: "FINALIZED" }, take: 1 },
+      coHosts: {
+        where: { status: "ACCEPTED" },
+        orderBy: { respondedAt: "asc" },
+        include: {
+          creator: {
+            select: {
+              id: true,
+              handle: true,
+              displayName: true,
+              audienceStatus: true,
+              avatarStorageKey: true,
+            },
+          },
+        },
+      },
     },
   });
   assert(
@@ -849,6 +864,13 @@ export async function getEvent(slug: string, user?: User | null) {
     event: {
       ...publicEvent(event),
       campaigns: event.campaigns,
+      coHosts: event.coHosts.map((c) => ({
+        id: c.id,
+        role: c.role,
+        handle: c.creator.handle,
+        displayName: c.creator.displayName,
+        audienceStatus: c.creator.audienceStatus,
+      })),
       participantCount: event.memberships.length,
       fundedMinor: await balance(db, `event:${event.id}:prize`),
       settlement: final

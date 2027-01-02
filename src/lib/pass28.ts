@@ -75,6 +75,7 @@ export function getBillingPeriodBounds(now: Date = new Date()): {
 export const updateWorkspaceSubscriptionSchema = z
   .object({
     planCode: z.enum(SAAS_PLAN_CODES),
+    billingCycle: z.enum(["MONTHLY", "ANNUAL"]).optional().default("MONTHLY"),
     brandLabel: z.string().trim().max(60).optional().default(""),
     brandAccentHex: z
       .string()
@@ -82,6 +83,11 @@ export const updateWorkspaceSubscriptionSchema = z
       .refine((v) => v === "" || /^#[0-9a-fA-F]{6}$/.test(v), "Must be a valid #RRGGBB hex color")
       .optional()
       .default(""),
+    whiteLabelTheme: z
+      .enum(["obsidian_gold", "ivory_gallery", "nocturne_bronze"])
+      .optional()
+      .default("obsidian_gold"),
+    hideRuvoraFooter: z.boolean().optional().default(false),
   })
   .strict();
 
@@ -223,6 +229,7 @@ export const purchaseStoreProductSchema = z
   .object({
     paymentSource: z.enum(COMMERCE_PAYMENT_SOURCES).default("USER_WALLET"),
     buyerNote: z.string().trim().max(280).optional().default(""),
+    promoCode: z.string().trim().max(32).optional().default(""),
   })
   .strict();
 
@@ -583,10 +590,14 @@ export function evaluateUgcDeliverablePrecheck(input: {
 export const REVENUE_ORIGIN_KINDS = [
   "ACTIVITY_VALIDATION",
   "SAAS_SUBSCRIPTION_FEE",
+  "CREATOR_PRO_SUBSCRIPTION_FEE",
   "FEATURED_PLACEMENT_FEE",
+  "CREATOR_SPOTLIGHT_FEE",
   "CREATOR_STORE_SALE",
   "CREATOR_SUPPORT_TIP",
+  "DEAL_ESCROW_FEE",
   "PRIORITY_REVIEW_FEE",
+  "KYB_VERIFICATION_FEE",
 ] as const;
 export type RevenueOriginKind = (typeof REVENUE_ORIGIN_KINDS)[number];
 

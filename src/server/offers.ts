@@ -80,6 +80,7 @@ export interface PublicCampaignOffer {
   budgetRemainingPct: number;
   activePromotersCount: number;
   advertiserName: string;
+  verifiedBrand?: boolean;
   endAt: string;
   isDemo: boolean;
   policy: {
@@ -101,7 +102,14 @@ export async function getPublicCampaignOffer(campaignId: string): Promise<Public
     db.campaign.findUnique({
       where: { id: campaignId },
       include: {
-        advertiser: { select: { displayName: true, suspended: true, economicHold: true } },
+        advertiser: {
+          select: {
+            displayName: true,
+            suspended: true,
+            economicHold: true,
+            workspaceVerifiedBadge: { select: { status: true, expiresAt: true } },
+          },
+        },
       },
     }),
     activeRules(db),
@@ -142,6 +150,10 @@ export async function getPublicCampaignOffer(campaignId: string): Promise<Public
       ? Math.max(0, Math.min(100, Number((remaining * 100n) / campaign.budgetMinor)))
       : 0;
   const rate = rules.config.reward.rates[campaign.objective];
+  const badge = campaign.advertiser.workspaceVerifiedBadge;
+  const verifiedBrand = Boolean(
+    badge && badge.status === "APPROVED" && badge.expiresAt && badge.expiresAt > now,
+  );
 
   return {
     id: campaign.id,
@@ -163,6 +175,7 @@ export async function getPublicCampaignOffer(campaignId: string): Promise<Public
     budgetRemainingPct: pct,
     activePromotersCount: promoters.length,
     advertiserName: campaign.advertiser.displayName,
+    verifiedBrand,
     endAt: campaign.endAt.toISOString(),
     isDemo: campaign.isDemo,
     policy: {

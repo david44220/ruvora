@@ -37,6 +37,7 @@ import { IndicativeCurrencySelector } from "./pass22-security-merkle-ux";
 import { FloatingBackToTopButton } from "./pass24-clarity-chrome";
 import { FilterResetChip } from "./pass25-clarity-ux";
 import { PublicAmbientStage } from "./pass28-public-bento-ux";
+import { VerifiedBrandSeal } from "./pass29-pricing-and-public-ux";
 import { formatIndicativeCurrencyFromEurMinor, type DisplayCurrencyCode } from "@/lib/pass22";
 import { useToast } from "./toast";
 
@@ -587,6 +588,7 @@ export function ExploreMarketplace({
                                     <span>{t("p28FeaturedBadge")}</span>
                                   </span>
                                 )}
+                                {camp.verifiedBrand && <VerifiedBrandSeal compact />}
                                 <span className="tag">
                                   <Check size={12} />
                                   {t("verified")}

@@ -37,6 +37,9 @@ export default async function CreatorsDirectoryPage({
     verified?: string | string[];
     openToBrands?: string | string[];
     hasRateCard?: string | string[];
+    pro?: string | string[];
+    store?: string | string[];
+    sponsored?: string | string[];
     sort?: string | string[];
   }>;
 }) {
@@ -52,6 +55,9 @@ export default async function CreatorsDirectoryPage({
     verified: str(sp.verified),
     openToBrands: str(sp.openToBrands),
     hasRateCard: str(sp.hasRateCard),
+    pro: str(sp.pro),
+    store: str(sp.store),
+    sponsored: str(sp.sponsored),
     sort: str(sp.sort),
   };
   let initial: Awaited<ReturnType<typeof getPublicCreatorsDirectory>> = {
@@ -98,6 +104,9 @@ export default async function CreatorsDirectoryPage({
           verified: rawFilters.verified === "1" || rawFilters.verified === "true",
           openToBrands: rawFilters.openToBrands === "1" || rawFilters.openToBrands === "true",
           hasRateCard: rawFilters.hasRateCard === "1" || rawFilters.hasRateCard === "true",
+          pro: rawFilters.pro === "1" || rawFilters.pro === "true",
+          store: rawFilters.store === "1" || rawFilters.store === "true",
+          sponsored: rawFilters.sponsored === "1" || rawFilters.sponsored === "true",
           sort: sortVal,
         }}
       />

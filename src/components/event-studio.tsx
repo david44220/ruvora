@@ -25,6 +25,7 @@ import { EventPrizeSimulatorCard } from "./pass13-wallet-events";
 import { EventStandalonePrizeSimulator } from "./pass15-workspace";
 import { EventPreflightReadinessCard } from "./pass26-security-features-ux";
 import { PriorityReviewAction } from "./pass28-monetization-ops-ux";
+import { EventCoHostManagerPanel } from "./pass29-monetization-escrow-ux";
 export interface ManagedEvent extends RuvoraEvent {
   ownerId: string | null;
   sponsorId: string | null;
@@ -578,6 +579,9 @@ function ManagedEventCard({ event, reload }: { event: ManagedEvent; reload: () =
               {t("p15EventLeaderboardCsv")}
             </a>
           </div>
+          {!["CANCELLED", "SETTLED"].includes(event.state) && (
+            <EventCoHostManagerPanel eventSlug={event.slug} />
+          )}
         </>
       )}
       {action.notice && <Notice message={action.notice} error={action.failed} />}

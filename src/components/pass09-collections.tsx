@@ -34,6 +34,7 @@ import { buildDuplicatedPackDraft, movePickedCampaignOrder } from "@/lib/pass18"
 import type { PublicCollectionData } from "@/server/collections";
 import { AvatarBadge, Empty, Eyebrow, Footer, Notice, Orb, PublicNav } from "./ui";
 import { ShareQrModalButton } from "./pass12-visibility";
+import { PublicAmbientStage } from "./pass28-public-bento-ux";
 import { useToast } from "./toast";
 
 export interface CreatorCollectionSummary {
@@ -222,186 +223,192 @@ export function PublicCollectionView({
   const c = data.creator;
 
   return (
-    <>
-      <PublicNav />
-      <main id="main" className="public-page collection-public-page">
-        <div className="public-profile-shell">
-          <Orb
-            className="public-profile-backdrop"
-            size={760}
-            loading="eager"
-            sizes="(max-width: 760px) 680px, 860px"
-          />
-          <article
-            className="public-profile public-collection-page"
-            data-theme={data.collection.theme}
-          >
-            <div className="public-profile-cover">
-              <Orb size={300} priority sizes="(max-width: 760px) 320px, 360px" />
-              <span className="tag">
-                <Layers3 size={12} />
-                {t("p9CollectionPublicEyebrow")}
-              </span>
-            </div>
-            <div className="public-profile-content">
-              <div className="profile-badge-row" style={{ marginBottom: 12 }}>
-                <Link href={`/@${c.handle}`} className="text-link">
-                  <ArrowLeft size={14} />
-                  {t("p9CollectionBackProfile")}
-                </Link>
-                <button
-                  type="button"
-                  className="button button-small button-secondary"
-                  onClick={() => void sharePack()}
-                >
-                  <Share2 size={14} />
-                  {t("p9CollectionShareNative")}
-                </button>
-                <ShareQrModalButton
-                  path={`/c/${c.handle}/${data.collection.slug}`}
-                  title={data.collection.title}
-                  compact
-                />
-                <button
-                  type="button"
-                  className="button button-small button-secondary no-print"
-                  onClick={() => window.print()}
-                  data-testid="public-pack-print-btn"
-                >
-                  <Printer size={14} aria-hidden="true" />
-                  {t("p19PackPrintBtn")}
-                </button>
-              </div>
-              {sharedMsg && <Notice message={sharedMsg} />}
-
-              <h1>{data.collection.title}</h1>
-              {data.collection.description && (
-                <p className="profile-bio">{data.collection.description}</p>
-              )}
-
-              <div className="profile-badge-row">
-                <span className="tag tag-with-avatar">
-                  <AvatarBadge avatarUrl={c.avatarUrl} name={c.displayName} size={22} />
-                  {t("p9CollectionPublicBy")} <strong>{c.displayName}</strong> (@{c.handle})
-                </span>
+    <div className="p28-public-glass-shell p29-public-glass-page">
+      <PublicAmbientStage variant="heroCard" />
+      <div className="p28-public-glass-content">
+        <PublicNav />
+        <main id="main" className="public-page collection-public-page">
+          <div className="public-profile-shell">
+            <Orb
+              className="public-profile-backdrop"
+              size={760}
+              loading="eager"
+              sizes="(max-width: 760px) 680px, 860px"
+            />
+            <article
+              className="public-profile public-collection-page"
+              data-theme={data.collection.theme}
+            >
+              <div className="public-profile-cover">
+                <Orb size={300} priority sizes="(max-width: 760px) 320px, 360px" />
                 <span className="tag">
-                  {data.items.length} {t("p9CollectionOffersCount")}
+                  <Layers3 size={12} />
+                  {t("p9CollectionPublicEyebrow")}
                 </span>
-                {c.audienceStatus === "VERIFIED" && (
-                  <span className="tag tag-verified">
-                    <BadgeCheck size={13} />
-                    {t("p4AudienceVerifiedBadge")}
-                  </span>
-                )}
-                {c.streakWeeks > 0 && (
-                  <span className="tag tag-verified">
-                    <Flame size={13} />
-                    {c.streakWeeks} {t("p8StreakWeekUnit")}
-                  </span>
-                )}
               </div>
-
-              {c.badges.length > 0 && (
-                <div className="profile-badge-row">
-                  {c.badges.slice(0, 4).map((b) => (
-                    <span key={b.code} className="tag">
-                      <Award size={12} />
-                      {t(b.labelKey as MessageKey)}
-                    </span>
-                  ))}
-                </div>
-              )}
-
-              {data.development && (
-                <div className="dev-banner" style={{ margin: "14px auto" }}>
-                  <FlaskConical size={14} />
-                  {t("development")}
-                </div>
-              )}
-
-              <div className="featured-opportunities" style={{ marginTop: 22 }}>
-                {data.items.length === 0 ? (
-                  <Empty>{t("p9CollectionNoActiveOffers")}</Empty>
-                ) : (
-                  data.items.map((item) => (
-                    <article key={item.id} className="profile-opportunity">
-                      <div className="profile-badge-row">
-                        <span className="tag">{t("p6PublicPartnerTag")}</span>
-                        <span className="tag">
-                          {t(("objective" + item.objective) as MessageKey)}
-                        </span>
-                        <span className="tag">{item.budgetRemainingPct}%</span>
-                      </div>
-                      <h3>{item.name}</h3>
-                      {item.creatorNote ? (
-                        <p className="public-creator-note">
-                          <strong>{t("p6PublicCreatorNoteLabel")}:</strong> {item.creatorNote}
-                        </p>
-                      ) : (
-                        <p>{item.description || t("p2OpportunityIntro")}</p>
-                      )}
-                      {item.promoCode && (
-                        <button
-                          type="button"
-                          className="promo-inline-pill"
-                          onClick={() => {
-                            void navigator.clipboard.writeText(item.promoCode!);
-                            setCopiedCode(item.promoCode!);
-                          }}
-                        >
-                          <span>
-                            {t("p4PromoCodeLabel")}: <strong>{item.promoCode}</strong>
-                            {item.discountLabel ? ` (${item.discountLabel})` : ""}
-                          </span>
-                          <Copy size={13} />
-                          {copiedCode === item.promoCode && <small>{t("p4PromoCopied")}</small>}
-                        </button>
-                      )}
-                      <div className="form-actions" style={{ justifyContent: "center" }}>
-                        <Link href={item.url} className="button button-small">
-                          {t("p2ExploreOpportunity")}
-                          <ArrowUpRight size={15} />
-                        </Link>
-                        <Link href={item.offerUrl} className="button button-small button-secondary">
-                          {t("p8OfferViewDetails")}
-                        </Link>
-                      </div>
-                      {item.disclosureNote && <small>{item.disclosureNote}</small>}
-                    </article>
-                  ))
-                )}
-              </div>
-
-              {c.audienceCaptureEnabled && (
-                <div style={{ marginTop: 24, textAlign: "left" }}>
-                  <PublicAudienceCaptureCard
-                    handle={c.handle}
-                    prompt={c.audienceCapturePrompt}
-                    sourceSlug={`collection:${data.collection.slug}`}
-                  />
-                </div>
-              )}
-
-              {data.referralEntry && (
-                <div className="public-viral-cta" style={{ marginTop: 22 }}>
-                  <Eyebrow>{t("p2Referrals")}</Eyebrow>
-                  <h3>{t("p6PublicViralTitle")}</h3>
-                  <p className="panel-description">{t("p6PublicViralDesc")}</p>
-                  <Link href={data.referralEntry.url} className="button button-small">
-                    <Sparkles size={14} />
-                    {t("p6PublicViralCta")}
+              <div className="public-profile-content">
+                <div className="profile-badge-row" style={{ marginBottom: 12 }}>
+                  <Link href={`/@${c.handle}`} className="text-link">
+                    <ArrowLeft size={14} />
+                    {t("p9CollectionBackProfile")}
                   </Link>
-                  <p className="field-hint" style={{ marginTop: 8 }}>
-                    {t("heroDisclaimer")} · {locale.toUpperCase()}
-                  </p>
+                  <button
+                    type="button"
+                    className="button button-small button-secondary"
+                    onClick={() => void sharePack()}
+                  >
+                    <Share2 size={14} />
+                    {t("p9CollectionShareNative")}
+                  </button>
+                  <ShareQrModalButton
+                    path={`/c/${c.handle}/${data.collection.slug}`}
+                    title={data.collection.title}
+                    compact
+                  />
+                  <button
+                    type="button"
+                    className="button button-small button-secondary no-print"
+                    onClick={() => window.print()}
+                    data-testid="public-pack-print-btn"
+                  >
+                    <Printer size={14} aria-hidden="true" />
+                    {t("p19PackPrintBtn")}
+                  </button>
                 </div>
-              )}
-            </div>
-          </article>
-        </div>
-      </main>
-      <Footer />
-    </>
+                {sharedMsg && <Notice message={sharedMsg} />}
+
+                <h1>{data.collection.title}</h1>
+                {data.collection.description && (
+                  <p className="profile-bio">{data.collection.description}</p>
+                )}
+
+                <div className="profile-badge-row">
+                  <span className="tag tag-with-avatar">
+                    <AvatarBadge avatarUrl={c.avatarUrl} name={c.displayName} size={22} />
+                    {t("p9CollectionPublicBy")} <strong>{c.displayName}</strong> (@{c.handle})
+                  </span>
+                  <span className="tag">
+                    {data.items.length} {t("p9CollectionOffersCount")}
+                  </span>
+                  {c.audienceStatus === "VERIFIED" && (
+                    <span className="tag tag-verified">
+                      <BadgeCheck size={13} />
+                      {t("p4AudienceVerifiedBadge")}
+                    </span>
+                  )}
+                  {c.streakWeeks > 0 && (
+                    <span className="tag tag-verified">
+                      <Flame size={13} />
+                      {c.streakWeeks} {t("p8StreakWeekUnit")}
+                    </span>
+                  )}
+                </div>
+
+                {c.badges.length > 0 && (
+                  <div className="profile-badge-row">
+                    {c.badges.slice(0, 4).map((b) => (
+                      <span key={b.code} className="tag">
+                        <Award size={12} />
+                        {t(b.labelKey as MessageKey)}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                {data.development && (
+                  <div className="dev-banner" style={{ margin: "14px auto" }}>
+                    <FlaskConical size={14} />
+                    {t("development")}
+                  </div>
+                )}
+
+                <div className="featured-opportunities" style={{ marginTop: 22 }}>
+                  {data.items.length === 0 ? (
+                    <Empty>{t("p9CollectionNoActiveOffers")}</Empty>
+                  ) : (
+                    data.items.map((item) => (
+                      <article key={item.id} className="profile-opportunity">
+                        <div className="profile-badge-row">
+                          <span className="tag">{t("p6PublicPartnerTag")}</span>
+                          <span className="tag">
+                            {t(("objective" + item.objective) as MessageKey)}
+                          </span>
+                          <span className="tag">{item.budgetRemainingPct}%</span>
+                        </div>
+                        <h3>{item.name}</h3>
+                        {item.creatorNote ? (
+                          <p className="public-creator-note">
+                            <strong>{t("p6PublicCreatorNoteLabel")}:</strong> {item.creatorNote}
+                          </p>
+                        ) : (
+                          <p>{item.description || t("p2OpportunityIntro")}</p>
+                        )}
+                        {item.promoCode && (
+                          <button
+                            type="button"
+                            className="promo-inline-pill"
+                            onClick={() => {
+                              void navigator.clipboard.writeText(item.promoCode!);
+                              setCopiedCode(item.promoCode!);
+                            }}
+                          >
+                            <span>
+                              {t("p4PromoCodeLabel")}: <strong>{item.promoCode}</strong>
+                              {item.discountLabel ? ` (${item.discountLabel})` : ""}
+                            </span>
+                            <Copy size={13} />
+                            {copiedCode === item.promoCode && <small>{t("p4PromoCopied")}</small>}
+                          </button>
+                        )}
+                        <div className="form-actions" style={{ justifyContent: "center" }}>
+                          <Link href={item.url} className="button button-small">
+                            {t("p2ExploreOpportunity")}
+                            <ArrowUpRight size={15} />
+                          </Link>
+                          <Link
+                            href={item.offerUrl}
+                            className="button button-small button-secondary"
+                          >
+                            {t("p8OfferViewDetails")}
+                          </Link>
+                        </div>
+                        {item.disclosureNote && <small>{item.disclosureNote}</small>}
+                      </article>
+                    ))
+                  )}
+                </div>
+
+                {c.audienceCaptureEnabled && (
+                  <div style={{ marginTop: 24, textAlign: "left" }}>
+                    <PublicAudienceCaptureCard
+                      handle={c.handle}
+                      prompt={c.audienceCapturePrompt}
+                      sourceSlug={`collection:${data.collection.slug}`}
+                    />
+                  </div>
+                )}
+
+                {data.referralEntry && (
+                  <div className="public-viral-cta" style={{ marginTop: 22 }}>
+                    <Eyebrow>{t("p2Referrals")}</Eyebrow>
+                    <h3>{t("p6PublicViralTitle")}</h3>
+                    <p className="panel-description">{t("p6PublicViralDesc")}</p>
+                    <Link href={data.referralEntry.url} className="button button-small">
+                      <Sparkles size={14} />
+                      {t("p6PublicViralCta")}
+                    </Link>
+                    <p className="field-hint" style={{ marginTop: 8 }}>
+                      {t("heroDisclaimer")} · {locale.toUpperCase()}
+                    </p>
+                  </div>
+                )}
+              </div>
+            </article>
+          </div>
+        </main>
+        <Footer />
+      </div>
+    </div>
   );
 }
 

@@ -225,7 +225,10 @@ export interface PublicCampaignReportData {
   whiteLabel?: {
     brandLabel: string;
     brandAccentHex: string;
+    theme?: string;
+    hideRuvoraFooter?: boolean;
   } | null;
+  verifiedBrand?: boolean;
 }
 
 /**
@@ -268,6 +271,14 @@ export async function getPublicCampaignShareReport(
                   status: true,
                   brandLabel: true,
                   brandAccentHex: true,
+                  whiteLabelTheme: true,
+                  hideRuvoraFooter: true,
+                },
+              },
+              workspaceVerifiedBadge: {
+                select: {
+                  status: true,
+                  expiresAt: true,
                 },
               },
             },
@@ -395,12 +406,18 @@ export async function getPublicCampaignShareReport(
 
   const sub = report.campaign.advertiser.workspaceSubscription;
   const whiteLabel =
-    sub && sub.status === "ACTIVE" && sub.planCode === "AGENCY" && sub.brandLabel.trim()
+    sub && sub.status === "ACTIVE" && sub.planCode === "AGENCY"
       ? {
           brandLabel: sub.brandLabel.trim(),
           brandAccentHex: sub.brandAccentHex.trim(),
+          theme: sub.whiteLabelTheme || "obsidian_gold",
+          hideRuvoraFooter: Boolean(sub.hideRuvoraFooter),
         }
       : null;
+  const kyb = report.campaign.advertiser.workspaceVerifiedBadge;
+  const verifiedBrand = Boolean(
+    kyb && kyb.status === "APPROVED" && kyb.expiresAt && kyb.expiresAt > now,
+  );
 
   return {
     label: report.label || report.campaign.name,
@@ -429,5 +446,6 @@ export async function getPublicCampaignShareReport(
     topCreators,
     budget,
     whiteLabel,
+    verifiedBrand,
   };
 }

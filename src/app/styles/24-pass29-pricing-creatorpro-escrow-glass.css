@@ -1,0 +1,491 @@
+/* ============================================================================
+   Pass 29 — Public /pricing, Creator Pro, Deal Room Escrow V2, KYB Seal,
+   White-Label Luxury Theme Studio, Event Co-Hosts & Unified Smoked Glass
+   ============================================================================ */
+
+/* 1. Public /pricing Page (Obsidian Smoked Glass + BigInt ROI Calculator) */
+.p29-pricing-page {
+  position: relative;
+  min-height: 100vh;
+  overflow-x: clip;
+}
+
+.p29-pricing-main {
+  position: relative;
+  z-index: 2;
+  padding-top: 108px;
+  padding-bottom: 64px;
+}
+
+.p29-pricing-hero {
+  background: var(--glass-surface-strong, rgba(16, 13, 10, 0.72));
+  backdrop-filter: blur(var(--glass-blur, 16px));
+  -webkit-backdrop-filter: blur(var(--glass-blur, 16px));
+  border: 1px solid rgba(237, 189, 137, 0.22);
+  border-radius: 22px;
+  padding: 28px;
+  margin-bottom: 24px;
+  scroll-margin-top: 96px;
+}
+
+.p29-pricing-hero h1 {
+  font-family: var(--font-display, inherit);
+  font-size: clamp(1.85rem, 3.6vw, 2.75rem);
+  font-weight: 500;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  margin: 10px 0 0;
+  color: #f8f2e8;
+}
+
+.p29-pricing-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 20px;
+}
+
+.p29-seg-group,
+.p29-toggle-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(12, 10, 8, 0.75);
+  border: 1px solid rgba(237, 189, 137, 0.2);
+}
+
+.p29-seg-btn,
+.p29-toggle-group > button {
+  border: 0;
+  background: transparent;
+  color: var(--muted, #c9baa9);
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background 150ms ease,
+    color 150ms ease;
+}
+
+.p29-seg-btn.is-active,
+.p29-toggle-group > button.is-active {
+  background: linear-gradient(135deg, rgba(237, 189, 137, 0.26), rgba(217, 155, 102, 0.14));
+  color: #f8f2e8;
+  box-shadow: inset 0 0 0 1px rgba(237, 189, 137, 0.45);
+}
+
+.p29-plans-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 18px;
+  margin-bottom: 24px;
+}
+
+.p29-plan-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 24px;
+  border-radius: 20px;
+  background: var(--glass-surface-strong, rgba(16, 13, 10, 0.76));
+  backdrop-filter: blur(var(--glass-blur, 16px));
+  -webkit-backdrop-filter: blur(var(--glass-blur, 16px));
+  border: 1px solid rgba(237, 189, 137, 0.18);
+}
+
+.p29-plan-card.is-featured {
+  border-color: rgba(237, 189, 137, 0.58);
+  box-shadow:
+    0 16px 40px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(237, 189, 137, 0.3);
+}
+
+.p29-plan-price {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 10px 0 4px;
+}
+
+.p29-plan-price strong {
+  font-size: 2rem;
+  line-height: 1.05;
+  color: #f8f2e8;
+  font-variant-numeric: tabular-nums;
+}
+
+.p29-plan-list {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0 0;
+  display: grid;
+  gap: 8px;
+  font-size: 0.88rem;
+  color: var(--ink-soft, #dfd5c8);
+}
+
+.p29-plan-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.p29-roi-card {
+  padding: 24px;
+  border-radius: 20px;
+  background: var(--glass-surface-strong, rgba(16, 13, 10, 0.78));
+  backdrop-filter: blur(var(--glass-blur, 16px));
+  -webkit-backdrop-filter: blur(var(--glass-blur, 16px));
+  border: 1px solid rgba(237, 189, 137, 0.24);
+  margin-bottom: 24px;
+}
+
+.p29-roi-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.p29-roi-kpi {
+  padding: 14px;
+  border-radius: 14px;
+  background: rgba(12, 10, 8, 0.65);
+  border: 1px solid rgba(237, 189, 137, 0.16);
+}
+
+.p29-roi-kpi span {
+  display: block;
+  font-size: 0.76rem;
+  color: var(--muted, #b8aa99);
+}
+
+.p29-roi-kpi strong {
+  display: block;
+  margin-top: 4px;
+  font-size: 1.15rem;
+  font-variant-numeric: tabular-nums;
+  color: #f8f2e8;
+}
+
+.p29-roi-kpi.is-positive strong {
+  color: #7ecfa3;
+}
+
+.p29-zero-ru-strip {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px 20px;
+  border-radius: 16px;
+  background: rgba(237, 189, 137, 0.08);
+  border: 1px solid rgba(237, 189, 137, 0.28);
+  font-size: 0.88rem;
+  color: var(--ink-soft, #e5dacb);
+  margin-bottom: 24px;
+}
+
+.p29-addons-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+.p29-addon-item {
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--glass-surface-strong, rgba(16, 13, 10, 0.74));
+  backdrop-filter: blur(var(--glass-blur, 14px));
+  -webkit-backdrop-filter: blur(var(--glass-blur, 14px));
+  border: 1px solid rgba(237, 189, 137, 0.16);
+  font-size: 0.86rem;
+  line-height: 1.45;
+  color: var(--ink-soft, #e0d6c8);
+}
+
+/* 2. Semantic Luxury Badges (Creator Pro, Verified Brand KYB, Sponsored, Cockpit Plan Pill) */
+.p29-kyb-seal,
+.p29-pro-badge,
+.p29-sponsored-badge,
+.p29-cockpit-plan-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.p29-kyb-seal {
+  background: rgba(126, 207, 163, 0.14);
+  color: #9de5bd;
+  border: 1px solid rgba(126, 207, 163, 0.36);
+}
+
+.p29-pro-badge {
+  background: rgba(237, 189, 137, 0.16);
+  color: #f3cda0;
+  border: 1px solid rgba(237, 189, 137, 0.42);
+}
+
+.p29-sponsored-badge {
+  background: rgba(167, 151, 236, 0.15);
+  color: #cabff6;
+  border: 1px solid rgba(167, 151, 236, 0.38);
+}
+
+.p29-cockpit-plan-pill {
+  background: rgba(237, 189, 137, 0.12);
+  color: #f0caa0;
+  border: 1px solid rgba(237, 189, 137, 0.32);
+  text-decoration: none;
+  transition:
+    background 150ms ease,
+    border-color 150ms ease;
+}
+
+.p29-cockpit-plan-pill:hover {
+  background: rgba(237, 189, 137, 0.22);
+  border-color: rgba(237, 189, 137, 0.52);
+}
+
+/* 3. Deal Room V2 5-Step Progress Stepper */
+.p29-escrow-stepper {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  margin: 12px 0;
+}
+
+.p29-escrow-step {
+  padding: 7px 8px;
+  border-radius: 10px;
+  background: rgba(14, 11, 9, 0.65);
+  border: 1px solid rgba(237, 189, 137, 0.14);
+  font-size: 0.72rem;
+  text-align: center;
+  color: var(--muted, #a99b8b);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.p29-escrow-step.is-done {
+  background: rgba(126, 207, 163, 0.14);
+  border-color: rgba(126, 207, 163, 0.38);
+  color: #9de5bd;
+}
+
+.p29-escrow-step.is-current {
+  background: rgba(237, 189, 137, 0.18);
+  border-color: rgba(237, 189, 137, 0.52);
+  color: #f7dfc0;
+  font-weight: 600;
+}
+
+/* 4. White-Label & Luxury Theme Studio (/media-kit/[handle] & /reports/[token]) */
+[data-wl-theme="ivory_gallery"] {
+  --p29-wl-bg: #f6f2eb;
+  --p29-wl-surface: rgba(255, 252, 247, 0.94);
+  --p29-wl-ink: #1b1612;
+  --p29-wl-muted: #5a4f45;
+  --p29-wl-border: rgba(120, 92, 62, 0.22);
+  background: var(--p29-wl-bg) !important;
+  color: var(--p29-wl-ink) !important;
+}
+
+[data-wl-theme="ivory_gallery"] .panel,
+[data-wl-theme="ivory_gallery"] .card,
+[data-wl-theme="ivory_gallery"] .mediakit-card,
+[data-wl-theme="ivory_gallery"] .report-card {
+  background: var(--p29-wl-surface) !important;
+  color: var(--p29-wl-ink) !important;
+  border-color: var(--p29-wl-border) !important;
+}
+
+[data-wl-theme="ivory_gallery"] .muted,
+[data-wl-theme="ivory_gallery"] .eyebrow {
+  color: var(--p29-wl-muted) !important;
+}
+
+[data-wl-theme="nocturne_bronze"] {
+  --p29-wl-bg: #15100c;
+  --p29-wl-surface: rgba(31, 22, 16, 0.86);
+  --p29-wl-border: rgba(212, 146, 91, 0.34);
+  background:
+    radial-gradient(circle at 18% 0%, rgba(168, 102, 54, 0.2), transparent 55%), var(--p29-wl-bg) !important;
+}
+
+[data-wl-theme="nocturne_bronze"] .panel,
+[data-wl-theme="nocturne_bronze"] .card,
+[data-wl-theme="nocturne_bronze"] .mediakit-card,
+[data-wl-theme="nocturne_bronze"] .report-card {
+  background: var(--p29-wl-surface) !important;
+  border-color: var(--p29-wl-border) !important;
+}
+
+/* 5. Storefront Promo Code Inline Preview on /@handle Bento Luxe V3 */
+.p29-store-promo-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 10px;
+}
+
+.p29-store-promo-row input {
+  flex: 1 1 150px;
+  min-width: 0;
+  text-transform: uppercase;
+}
+
+.p29-promo-applied {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  color: #8ee0b4;
+  margin-top: 6px;
+}
+
+/* 6. Official Event Co-Hosts Strip on /events/[slug] */
+.p29-cohosts-strip,
+.p29-cohost-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.p29-cohost-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--glass-surface-strong, rgba(16, 13, 10, 0.72));
+  border: 1px solid rgba(237, 189, 137, 0.24);
+  color: #f4eee4;
+  text-decoration: none;
+  font-size: 0.84rem;
+}
+
+.p29-cohost-chip:hover {
+  border-color: rgba(237, 189, 137, 0.55);
+}
+
+/* 7. Landing / Discreet Quick-Jump Bar */
+.p29-landing-jump {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.p29-landing-jump-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  background: rgba(16, 13, 10, 0.62);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(237, 189, 137, 0.24);
+  color: #f0e4d4;
+  font-size: 0.8rem;
+  text-decoration: none;
+  transition:
+    border-color 150ms ease,
+    background 150ms ease;
+}
+
+.p29-landing-jump-pill:hover {
+  background: rgba(237, 189, 137, 0.16);
+  border-color: rgba(237, 189, 137, 0.5);
+}
+
+/* 8. Unified Smoked Glass Wrapper for Remaining 5 Public Detail/Trust Pages */
+.p29-public-glass-page {
+  position: relative;
+  min-height: 100vh;
+  overflow-x: clip;
+}
+
+.p29-public-glass-page > main,
+.p29-public-glass-page > .wrap,
+.p29-public-glass-page .p29-public-content {
+  position: relative;
+  z-index: 2;
+}
+
+.p29-public-glass-page .panel,
+.p29-public-glass-page .card,
+.p29-public-glass-page .offer-card,
+.p29-public-glass-page .status-card {
+  background: var(--glass-surface-strong, rgba(16, 13, 10, 0.76));
+  backdrop-filter: blur(var(--glass-blur, 14px));
+  -webkit-backdrop-filter: blur(var(--glass-blur, 14px));
+}
+
+/* 9. WCAG AAA High-Contrast Strict 100% Opaque Override */
+html[data-contrast="high"] .p29-pricing-hero,
+html[data-contrast="high"] .p29-plan-card,
+html[data-contrast="high"] .p29-roi-card,
+html[data-contrast="high"] .p29-addon-item,
+html[data-contrast="high"] .p29-public-glass-page .panel,
+html[data-contrast="high"] .p29-public-glass-page .card,
+html[data-contrast="high"] .p29-cohost-chip,
+html[data-contrast="high"] .p29-landing-jump-pill {
+  background: #090807 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-color: #f5d19c !important;
+  color: #ffffff !important;
+}
+
+/* 10. Mobile 390px Strict Zero-Overflow Rules */
+@media (max-width: 760px) {
+  .p29-pricing-main {
+    padding-top: 96px;
+  }
+}
+
+@media (max-width: 640px) {
+  .p29-pricing-hero,
+  .p29-plan-card,
+  .p29-roi-card {
+    padding: 18px 16px;
+  }
+
+  .p29-escrow-stepper {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .p29-seg-group,
+  .p29-toggle-group {
+    width: 100%;
+    border-radius: 14px;
+  }
+
+  .p29-seg-btn,
+  .p29-toggle-group > button {
+    flex: 1 1 auto;
+    text-align: center;
+    padding: 8px 10px;
+    font-size: 0.82rem;
+  }
+}

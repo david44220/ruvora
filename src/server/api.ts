@@ -373,6 +373,33 @@ import {
   updateWorkspaceSubscription,
   upsertInquiryAgreement,
 } from "./pass28";
+import {
+  applyWorkspaceVerifiedBadge,
+  createCreatorStorePromoCode,
+  deleteCreatorStorePromoCode,
+  exportDealEscrowReceipt,
+  fundPartnershipEscrow,
+  generateCreatorSubscriptionInvoicePdf,
+  getCreatorSpotlightStatus,
+  getCreatorSubscription,
+  getPublicPricingOverview,
+  getWorkspaceVerifiedBadge,
+  inviteEventCoHost,
+  listAdminPendingVerifiedBadges,
+  listCreatorStorePromoCodes,
+  listDealEscrows,
+  listEventCoHosts,
+  listMyEventCoHostInvites,
+  purchaseCreatorSpotlightBoost,
+  respondEventCoHostInvite,
+  reviewWorkspaceVerifiedBadge,
+  revokeEventCoHost,
+  settlePartnershipEscrow,
+  submitEscrowDeliverable,
+  updateCreatorStorePromoCode,
+  updateCreatorSubscription,
+  validatePublicStorePromoCode,
+} from "./pass29";
 export async function readJson(request: Request): Promise<unknown> {
   assert(
     request.headers.get("content-type")?.split(";")[0] === "application/json",
@@ -541,6 +568,9 @@ export async function handleApi(request: NextRequest, path: string[]) {
             verified: sp.get("verified") || undefined,
             openToBrands: sp.get("openToBrands") || undefined,
             hasRateCard: sp.get("hasRateCard") || undefined,
+            pro: sp.get("pro") || undefined,
+            store: sp.get("store") || undefined,
+            sponsored: sp.get("sponsored") || undefined,
             sort: sp.get("sort") || undefined,
           }),
           requestId,
@@ -1947,14 +1977,118 @@ export async function handleApi(request: NextRequest, path: string[]) {
           },
         });
       }
+      if (route === "pricing") {
+        await limitRate("pricing-pub-ip", ip, 120, 60);
+        return response(await getPublicPricingOverview(), requestId);
+      }
+      if (
+        path[0] === "public" &&
+        path[1] === "profiles" &&
+        path.length === 5 &&
+        path[3] === "store" &&
+        path[4] === "validate-promo"
+      ) {
+        await limitRate("public-store-promo-ip", ip, 60, 60);
+        const productId = request.nextUrl.searchParams.get("productId") || "";
+        const code = request.nextUrl.searchParams.get("code") || "";
+        return response(await validatePublicStorePromoCode(path[2]!, productId, code), requestId);
+      }
+      if (route === "creator/subscription") {
+        return response(await getCreatorSubscription(await requireUser()), requestId);
+      }
+      if (route === "creator/subscription/invoice.pdf") {
+        const pdf = await generateCreatorSubscriptionInvoicePdf(await requireUser());
+        return new NextResponse(new Uint8Array(pdf.buffer), {
+          status: 200,
+          headers: {
+            "content-type": "application/pdf",
+            "content-disposition": `attachment; filename="${pdf.filename}"`,
+            "cache-control": "private, no-store",
+            "x-content-type-options": "nosniff",
+            "x-content-sha256": pdf.sha256,
+            "x-ruvora-watermark": pdf.watermarkCode,
+            "x-request-id": requestId,
+          },
+        });
+      }
+      if (route === "creator/spotlight") {
+        return response(await getCreatorSpotlightStatus(await requireUser()), requestId);
+      }
+      if (route === "creator/store/promos") {
+        return response(await listCreatorStorePromoCodes(await requireUser()), requestId);
+      }
+      if (route === "creator/co-hosts") {
+        return response(await listMyEventCoHostInvites(await requireUser()), requestId);
+      }
+      if (route === "deal-room/escrows") {
+        const scopeRaw = request.nextUrl.searchParams.get("scope");
+        const scope = scopeRaw === "creator" ? "creator" : "brand";
+        return response(await listDealEscrows(await requireUser(), scope, workspaceId), requestId);
+      }
+      if (
+        path[0] === "deal-room" &&
+        path[1] === "escrows" &&
+        path.length === 4 &&
+        path[3] === "receipt.json"
+      ) {
+        const receipt = await exportDealEscrowReceipt(await requireUser(), path[2]!);
+        return new NextResponse(JSON.stringify(receipt.envelope, null, 2), {
+          status: 200,
+          headers: {
+            "content-type": "application/json; charset=utf-8",
+            "content-disposition": `attachment; filename="${receipt.filename}"`,
+            "cache-control": "private, no-store",
+            "x-content-type-options": "nosniff",
+            "x-canonical-payload-sha256": receipt.canonicalPayloadSha256,
+            "x-ruvora-signature-ed25519": receipt.ed25519Signature,
+            "x-ruvora-watermark": receipt.watermarkCode,
+            "x-request-id": requestId,
+          },
+        });
+      }
+      if (path[0] === "workspaces" && path.length === 3 && path[2] === "verified-badge") {
+        const targetWs = path[1] === "self" ? workspaceId : path[1];
+        return response(await getWorkspaceVerifiedBadge(await requireUser(), targetWs), requestId);
+      }
+      if (route === "admin/kyb/badges") {
+        return response(
+          await listAdminPendingVerifiedBadges(await requireUser(), sessionToken),
+          requestId,
+        );
+      }
+      if (path[0] === "events" && path.length === 3 && path[2] === "co-hosts") {
+        return response(await listEventCoHosts(await requireUser(), path[1]!), requestId);
+      }
       if (route === "settings/digest-schedule") {
         return response(await getPersonalDigestSchedule(await requireUser()), requestId);
       }
       if (route === "admin/economy/revenue-pnl") {
         const user = await requireUser();
         const fmtRaw = request.nextUrl.searchParams.get("format");
-        const format = fmtRaw === "csv" ? "csv" : fmtRaw === "signed" ? "signed" : "json";
+        const format =
+          fmtRaw === "csv"
+            ? "csv"
+            : fmtRaw === "signed"
+              ? "signed"
+              : fmtRaw === "svg"
+                ? "svg"
+                : "json";
         const report = await getAdminRevenuePnlReport(user, sessionToken, format);
+        if (report.format === "svg") {
+          return new NextResponse(report.svg, {
+            status: 200,
+            headers: {
+              "content-type": "image/svg+xml; charset=utf-8",
+              "content-disposition": `attachment; filename="${report.filename}"`,
+              "content-security-policy": "sandbox",
+              "cache-control": "private, no-store",
+              "x-content-type-options": "nosniff",
+              "x-content-sha256": report.sha256,
+              "x-ruvora-watermark": report.watermarkCode,
+              "x-request-id": requestId,
+            },
+          });
+        }
         if (report.format === "csv") {
           return new NextResponse(report.csv, {
             status: 200,
@@ -2757,6 +2891,73 @@ export async function handleApi(request: NextRequest, path: string[]) {
         const ruleId = path[0] === "alerts" ? path[2]! : path[1]!;
         return response(await dryRunUserAlertRule(user, ruleId), requestId);
       }
+      if (route === "creator/subscription") {
+        return response(await updateCreatorSubscription(user, input), requestId);
+      }
+      if (route === "creator/spotlight") {
+        return response(await purchaseCreatorSpotlightBoost(user, input), requestId, 201);
+      }
+      if (route === "creator/store/promos") {
+        return response(await createCreatorStorePromoCode(user, input), requestId, 201);
+      }
+      if (
+        path[0] === "deal-room" &&
+        path[1] === "agreements" &&
+        path.length === 4 &&
+        path[3] === "escrow"
+      ) {
+        return response(
+          await fundPartnershipEscrow(user, path[2]!, input, workspaceId),
+          requestId,
+          201,
+        );
+      }
+      if (
+        path[0] === "deal-room" &&
+        path[1] === "escrows" &&
+        path.length === 4 &&
+        path[3] === "deliverable"
+      ) {
+        return response(await submitEscrowDeliverable(user, path[2]!, input), requestId);
+      }
+      if (
+        path[0] === "deal-room" &&
+        path[1] === "escrows" &&
+        path.length === 4 &&
+        path[3] === "settle"
+      ) {
+        return response(
+          await settlePartnershipEscrow(user, path[2]!, input, workspaceId),
+          requestId,
+        );
+      }
+      if (path[0] === "workspaces" && path.length === 3 && path[2] === "verified-badge") {
+        const targetWs = path[1] === "self" ? workspaceId : path[1];
+        return response(await applyWorkspaceVerifiedBadge(user, targetWs, input), requestId, 201);
+      }
+      if (
+        path[0] === "admin" &&
+        path[1] === "kyb" &&
+        path[2] === "badges" &&
+        path.length === 5 &&
+        path[4] === "review"
+      ) {
+        return response(
+          await reviewWorkspaceVerifiedBadge(user, sessionToken, path[3]!, input),
+          requestId,
+        );
+      }
+      if (path[0] === "events" && path.length === 3 && path[2] === "co-hosts") {
+        return response(await inviteEventCoHost(user, path[1]!, input), requestId, 201);
+      }
+      if (
+        path[0] === "creator" &&
+        path[1] === "co-hosts" &&
+        path.length === 4 &&
+        path[3] === "respond"
+      ) {
+        return response(await respondEventCoHostInvite(user, path[2]!, input), requestId);
+      }
     }
     if (request.method === "PATCH") {
       assertOrigin(request);
@@ -2789,6 +2990,14 @@ export async function handleApi(request: NextRequest, path: string[]) {
         path.length === 4
       ) {
         return response(await updateCreatorStoreProduct(user, path[3]!, input), requestId);
+      }
+      if (
+        path[0] === "creator" &&
+        path[1] === "store" &&
+        path[2] === "promos" &&
+        path.length === 4
+      ) {
+        return response(await updateCreatorStorePromoCode(user, path[3]!, input), requestId);
       }
       if (
         path[0] === "creator" &&
@@ -2832,6 +3041,17 @@ export async function handleApi(request: NextRequest, path: string[]) {
         path.length === 4
       ) {
         return response(await deleteCreatorStoreProduct(user, path[3]!), requestId);
+      }
+      if (
+        path[0] === "creator" &&
+        path[1] === "store" &&
+        path[2] === "promos" &&
+        path.length === 4
+      ) {
+        return response(await deleteCreatorStorePromoCode(user, path[3]!), requestId);
+      }
+      if (path[0] === "events" && path.length === 4 && path[2] === "co-hosts") {
+        return response(await revokeEventCoHost(user, path[1]!, path[3]!), requestId);
       }
       if (path[0] === "opportunities" && path[1] === "mute" && path.length === 3)
         return response(await unmuteCampaignForUser(user, path[2]!), requestId);
