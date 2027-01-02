@@ -28,6 +28,8 @@ import { ShareQrModalButton } from "./pass12-visibility";
 import { LegalDisclosureAssistant } from "./pass16-clarity";
 import { OfferEligibilityAndEstimatorCard } from "./pass19-ops-proofs-analytics";
 import { SequentialEntityNav } from "./pass23-security-pol-ux";
+import { PublicAmbientStage } from "./pass28-public-bento-ux";
+import { VerifiedBrandSeal } from "./pass29-pricing-and-public-ux";
 
 export function PublicOfferSheet({
   offer,
@@ -143,285 +145,289 @@ export function PublicOfferSheet({
   }
 
   return (
-    <>
-      <PublicNav />
-      <main className="public-page offer-sheet-page" id="main">
-        <div className="wrap">
-          <div style={{ marginBottom: 16 }}>
-            <Link href="/explore" className="button button-secondary button-small">
-              <ArrowLeft size={14} aria-hidden="true" />
-              {t("p8OfferBackExplore")}
-            </Link>
-          </div>
+    <div className="p28-public-glass-shell p29-public-glass-page">
+      <PublicAmbientStage variant="heroBg" />
+      <div className="p28-public-glass-content">
+        <PublicNav />
+        <main className="public-page offer-sheet-page" id="main">
+          <div className="wrap">
+            <div style={{ marginBottom: 16 }}>
+              <Link href="/explore" className="button button-secondary button-small">
+                <ArrowLeft size={14} aria-hidden="true" />
+                {t("p8OfferBackExplore")}
+              </Link>
+            </div>
 
-          <section className="panel offer-hero-card">
-            <div className="offer-hero-top">
-              <div className="profile-badge-row" style={{ justifyContent: "flex-start" }}>
-                <span className="tag tag-verified">{t("p8OfferEyebrow")}</span>
-                <span className="tag">{t(`objective${offer.objective}` as MessageKey)}</span>
-                {offer.hasSmartRouting ? (
-                  <span className="tag tag-verified">{t("p7ExploreSmartRoutingBadge")}</span>
-                ) : null}
-                {offer.isDemo ? <span className="tag">{t("development")}</span> : null}
-              </div>
-              <h1>{offer.name}</h1>
-              <p className="panel-description">
-                {t("p8OfferByAdvertiser")}: <strong>{offer.advertiserName}</strong> ·{" "}
-                {t("p8OfferEndsOn")} {endDate}
-              </p>
-              {offer.description ? <p className="offer-desc">{offer.description}</p> : null}
+            <section className="panel offer-hero-card">
+              <div className="offer-hero-top">
+                <div className="profile-badge-row" style={{ justifyContent: "flex-start" }}>
+                  <span className="tag tag-verified">{t("p8OfferEyebrow")}</span>
+                  {offer.verifiedBrand && <VerifiedBrandSeal compact />}
+                  <span className="tag">{t(`objective${offer.objective}` as MessageKey)}</span>
+                  {offer.hasSmartRouting ? (
+                    <span className="tag tag-verified">{t("p7ExploreSmartRoutingBadge")}</span>
+                  ) : null}
+                  {offer.isDemo ? <span className="tag">{t("development")}</span> : null}
+                </div>
+                <h1>{offer.name}</h1>
+                <p className="panel-description">
+                  {t("p8OfferByAdvertiser")}: <strong>{offer.advertiserName}</strong> ·{" "}
+                  {t("p8OfferEndsOn")} {endDate}
+                </p>
+                {offer.description ? <p className="offer-desc">{offer.description}</p> : null}
 
-              <div className="form-actions no-print" style={{ marginTop: 18 }}>
-                <Link
-                  href={`/app/promote?campaign=${encodeURIComponent(offer.id)}`}
-                  className="button"
-                >
-                  <Megaphone size={16} aria-hidden="true" />
-                  {t("p8OfferPromoteNow")}
-                  <ArrowUpRight size={16} aria-hidden="true" />
-                </Link>
-                <a
-                  href={`/api/campaigns/${encodeURIComponent(offer.id)}/campaign-kit-zip?lang=${locale}`}
-                  className="button button-secondary"
-                  title={t("p18CampaignKitZipHint")}
-                  download
-                  data-testid="public-offer-campaign-kit-zip"
-                >
-                  <Package size={15} aria-hidden="true" />
-                  {t("p18CampaignKitZipBtn")}
-                </a>
-                <a
-                  href={`/api/campaigns/${encodeURIComponent(offer.id)}/brief-pdf?lang=${locale}`}
-                  className="button button-secondary"
-                  download
-                >
-                  <Download size={15} aria-hidden="true" />
-                  {t("p8OfferDownloadBriefPdf")}
-                </a>
-                <button
-                  type="button"
-                  className="button button-secondary"
-                  onClick={() => window.print()}
-                  data-testid="public-offer-print-btn"
-                >
-                  <Printer size={15} aria-hidden="true" />
-                  {t("p18OfferPrintBtn")}
-                </button>
-                <Link href="/register" className="button button-secondary">
-                  {t("p8OfferJoinAndPromote")}
-                </Link>
-                {saved !== null && (
+                <div className="form-actions no-print" style={{ marginTop: 18 }}>
+                  <Link
+                    href={`/app/promote?campaign=${encodeURIComponent(offer.id)}`}
+                    className="button"
+                  >
+                    <Megaphone size={16} aria-hidden="true" />
+                    {t("p8OfferPromoteNow")}
+                    <ArrowUpRight size={16} aria-hidden="true" />
+                  </Link>
+                  <a
+                    href={`/api/campaigns/${encodeURIComponent(offer.id)}/campaign-kit-zip?lang=${locale}`}
+                    className="button button-secondary"
+                    title={t("p18CampaignKitZipHint")}
+                    download
+                    data-testid="public-offer-campaign-kit-zip"
+                  >
+                    <Package size={15} aria-hidden="true" />
+                    {t("p18CampaignKitZipBtn")}
+                  </a>
+                  <a
+                    href={`/api/campaigns/${encodeURIComponent(offer.id)}/brief-pdf?lang=${locale}`}
+                    className="button button-secondary"
+                    download
+                  >
+                    <Download size={15} aria-hidden="true" />
+                    {t("p8OfferDownloadBriefPdf")}
+                  </a>
                   <button
                     type="button"
-                    className={`button button-secondary ${saved ? "button-saved-active" : ""}`}
-                    disabled={saveBusy}
-                    onClick={() => void toggleSave()}
+                    className="button button-secondary"
+                    onClick={() => window.print()}
+                    data-testid="public-offer-print-btn"
                   >
-                    <Bookmark size={15} aria-hidden="true" />
-                    {t(saved ? "p9SavedBtn" : "p9SaveBtn")}
+                    <Printer size={15} aria-hidden="true" />
+                    {t("p18OfferPrintBtn")}
                   </button>
-                )}
-                <button
-                  type="button"
-                  className="button button-secondary"
-                  onClick={() => void shareOffer()}
-                >
-                  <Share2 size={15} aria-hidden="true" />
-                  {t("p9OfferShareBtn")}
-                </button>
-                <ShareQrModalButton path={`/offers/${offer.id}`} title={offer.name} />
+                  <Link href="/register" className="button button-secondary">
+                    {t("p8OfferJoinAndPromote")}
+                  </Link>
+                  {saved !== null && (
+                    <button
+                      type="button"
+                      className={`button button-secondary ${saved ? "button-saved-active" : ""}`}
+                      disabled={saveBusy}
+                      onClick={() => void toggleSave()}
+                    >
+                      <Bookmark size={15} aria-hidden="true" />
+                      {t(saved ? "p9SavedBtn" : "p9SaveBtn")}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="button button-secondary"
+                    onClick={() => void shareOffer()}
+                  >
+                    <Share2 size={15} aria-hidden="true" />
+                    {t("p9OfferShareBtn")}
+                  </button>
+                  <ShareQrModalButton path={`/offers/${offer.id}`} title={offer.name} />
+                </div>
+                {shareMsg && <Notice message={shareMsg} />}
               </div>
-              {shareMsg && <Notice message={shareMsg} />}
-            </div>
 
-            <div className="offer-kpi-strip">
-              <div className="offer-kpi-item">
-                <span className="field-hint">{t("p8OfferBudgetRemaining")}</span>
-                <strong className="number">{offer.budgetRemainingPct}%</strong>
+              <div className="offer-kpi-strip">
+                <div className="offer-kpi-item">
+                  <span className="field-hint">{t("p8OfferBudgetRemaining")}</span>
+                  <strong className="number">{offer.budgetRemainingPct}%</strong>
+                </div>
+                <div className="offer-kpi-item">
+                  <span className="field-hint">{t("p8OfferActivePromoters")}</span>
+                  <strong className="number">
+                    <Users size={15} aria-hidden="true" /> {offer.activePromotersCount}
+                  </strong>
+                </div>
+                <div className="offer-kpi-item">
+                  <span className="field-hint">{t("p8OfferRewardPolicyTitle")}</span>
+                  <strong className="number">
+                    +{ruNumber(offer.policy.creatorRuMicros, locale)} {t("ruUnit")} · +
+                    {offer.policy.xp} {t("xpUnit")}
+                  </strong>
+                </div>
               </div>
-              <div className="offer-kpi-item">
-                <span className="field-hint">{t("p8OfferActivePromoters")}</span>
-                <strong className="number">
-                  <Users size={15} aria-hidden="true" /> {offer.activePromotersCount}
-                </strong>
-              </div>
-              <div className="offer-kpi-item">
-                <span className="field-hint">{t("p8OfferRewardPolicyTitle")}</span>
-                <strong className="number">
-                  +{ruNumber(offer.policy.creatorRuMicros, locale)} {t("ruUnit")} · +
-                  {offer.policy.xp} {t("xpUnit")}
-                </strong>
-              </div>
-            </div>
-            <p className="field-hint" style={{ marginTop: 12 }}>
-              {t("p8OfferRewardPolicyNote")} ({offer.policy.ruleVersion})
-            </p>
-          </section>
-
-          <div className="offer-grid">
-            <section className="panel">
-              <h2>{t("p8OfferEligibilityTitle")}</h2>
-              <div className="profile-badge-row" style={{ justifyContent: "flex-start" }}>
-                <span className="tag number">
-                  {t("followers")}: &ge; {offer.minimumCreatorFollowers.toLocaleString(locale)}
-                  {offer.maximumCreatorFollowers
-                    ? ` – ${offer.maximumCreatorFollowers.toLocaleString(locale)}`
-                    : ""}
-                </span>
-                {offer.requireVerifiedAudience ? (
-                  <span className="tag tag-verified">
-                    <ShieldCheck size={13} aria-hidden="true" /> {t("p4AudienceVerifiedBadge")}
-                  </span>
-                ) : null}
-                {offer.allowedCountries.length > 0 ? (
-                  <span className="tag">{offer.allowedCountries.join(", ")}</span>
-                ) : null}
-                {offer.allowedPlatforms.length > 0 ? (
-                  <span className="tag">{offer.allowedPlatforms.join(" · ")}</span>
-                ) : null}
-                {offer.creatorCategories.length > 0 ? (
-                  <span className="tag">{offer.creatorCategories.join(" · ")}</span>
-                ) : null}
-              </div>
-              <LegalDisclosureAssistant country={offer.allowedCountries[0] ?? null} />
+              <p className="field-hint" style={{ marginTop: 12 }}>
+                {t("p8OfferRewardPolicyNote")} ({offer.policy.ruleVersion})
+              </p>
             </section>
 
-            <section className="panel">
-              <div className="panel-header">
-                <div>
-                  <Eyebrow>{t("p8OfferCreativePackTitle")}</Eyebrow>
-                  <h2>
-                    <Sparkles
-                      size={16}
-                      aria-hidden="true"
-                      style={{ display: "inline", verticalAlign: "-2px", marginRight: 6 }}
-                    />
-                    {t("p8OfferCreativePackTitle")}
-                  </h2>
+            <div className="offer-grid">
+              <section className="panel">
+                <h2>{t("p8OfferEligibilityTitle")}</h2>
+                <div className="profile-badge-row" style={{ justifyContent: "flex-start" }}>
+                  <span className="tag number">
+                    {t("followers")}: &ge; {offer.minimumCreatorFollowers.toLocaleString(locale)}
+                    {offer.maximumCreatorFollowers
+                      ? ` – ${offer.maximumCreatorFollowers.toLocaleString(locale)}`
+                      : ""}
+                  </span>
+                  {offer.requireVerifiedAudience ? (
+                    <span className="tag tag-verified">
+                      <ShieldCheck size={13} aria-hidden="true" /> {t("p4AudienceVerifiedBadge")}
+                    </span>
+                  ) : null}
+                  {offer.allowedCountries.length > 0 ? (
+                    <span className="tag">{offer.allowedCountries.join(", ")}</span>
+                  ) : null}
+                  {offer.allowedPlatforms.length > 0 ? (
+                    <span className="tag">{offer.allowedPlatforms.join(" · ")}</span>
+                  ) : null}
+                  {offer.creatorCategories.length > 0 ? (
+                    <span className="tag">{offer.creatorCategories.join(" · ")}</span>
+                  ) : null}
                 </div>
-                <button
-                  type="button"
-                  className="button button-secondary button-small"
-                  onClick={() => void copyMarkdown()}
-                >
-                  {copied ? <Check size={14} /> : <Copy size={14} />}
-                  {copied ? t("p8OfferBriefCopied") : t("p8OfferCopyBriefMd")}
-                </button>
-              </div>
+                <LegalDisclosureAssistant country={offer.allowedCountries[0] ?? null} />
+              </section>
 
-              {brief ? (
-                <div className="creative-pack-body">
-                  {brief.headline ? <p className="brief-headline">{brief.headline}</p> : null}
+              <section className="panel">
+                <div className="panel-header">
+                  <div>
+                    <Eyebrow>{t("p8OfferCreativePackTitle")}</Eyebrow>
+                    <h2>
+                      <Sparkles
+                        size={16}
+                        aria-hidden="true"
+                        style={{ display: "inline", verticalAlign: "-2px", marginRight: 6 }}
+                      />
+                      {t("p8OfferCreativePackTitle")}
+                    </h2>
+                  </div>
+                  <button
+                    type="button"
+                    className="button button-secondary button-small"
+                    onClick={() => void copyMarkdown()}
+                  >
+                    {copied ? <Check size={14} /> : <Copy size={14} />}
+                    {copied ? t("p8OfferBriefCopied") : t("p8OfferCopyBriefMd")}
+                  </button>
+                </div>
 
-                  {(brief.brandTone || brief.colorPalette.length > 0) && (
-                    <div className="brief-meta-row">
-                      {brief.brandTone ? (
-                        <div>
-                          <span className="field-hint">{t("p8OfferBrandTone")}: </span>
-                          <strong>{brief.brandTone}</strong>
-                        </div>
-                      ) : null}
-                      {brief.colorPalette.length > 0 ? (
-                        <div className="palette-row">
-                          <span className="field-hint">{t("p8OfferColorPalette")}:</span>
-                          {brief.colorPalette.map((hex) => (
-                            <span key={hex} className="palette-chip">
-                              <span
-                                className="palette-swatch"
-                                style={{ backgroundColor: hex }}
-                                aria-hidden="true"
-                              />
-                              <code>{hex}</code>
-                            </span>
+                {brief ? (
+                  <div className="creative-pack-body">
+                    {brief.headline ? <p className="brief-headline">{brief.headline}</p> : null}
+
+                    {(brief.brandTone || brief.colorPalette.length > 0) && (
+                      <div className="brief-meta-row">
+                        {brief.brandTone ? (
+                          <div>
+                            <span className="field-hint">{t("p8OfferBrandTone")}: </span>
+                            <strong>{brief.brandTone}</strong>
+                          </div>
+                        ) : null}
+                        {brief.colorPalette.length > 0 ? (
+                          <div className="palette-row">
+                            <span className="field-hint">{t("p8OfferColorPalette")}:</span>
+                            {brief.colorPalette.map((hex) => (
+                              <span key={hex} className="palette-chip">
+                                <span
+                                  className="palette-swatch"
+                                  style={{ backgroundColor: hex }}
+                                  aria-hidden="true"
+                                />
+                                <code>{hex}</code>
+                              </span>
+                            ))}
+                          </div>
+                        ) : null}
+                      </div>
+                    )}
+
+                    {brief.talkingPoints.length > 0 ? (
+                      <ul className="brief-list">
+                        {brief.talkingPoints.map((pt, i) => (
+                          <li key={i}>{pt}</li>
+                        ))}
+                      </ul>
+                    ) : null}
+
+                    {(brief.dos.length > 0 || brief.donts.length > 0) && (
+                      <div className="dos-donts-grid">
+                        {brief.dos.length > 0 ? (
+                          <div className="dos-box">
+                            <h3>{t("p8OfferDosTitle")}</h3>
+                            <ul>
+                              {brief.dos.map((d, i) => (
+                                <li key={i}>{d}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        ) : null}
+                        {brief.donts.length > 0 ? (
+                          <div className="donts-box">
+                            <h3>{t("p8OfferDontsTitle")}</h3>
+                            <ul>
+                              {brief.donts.map((d, i) => (
+                                <li key={i}>{d}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        ) : null}
+                      </div>
+                    )}
+
+                    {brief.disclosureNote ? (
+                      <p className="disclosure-callout">
+                        <strong>{t("p8OfferDisclosureRequired")}:</strong> {brief.disclosureNote}
+                      </p>
+                    ) : null}
+
+                    {brief.assetUrls.length > 0 ? (
+                      <div className="asset-links-box">
+                        <h3>{t("p8OfferApprovedAssets")}</h3>
+                        <div className="form-actions">
+                          {brief.assetUrls.map((url, idx) => (
+                            <a
+                              key={url}
+                              href={url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="button button-secondary button-small"
+                            >
+                              <ExternalLink size={13} aria-hidden="true" /> Asset #{idx + 1}
+                            </a>
                           ))}
                         </div>
-                      ) : null}
-                    </div>
-                  )}
-
-                  {brief.talkingPoints.length > 0 ? (
-                    <ul className="brief-list">
-                      {brief.talkingPoints.map((pt, i) => (
-                        <li key={i}>{pt}</li>
-                      ))}
-                    </ul>
-                  ) : null}
-
-                  {(brief.dos.length > 0 || brief.donts.length > 0) && (
-                    <div className="dos-donts-grid">
-                      {brief.dos.length > 0 ? (
-                        <div className="dos-box">
-                          <h3>{t("p8OfferDosTitle")}</h3>
-                          <ul>
-                            {brief.dos.map((d, i) => (
-                              <li key={i}>{d}</li>
-                            ))}
-                          </ul>
-                        </div>
-                      ) : null}
-                      {brief.donts.length > 0 ? (
-                        <div className="donts-box">
-                          <h3>{t("p8OfferDontsTitle")}</h3>
-                          <ul>
-                            {brief.donts.map((d, i) => (
-                              <li key={i}>{d}</li>
-                            ))}
-                          </ul>
-                        </div>
-                      ) : null}
-                    </div>
-                  )}
-
-                  {brief.disclosureNote ? (
-                    <p className="disclosure-callout">
-                      <strong>{t("p8OfferDisclosureRequired")}:</strong> {brief.disclosureNote}
-                    </p>
-                  ) : null}
-
-                  {brief.assetUrls.length > 0 ? (
-                    <div className="asset-links-box">
-                      <h3>{t("p8OfferApprovedAssets")}</h3>
-                      <div className="form-actions">
-                        {brief.assetUrls.map((url, idx) => (
-                          <a
-                            key={url}
-                            href={url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="button button-secondary button-small"
-                          >
-                            <ExternalLink size={13} aria-hidden="true" /> Asset #{idx + 1}
-                          </a>
-                        ))}
                       </div>
-                    </div>
-                  ) : null}
-                </div>
-              ) : (
-                <p className="panel-description">{offer.description || offer.name}</p>
-              )}
-            </section>
+                    ) : null}
+                  </div>
+                ) : (
+                  <p className="panel-description">{offer.description || offer.name}</p>
+                )}
+              </section>
+            </div>
+            <OfferEligibilityAndEstimatorCard offer={offer} />
+            {adjacent && (
+              <SequentialEntityNav
+                kind="offer"
+                prev={
+                  adjacent.prev
+                    ? { href: `/offers/${adjacent.prev.id}`, title: adjacent.prev.title }
+                    : null
+                }
+                next={
+                  adjacent.next
+                    ? { href: `/offers/${adjacent.next.id}`, title: adjacent.next.title }
+                    : null
+                }
+              />
+            )}
           </div>
-          <OfferEligibilityAndEstimatorCard offer={offer} />
-          {adjacent && (
-            <SequentialEntityNav
-              kind="offer"
-              prev={
-                adjacent.prev
-                  ? { href: `/offers/${adjacent.prev.id}`, title: adjacent.prev.title }
-                  : null
-              }
-              next={
-                adjacent.next
-                  ? { href: `/offers/${adjacent.next.id}`, title: adjacent.next.title }
-                  : null
-              }
-            />
-          )}
-        </div>
-      </main>
-      <Footer />
-    </>
+        </main>
+        <Footer />
+      </div>
+    </div>
   );
 }
 

@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   Contact,
   Copy,
+  Crown,
   FileText,
   Filter,
   Flame,
@@ -21,6 +22,7 @@ import {
   Scale,
   Search,
   ShieldCheck,
+  ShoppingBag,
   Sparkles,
   Trophy,
   Users,
@@ -47,6 +49,11 @@ import { ArchivalPrintCartouche, ReadingProgressBar } from "./pass22-a11y-chrome
 import { XpLevelAvatarRing } from "./pass17-visual-ux";
 import { PartnershipAvailabilityPill } from "./pass18-clarity-crypto";
 import { PitchModeToggle, PublicAmbientStage } from "./pass28-public-bento-ux";
+import {
+  CreatorProBadge,
+  SponsoredCreatorBadge,
+  VerifiedBrandSeal,
+} from "./pass29-pricing-and-public-ux";
 import { useToast } from "./toast";
 
 function toComparableCreator(
@@ -78,6 +85,9 @@ export interface CreatorsDirectoryInitialFilters {
   verified?: boolean;
   openToBrands?: boolean;
   hasRateCard?: boolean;
+  pro?: boolean;
+  store?: boolean;
+  sponsored?: boolean;
   sort?: "trust" | "followers" | "recent";
 }
 
@@ -104,6 +114,9 @@ export function PublicCreatorsDirectory({
   const [verified, setVerified] = useState(Boolean(initialFilters?.verified));
   const [openToBrands, setOpenToBrands] = useState(Boolean(initialFilters?.openToBrands));
   const [hasRateCard, setHasRateCard] = useState(Boolean(initialFilters?.hasRateCard));
+  const [proOnly, setProOnly] = useState(Boolean(initialFilters?.pro));
+  const [storeOnly, setStoreOnly] = useState(Boolean(initialFilters?.store));
+  const [sponsoredOnly, setSponsoredOnly] = useState(Boolean(initialFilters?.sponsored));
   const [sort, setSort] = useState<"trust" | "followers" | "recent">(
     initialFilters?.sort ?? "trust",
   );
@@ -127,6 +140,9 @@ export function PublicCreatorsDirectory({
       verified: boolean;
       openToBrands: boolean;
       hasRateCard: boolean;
+      pro: boolean;
+      store: boolean;
+      sponsored: boolean;
       sort: "trust" | "followers" | "recent";
     },
     items: ComparableCreatorItem[],
@@ -143,6 +159,9 @@ export function PublicCreatorsDirectory({
         verified: filters.verified,
         openToBrands: filters.openToBrands,
         hasRateCard: filters.hasRateCard,
+        pro: filters.pro,
+        store: filters.store,
+        sponsored: filters.sponsored,
         sort: filters.sort,
         compare: compareParam || undefined,
       },
@@ -162,6 +181,9 @@ export function PublicCreatorsDirectory({
         verified,
         openToBrands,
         hasRateCard,
+        pro: proOnly,
+        store: storeOnly,
+        sponsored: sponsoredOnly,
         sort,
       },
       items,
@@ -180,6 +202,9 @@ export function PublicCreatorsDirectory({
         verified,
         openToBrands,
         hasRateCard,
+        pro: proOnly,
+        store: storeOnly,
+        sponsored: sponsoredOnly,
         sort,
       },
       compareItems,
@@ -217,6 +242,9 @@ export function PublicCreatorsDirectory({
     verified?: boolean;
     openToBrands?: boolean;
     hasRateCard?: boolean;
+    pro?: boolean;
+    store?: boolean;
+    sponsored?: boolean;
     sort?: "trust" | "followers" | "recent";
   }) {
     const next = {
@@ -228,6 +256,9 @@ export function PublicCreatorsDirectory({
       verified: overrides?.verified ?? verified,
       openToBrands: overrides?.openToBrands ?? openToBrands,
       hasRateCard: overrides?.hasRateCard ?? hasRateCard,
+      pro: overrides?.pro ?? proOnly,
+      store: overrides?.store ?? storeOnly,
+      sponsored: overrides?.sponsored ?? sponsoredOnly,
       sort: overrides?.sort ?? sort,
     };
     syncCreatorsUrl(next, compareItems);
@@ -242,6 +273,9 @@ export function PublicCreatorsDirectory({
       if (next.verified) sp.set("verified", "1");
       if (next.openToBrands) sp.set("openToBrands", "1");
       if (next.hasRateCard) sp.set("hasRateCard", "1");
+      if (next.pro) sp.set("pro", "1");
+      if (next.store) sp.set("store", "1");
+      if (next.sponsored) sp.set("sponsored", "1");
       if (next.sort !== "trust") sp.set("sort", next.sort);
       const qs = sp.toString();
       const fresh = await api<PublicCreatorsDirectoryData>(`/creators${qs ? `?${qs}` : ""}`);
@@ -265,6 +299,9 @@ export function PublicCreatorsDirectory({
     setVerified(false);
     setOpenToBrands(false);
     setHasRateCard(false);
+    setProOnly(false);
+    setStoreOnly(false);
+    setSponsoredOnly(false);
     setSort("trust");
     void runQuery({
       q: "",
@@ -275,6 +312,9 @@ export function PublicCreatorsDirectory({
       verified: false,
       openToBrands: false,
       hasRateCard: false,
+      pro: false,
+      store: false,
+      sponsored: false,
       sort: "trust",
     });
   }
@@ -436,6 +476,45 @@ export function PublicCreatorsDirectory({
                     <FileText size={14} />
                     {t("p14CreatorsFilterHasRateCard")}
                   </button>
+                  <button
+                    type="button"
+                    className={`pill-btn ${proOnly ? "is-active" : ""}`}
+                    onClick={() => {
+                      const next = !proOnly;
+                      setProOnly(next);
+                      void runQuery({ pro: next });
+                    }}
+                    data-testid="creators-filter-pro"
+                  >
+                    <Crown size={14} />
+                    {t("p29CreatorsFilterPro")}
+                  </button>
+                  <button
+                    type="button"
+                    className={`pill-btn ${storeOnly ? "is-active" : ""}`}
+                    onClick={() => {
+                      const next = !storeOnly;
+                      setStoreOnly(next);
+                      void runQuery({ store: next });
+                    }}
+                    data-testid="creators-filter-store"
+                  >
+                    <ShoppingBag size={14} />
+                    {t("p29CreatorsFilterStore")}
+                  </button>
+                  <button
+                    type="button"
+                    className={`pill-btn ${sponsoredOnly ? "is-active" : ""}`}
+                    onClick={() => {
+                      const next = !sponsoredOnly;
+                      setSponsoredOnly(next);
+                      void runQuery({ sponsored: next });
+                    }}
+                    data-testid="creators-filter-sponsored"
+                  >
+                    <Sparkles size={14} />
+                    {t("p29CreatorsFilterSponsored")}
+                  </button>
                 </div>
                 <div className="button-row">
                   <button type="submit" className="button button-small" disabled={loading}>
@@ -483,12 +562,20 @@ export function PublicCreatorsDirectory({
                         <h3>{c.displayName}</h3>
                         <span className="handle">@{c.handle}</span>
                         <div className="profile-badge-row" style={{ justifyContent: "flex-start" }}>
+                          {c.isSponsored && <SponsoredCreatorBadge />}
+                          {c.creatorPro && <CreatorProBadge />}
                           <span className="tag">{c.category}</span>
                           {c.country && <span className="tag">{c.country}</span>}
                           {c.audienceStatus === "VERIFIED" && (
                             <span className="tag tag-verified">
                               <BadgeCheck size={12} />
                               {t("p4AudienceVerifiedBadge")}
+                            </span>
+                          )}
+                          {(c.storeProductsCount ?? 0) > 0 && (
+                            <span className="tag">
+                              <ShoppingBag size={12} />
+                              {c.storeProductsCount}
                             </span>
                           )}
                         </div>
@@ -621,7 +708,7 @@ export function PublicWebMediaKit({
   }
 
   return (
-    <>
+    <div data-wl-theme={p.mediaKitTheme || "obsidian_gold"}>
       <ReadingProgressBar />
       <div className="no-print">
         <PublicNav />
@@ -641,6 +728,7 @@ export function PublicWebMediaKit({
                 </p>
                 {p.bio && <p className="profile-bio">{p.bio}</p>}
                 <div className="profile-badge-row" style={{ justifyContent: "flex-start" }}>
+                  {p.creatorPro && <CreatorProBadge />}
                   {isVerified && (
                     <span className="tag tag-verified">
                       <BadgeCheck size={13} />
@@ -862,10 +950,12 @@ export function PublicWebMediaKit({
           </p>
         </article>
       </main>
-      <div className="no-print">
-        <Footer />
-      </div>
-    </>
+      {!p.hideRuvoraFooter && (
+        <div className="no-print">
+          <Footer />
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -900,7 +990,7 @@ export function PublicCampaignShareReportView({
   const maxDaily = Math.max(1, ...report.daily.map((d) => d.validated));
 
   return (
-    <>
+    <div data-wl-theme={report.whiteLabel?.theme || "obsidian_gold"}>
       <div className="no-print">
         <PublicNav />
       </div>
@@ -930,6 +1020,7 @@ export function PublicCampaignShareReportView({
                 {t(`objective${report.campaign.objective}` as MessageKey)}
               </p>
               <div className="profile-badge-row" style={{ justifyContent: "flex-start" }}>
+                {report.verifiedBrand && <VerifiedBrandSeal compact />}
                 <Status value={report.campaign.state} />
                 <span className="tag">
                   {new Date(report.campaign.startAt).toLocaleDateString(locale)} –{" "}
@@ -1066,10 +1157,12 @@ export function PublicCampaignShareReportView({
           </p>
         </article>
       </main>
-      <div className="no-print">
-        <Footer />
-      </div>
-    </>
+      {!report.whiteLabel?.hideRuvoraFooter && (
+        <div className="no-print">
+          <Footer />
+        </div>
+      )}
+    </div>
   );
 }
 

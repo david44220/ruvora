@@ -833,6 +833,14 @@ export function OfflineSha256VerifierCard() {
                   <ShieldCheck size={13} /> {t("p28PnlTitle")}
                 </span>
               )}
+              {artifactMeta?.kind === "DEAL_ESCROW_SETTLEMENT_V1" && (
+                <span
+                  className="pill-tag report-status-active"
+                  data-testid="sha256-deal-escrow-v1-ok"
+                >
+                  <ShieldCheck size={13} /> {t("p29EscrowVerifyBadge")}
+                </span>
+              )}
               {auditChainResult && (
                 <span
                   className={`pill-tag ${auditChainResult.valid ? "report-status-active" : "report-status-revoked"}`}

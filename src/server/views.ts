@@ -121,6 +121,9 @@ export async function getDashboard(user: User) {
     withdrawalGuard,
     ledgerZeroSumAgg,
     safetyBanner,
+    creatorSubRow,
+    workspaceSubRow,
+    verifiedBadgeRow,
   ] = await Promise.all([
     user.roles.includes("CREATOR")
       ? db.campaignInvitation.count({ where: { creatorId: user.id, state: "PENDING" } })
@@ -202,6 +205,18 @@ export async function getDashboard(user: User) {
     getWithdrawalGuard(user),
     db.ledgerEntry.aggregate({ _sum: { amountMinor: true } }),
     import("./pass26").then((m) => m.getOperationalSafetyBannerState(user)),
+    db.creatorSubscription.findUnique({
+      where: { userId: user.id },
+      select: { planCode: true, billingCycle: true, status: true, currentPeriodEnd: true },
+    }),
+    db.workspaceSubscription.findUnique({
+      where: { ownerId: user.id },
+      select: { planCode: true, billingCycle: true, status: true, currentPeriodEnd: true },
+    }),
+    db.workspaceVerifiedBadge.findUnique({
+      where: { ownerId: user.id },
+      select: { status: true, expiresAt: true },
+    }),
   ]);
 
   const securityPosture = computeSecurityPosture({
@@ -305,6 +320,29 @@ export async function getDashboard(user: User) {
       unreadNotifications,
     },
     safetyBanner,
+    activePlanSummary: {
+      creatorPlan:
+        creatorSubRow &&
+        creatorSubRow.planCode === "CREATOR_PRO" &&
+        creatorSubRow.status === "ACTIVE" &&
+        creatorSubRow.currentPeriodEnd > now
+          ? "CREATOR_PRO"
+          : "FREE",
+      creatorBillingCycle: creatorSubRow?.billingCycle === "ANNUAL" ? "ANNUAL" : "MONTHLY",
+      workspacePlan:
+        workspaceSubRow &&
+        workspaceSubRow.status === "ACTIVE" &&
+        workspaceSubRow.currentPeriodEnd > now
+          ? workspaceSubRow.planCode
+          : "FREE",
+      workspaceBillingCycle: workspaceSubRow?.billingCycle === "ANNUAL" ? "ANNUAL" : "MONTHLY",
+      verifiedBrand: Boolean(
+        verifiedBadgeRow &&
+        verifiedBadgeRow.status === "APPROVED" &&
+        verifiedBadgeRow.expiresAt &&
+        verifiedBadgeRow.expiresAt > now,
+      ),
+    },
     cockpit: {
       healthStrip: {
         securityPostureScore: securityPosture.score,

@@ -42,6 +42,7 @@ import { api } from "@/lib/api";
 import { useAction } from "@/lib/hooks";
 import type { User } from "@/lib/types";
 import { ProofOfLiabilitiesCard } from "./pass23-security-pol-ux";
+import { PublicAmbientStage } from "./pass28-public-bento-ux";
 import {
   buildProfileBackupJson,
   computeCampaignBurnGuardrail,
@@ -602,334 +603,343 @@ export function PublicOperationalStatusPage({ initial }: { initial: PublicOperat
   const whFailed = status.queues.webhooksFailed;
 
   return (
-    <>
-      <ReadingProgressBar />
-      <PublicNav />
-      <main id="main" className="public-page" data-testid="public-status-page">
-        <div className="wrap">
-          <ArchivalPrintCartouche
-            documentTitle={t("p20StatusTitle")}
-            sha256={status.integrity.canonicalPayloadSha256}
-            keyId={status.integrity.ed25519KeyId}
-          />
-        </div>
-        <section className="wrap explore-hero">
-          <div className="explore-hero-copy">
-            <Eyebrow>{t("p20StatusEyebrow")}</Eyebrow>
-            <h1>{t("p20StatusTitle")}</h1>
-            <p className="lead">{t("p20StatusSubtitle")}</p>
-            <div className="button-row" style={{ marginTop: 18 }}>
-              <span
-                className={`pill-tag ${isOp ? "report-status-active" : "report-status-revoked"}`}
-                data-testid="status-overall-badge"
-              >
-                {isOp ? <CheckCircle2 size={14} /> : <AlertTriangle size={14} />}
-                {t(isOp ? "p20StatusOperational" : "p20StatusDegraded")}
-              </span>
-              {status.integrity.canonicalPayloadSha256 && (
-                <button
-                  type="button"
-                  className="pill-tag p21-seal-pill"
-                  onClick={() => setSealOpen(true)}
-                  data-testid="status-crypto-seal-btn"
+    <div className="p28-public-glass-shell p29-public-glass-page">
+      <PublicAmbientStage variant="heroCard" />
+      <div className="p28-public-glass-content">
+        <ReadingProgressBar />
+        <PublicNav />
+        <main id="main" className="public-page" data-testid="public-status-page">
+          <div className="wrap">
+            <ArchivalPrintCartouche
+              documentTitle={t("p20StatusTitle")}
+              sha256={status.integrity.canonicalPayloadSha256}
+              keyId={status.integrity.ed25519KeyId}
+            />
+          </div>
+          <section className="wrap explore-hero">
+            <div className="explore-hero-copy">
+              <Eyebrow>{t("p20StatusEyebrow")}</Eyebrow>
+              <h1>{t("p20StatusTitle")}</h1>
+              <p className="lead">{t("p20StatusSubtitle")}</p>
+              <div className="button-row" style={{ marginTop: 18 }}>
+                <span
+                  className={`pill-tag ${isOp ? "report-status-active" : "report-status-revoked"}`}
+                  data-testid="status-overall-badge"
                 >
-                  <CheckCircle2 size={13} aria-hidden="true" />
-                  {t("p21SealPillLabel")}
-                </button>
-              )}
-              {status.isDevelopment && (
-                <span className="dev-banner compact">
-                  <FlaskConical size={14} /> {t("development")}
+                  {isOp ? <CheckCircle2 size={14} /> : <AlertTriangle size={14} />}
+                  {t(isOp ? "p20StatusOperational" : "p20StatusDegraded")}
                 </span>
-              )}
-              <button
-                type="button"
-                className="button button-small button-secondary"
-                disabled={busy}
-                onClick={() => void refresh()}
-                data-testid="status-refresh-btn"
-              >
-                <RefreshCw size={14} /> {t("p11OpsRefreshBtn")}
-              </button>
-            </div>
-            <div style={{ marginTop: 12 }}>
-              <UnifiedTransparencyBundleButton />
-            </div>
-          </div>
-          <Orb className="explore-hero-orb" size={200} priority />
-        </section>
-
-        <section className="wrap" style={{ marginBottom: 24 }}>
-          <div className="status-kpi-grid" data-testid="status-core-metrics">
-            <article className="panel status-kpi-card">
-              <div className="status-kpi-head">
-                <Database size={17} aria-hidden="true" />
-                <span>{t("p20StatusDbLabel")}</span>
-              </div>
-              <strong>
-                {status.database.connected ? t("p20StatusDbConnected") : t("unavailable")}
-              </strong>
-              <span className={`queue-dot ${status.database.connected ? "is-ok" : "is-crit"}`}>
-                {status.environment}
-              </span>
-            </article>
-
-            <article className="panel status-kpi-card">
-              <div className="status-kpi-head">
-                <Activity size={17} aria-hidden="true" />
-                <span>{t("p20StatusMigrationsLabel")}</span>
-              </div>
-              <strong data-testid="status-migrations-count">
-                {status.database.migrationsApplied}
-              </strong>
-              <span className="field-hint">forward-only PostgreSQL</span>
-            </article>
-
-            <article className="panel status-kpi-card">
-              <div className="status-kpi-head">
-                <ShieldCheck size={17} aria-hidden="true" />
-                <span>{t("p20StatusLedgerLabel")}</span>
-              </div>
-              <strong data-testid="status-ledger-balanced">
-                {t(
-                  status.ledger.balanced ? "p20StatusLedgerBalanced" : "p20StatusLedgerUnbalanced",
-                )}
-              </strong>
-              <span className="field-hint">
-                {status.ledger.transactionCount.toLocaleString(locale)} tx ·{" "}
-                {status.ledger.unbalancedTransactions} err
-              </span>
-            </article>
-
-            <article className="panel status-kpi-card" data-testid="status-circuit-breaker-card">
-              <div className="status-kpi-head">
-                <Lock size={17} aria-hidden="true" />
-                <span>{t("p21StatusWithdrawalsLabel")}</span>
-              </div>
-              <strong>
-                {t(
-                  status.withdrawalsPaused
-                    ? "p21StatusWithdrawalsPaused"
-                    : "p21StatusWithdrawalsOpen",
-                )}
-              </strong>
-              <span className={`queue-dot ${status.withdrawalsPaused ? "is-crit" : "is-ok"}`}>
-                {status.withdrawalsPaused ? "CIRCUIT BREAKER" : "FAIL-CLOSED"}
-              </span>
-            </article>
-          </div>
-        </section>
-
-        <section className="wrap" style={{ marginBottom: 24 }}>
-          <div className="panel">
-            <div className="panel-header" style={{ marginBottom: 14, flexWrap: "wrap", gap: 10 }}>
-              <h2 className="status-queues-title">{t("p20StatusQueuesTitle")}</h2>
-              <span className="tag">
-                {new Date(status.checkedAt).toLocaleString(locale === "fr" ? "fr-FR" : "en-US")}
-              </span>
-            </div>
-            <div className="status-queues-grid">
-              <div className="status-queue-box">
-                <div className="status-kpi-head">
-                  <Mail size={16} aria-hidden="true" />
-                  <strong>{t("p20StatusMailQueue")}</strong>
-                </div>
-                <div className="pill-row" style={{ marginTop: 10 }}>
-                  <span
-                    className={`queue-health-pill ${mailTotalPending > 20 ? "is-warn" : "is-ok"}`}
-                  >
-                    {t("p20StatusPending")}: <strong>{mailTotalPending}</strong>
-                  </span>
-                  <span className={`queue-health-pill ${mailFailed > 0 ? "is-crit" : "is-ok"}`}>
-                    {t("p20StatusFailed")}: <strong>{mailFailed}</strong>
-                  </span>
-                </div>
-              </div>
-              <div className="status-queue-box">
-                <div className="status-kpi-head">
-                  <Webhook size={16} aria-hidden="true" />
-                  <strong>{t("p20StatusWebhookQueue")}</strong>
-                </div>
-                <div className="pill-row" style={{ marginTop: 10 }}>
-                  <span className={`queue-health-pill ${whPending > 20 ? "is-warn" : "is-ok"}`}>
-                    {t("p20StatusPending")}: <strong>{whPending}</strong>
-                  </span>
-                  <span className={`queue-health-pill ${whFailed > 0 ? "is-crit" : "is-ok"}`}>
-                    {t("p20StatusFailed")}: <strong>{whFailed}</strong>
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div className="verifier-digest-row" style={{ marginTop: 18 }}>
-              <span className="field-hint">
-                SHA-256 ({status.schema})
-                {status.integrity.ed25519KeyId ? ` · Ed25519 ${status.integrity.ed25519KeyId}` : ""}
-              </span>
-              <code className="verifier-hash-code" data-testid="status-sha256">
-                {status.integrity.canonicalPayloadSha256}
-              </code>
-            </div>
-
-            <div className="button-row" style={{ marginTop: 16 }}>
-              <a
-                href="/api/public/status?download=1"
-                className="button button-small"
-                download
-                data-testid="status-download-json-btn"
-              >
-                <Download size={14} aria-hidden="true" /> {t("p20StatusDownloadJson")}
-              </a>
-              <a
-                href="/api/public/economy/solvency-proof?download=1"
-                className="button button-small button-secondary"
-                download
-                data-testid="status-download-solvency-btn"
-              >
-                <ShieldCheck size={14} aria-hidden="true" /> {t("p20StatusSolvencyLink")}
-              </a>
-              <a
-                href="/.well-known/ruvora-signing-key.json"
-                className="button button-small button-ghost"
-                target="_blank"
-                rel="noreferrer"
-                data-testid="status-ed25519-key-link"
-              >
-                <KeyRound size={14} aria-hidden="true" /> {t("p21Ed25519PublicKeyLink")}
-              </a>
-              <a
-                href="/.well-known/security.txt"
-                className="button button-small button-ghost"
-                target="_blank"
-                rel="noreferrer"
-                data-testid="status-security-txt-link"
-              >
-                <ShieldAlert size={14} aria-hidden="true" /> {t("p21SecurityTxtLink")}
-              </a>
-              <Link href="/economy#sha256-verifier" className="text-link">
-                {t("p20StatusOpenVerifier")} <ArrowUpRight size={14} aria-hidden="true" />
-              </Link>
-            </div>
-          </div>
-        </section>
-
-        <section className="wrap" style={{ marginBottom: 24 }}>
-          <ProofOfLiabilitiesCard mode="public" initialRoot={status.proofOfLiabilities} />
-        </section>
-
-        {sealOpen && (
-          <div
-            className="modal-backdrop"
-            role="presentation"
-            onClick={(e) => {
-              if (e.target === e.currentTarget) setSealOpen(false);
-            }}
-          >
-            <div
-              className="modal-card p21-seal-modal"
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="status-seal-title"
-              data-testid="crypto-seal-modal"
-            >
-              <div className="panel-header">
-                <h3 id="status-seal-title" className="inline-flex-gap">
-                  <ShieldCheck size={18} aria-hidden="true" /> {t("p21SealModalTitle")}
-                </h3>
-                <button
-                  type="button"
-                  className="button button-ghost button-small"
-                  onClick={() => setSealOpen(false)}
-                  aria-label={t("close")}
-                  data-testid="crypto-seal-modal-close"
-                >
-                  <XCircle size={15} aria-hidden="true" />
-                </button>
-              </div>
-              <p className="panel-description" style={{ marginTop: 8 }}>
-                {t("p21SealModalDesc")}
-              </p>
-              <dl className="p21-seal-dl" style={{ marginTop: 14 }}>
-                <div>
-                  <dt>{t("p21SealSha256Label")}</dt>
-                  <dd className="mono p21-wrap-anywhere">
-                    {status.integrity.canonicalPayloadSha256}
-                  </dd>
-                </div>
-                {status.integrity.ed25519KeyId && (
-                  <div>
-                    <dt>{t("p21Ed25519KeyIdLabel")}</dt>
-                    <dd className="mono">{status.integrity.ed25519KeyId}</dd>
-                  </div>
-                )}
-                <div>
-                  <dt>{t("p21SealCheckedAtLabel")}</dt>
-                  <dd>
-                    {new Date(status.checkedAt).toLocaleString(locale === "fr" ? "fr-FR" : "en-US")}
-                  </dd>
-                </div>
-              </dl>
-              <div className="p24-cli-box">
-                <div className="p24-inline-row" style={{ justifyContent: "space-between" }}>
-                  <small className="field-hint">{t("p24SealCliLabel")}</small>
+                {status.integrity.canonicalPayloadSha256 && (
                   <button
                     type="button"
-                    id="ruv-seal-cli-copy-btn"
-                    className="button button-ghost button-small"
-                    onClick={async () => {
-                      try {
-                        await navigator.clipboard.writeText(
-                          buildOfflineCliVerifyCommand({
-                            filename: "ruvora-system-status.json",
-                            expectedSha256: status.integrity.canonicalPayloadSha256,
-                            keyId: status.integrity.ed25519KeyId,
-                          }),
-                        );
-                      } catch {
-                        // Clipboard fallback
-                      }
-                    }}
+                    className="pill-tag p21-seal-pill"
+                    onClick={() => setSealOpen(true)}
+                    data-testid="status-crypto-seal-btn"
                   >
-                    <Copy size={12} aria-hidden="true" /> {t("p24SealCliCopy")}
+                    <CheckCircle2 size={13} aria-hidden="true" />
+                    {t("p21SealPillLabel")}
                   </button>
-                </div>
-                <code
-                  id="ruv-seal-cli-cmd"
-                  className="p24-mono-code"
-                  data-testid="ruv-seal-cli-cmd"
-                >
-                  {buildOfflineCliVerifyCommand({
-                    filename: "ruvora-system-status.json",
-                    expectedSha256: status.integrity.canonicalPayloadSha256,
-                    keyId: status.integrity.ed25519KeyId,
-                  })}
-                </code>
-              </div>
-              {sealCopied && <Notice message={t("p21SealCopiedNotice")} />}
-              <div className="form-actions" style={{ marginTop: 14 }}>
+                )}
+                {status.isDevelopment && (
+                  <span className="dev-banner compact">
+                    <FlaskConical size={14} /> {t("development")}
+                  </span>
+                )}
                 <button
                   type="button"
-                  className="button button-secondary button-small"
-                  onClick={() => void copyStatusSeal()}
-                  data-testid="crypto-seal-copy-btn"
+                  className="button button-small button-secondary"
+                  disabled={busy}
+                  onClick={() => void refresh()}
+                  data-testid="status-refresh-btn"
                 >
-                  {sealCopied ? <Check size={14} /> : <Copy size={14} />} {t("p21SealCopyBtn")}
+                  <RefreshCw size={14} /> {t("p11OpsRefreshBtn")}
                 </button>
-                <Link
-                  href="/verify-receipt"
+              </div>
+              <div style={{ marginTop: 12 }}>
+                <UnifiedTransparencyBundleButton />
+              </div>
+            </div>
+            <Orb className="explore-hero-orb" size={200} priority />
+          </section>
+
+          <section className="wrap" style={{ marginBottom: 24 }}>
+            <div className="status-kpi-grid" data-testid="status-core-metrics">
+              <article className="panel status-kpi-card">
+                <div className="status-kpi-head">
+                  <Database size={17} aria-hidden="true" />
+                  <span>{t("p20StatusDbLabel")}</span>
+                </div>
+                <strong>
+                  {status.database.connected ? t("p20StatusDbConnected") : t("unavailable")}
+                </strong>
+                <span className={`queue-dot ${status.database.connected ? "is-ok" : "is-crit"}`}>
+                  {status.environment}
+                </span>
+              </article>
+
+              <article className="panel status-kpi-card">
+                <div className="status-kpi-head">
+                  <Activity size={17} aria-hidden="true" />
+                  <span>{t("p20StatusMigrationsLabel")}</span>
+                </div>
+                <strong data-testid="status-migrations-count">
+                  {status.database.migrationsApplied}
+                </strong>
+                <span className="field-hint">forward-only PostgreSQL</span>
+              </article>
+
+              <article className="panel status-kpi-card">
+                <div className="status-kpi-head">
+                  <ShieldCheck size={17} aria-hidden="true" />
+                  <span>{t("p20StatusLedgerLabel")}</span>
+                </div>
+                <strong data-testid="status-ledger-balanced">
+                  {t(
+                    status.ledger.balanced
+                      ? "p20StatusLedgerBalanced"
+                      : "p20StatusLedgerUnbalanced",
+                  )}
+                </strong>
+                <span className="field-hint">
+                  {status.ledger.transactionCount.toLocaleString(locale)} tx ·{" "}
+                  {status.ledger.unbalancedTransactions} err
+                </span>
+              </article>
+
+              <article className="panel status-kpi-card" data-testid="status-circuit-breaker-card">
+                <div className="status-kpi-head">
+                  <Lock size={17} aria-hidden="true" />
+                  <span>{t("p21StatusWithdrawalsLabel")}</span>
+                </div>
+                <strong>
+                  {t(
+                    status.withdrawalsPaused
+                      ? "p21StatusWithdrawalsPaused"
+                      : "p21StatusWithdrawalsOpen",
+                  )}
+                </strong>
+                <span className={`queue-dot ${status.withdrawalsPaused ? "is-crit" : "is-ok"}`}>
+                  {status.withdrawalsPaused ? "CIRCUIT BREAKER" : "FAIL-CLOSED"}
+                </span>
+              </article>
+            </div>
+          </section>
+
+          <section className="wrap" style={{ marginBottom: 24 }}>
+            <div className="panel">
+              <div className="panel-header" style={{ marginBottom: 14, flexWrap: "wrap", gap: 10 }}>
+                <h2 className="status-queues-title">{t("p20StatusQueuesTitle")}</h2>
+                <span className="tag">
+                  {new Date(status.checkedAt).toLocaleString(locale === "fr" ? "fr-FR" : "en-US")}
+                </span>
+              </div>
+              <div className="status-queues-grid">
+                <div className="status-queue-box">
+                  <div className="status-kpi-head">
+                    <Mail size={16} aria-hidden="true" />
+                    <strong>{t("p20StatusMailQueue")}</strong>
+                  </div>
+                  <div className="pill-row" style={{ marginTop: 10 }}>
+                    <span
+                      className={`queue-health-pill ${mailTotalPending > 20 ? "is-warn" : "is-ok"}`}
+                    >
+                      {t("p20StatusPending")}: <strong>{mailTotalPending}</strong>
+                    </span>
+                    <span className={`queue-health-pill ${mailFailed > 0 ? "is-crit" : "is-ok"}`}>
+                      {t("p20StatusFailed")}: <strong>{mailFailed}</strong>
+                    </span>
+                  </div>
+                </div>
+                <div className="status-queue-box">
+                  <div className="status-kpi-head">
+                    <Webhook size={16} aria-hidden="true" />
+                    <strong>{t("p20StatusWebhookQueue")}</strong>
+                  </div>
+                  <div className="pill-row" style={{ marginTop: 10 }}>
+                    <span className={`queue-health-pill ${whPending > 20 ? "is-warn" : "is-ok"}`}>
+                      {t("p20StatusPending")}: <strong>{whPending}</strong>
+                    </span>
+                    <span className={`queue-health-pill ${whFailed > 0 ? "is-crit" : "is-ok"}`}>
+                      {t("p20StatusFailed")}: <strong>{whFailed}</strong>
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="verifier-digest-row" style={{ marginTop: 18 }}>
+                <span className="field-hint">
+                  SHA-256 ({status.schema})
+                  {status.integrity.ed25519KeyId
+                    ? ` · Ed25519 ${status.integrity.ed25519KeyId}`
+                    : ""}
+                </span>
+                <code className="verifier-hash-code" data-testid="status-sha256">
+                  {status.integrity.canonicalPayloadSha256}
+                </code>
+              </div>
+
+              <div className="button-row" style={{ marginTop: 16 }}>
+                <a
+                  href="/api/public/status?download=1"
                   className="button button-small"
-                  onClick={() => setSealOpen(false)}
+                  download
+                  data-testid="status-download-json-btn"
                 >
-                  <ShieldCheck size={14} aria-hidden="true" /> {t("p21SealOpenVerifierBtn")}
+                  <Download size={14} aria-hidden="true" /> {t("p20StatusDownloadJson")}
+                </a>
+                <a
+                  href="/api/public/economy/solvency-proof?download=1"
+                  className="button button-small button-secondary"
+                  download
+                  data-testid="status-download-solvency-btn"
+                >
+                  <ShieldCheck size={14} aria-hidden="true" /> {t("p20StatusSolvencyLink")}
+                </a>
+                <a
+                  href="/.well-known/ruvora-signing-key.json"
+                  className="button button-small button-ghost"
+                  target="_blank"
+                  rel="noreferrer"
+                  data-testid="status-ed25519-key-link"
+                >
+                  <KeyRound size={14} aria-hidden="true" /> {t("p21Ed25519PublicKeyLink")}
+                </a>
+                <a
+                  href="/.well-known/security.txt"
+                  className="button button-small button-ghost"
+                  target="_blank"
+                  rel="noreferrer"
+                  data-testid="status-security-txt-link"
+                >
+                  <ShieldAlert size={14} aria-hidden="true" /> {t("p21SecurityTxtLink")}
+                </a>
+                <Link href="/economy#sha256-verifier" className="text-link">
+                  {t("p20StatusOpenVerifier")} <ArrowUpRight size={14} aria-hidden="true" />
                 </Link>
               </div>
             </div>
-          </div>
-        )}
-      </main>
-      <FloatingBackToTopButton />
-      <Footer />
-    </>
+          </section>
+
+          <section className="wrap" style={{ marginBottom: 24 }}>
+            <ProofOfLiabilitiesCard mode="public" initialRoot={status.proofOfLiabilities} />
+          </section>
+
+          {sealOpen && (
+            <div
+              className="modal-backdrop"
+              role="presentation"
+              onClick={(e) => {
+                if (e.target === e.currentTarget) setSealOpen(false);
+              }}
+            >
+              <div
+                className="modal-card p21-seal-modal"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="status-seal-title"
+                data-testid="crypto-seal-modal"
+              >
+                <div className="panel-header">
+                  <h3 id="status-seal-title" className="inline-flex-gap">
+                    <ShieldCheck size={18} aria-hidden="true" /> {t("p21SealModalTitle")}
+                  </h3>
+                  <button
+                    type="button"
+                    className="button button-ghost button-small"
+                    onClick={() => setSealOpen(false)}
+                    aria-label={t("close")}
+                    data-testid="crypto-seal-modal-close"
+                  >
+                    <XCircle size={15} aria-hidden="true" />
+                  </button>
+                </div>
+                <p className="panel-description" style={{ marginTop: 8 }}>
+                  {t("p21SealModalDesc")}
+                </p>
+                <dl className="p21-seal-dl" style={{ marginTop: 14 }}>
+                  <div>
+                    <dt>{t("p21SealSha256Label")}</dt>
+                    <dd className="mono p21-wrap-anywhere">
+                      {status.integrity.canonicalPayloadSha256}
+                    </dd>
+                  </div>
+                  {status.integrity.ed25519KeyId && (
+                    <div>
+                      <dt>{t("p21Ed25519KeyIdLabel")}</dt>
+                      <dd className="mono">{status.integrity.ed25519KeyId}</dd>
+                    </div>
+                  )}
+                  <div>
+                    <dt>{t("p21SealCheckedAtLabel")}</dt>
+                    <dd>
+                      {new Date(status.checkedAt).toLocaleString(
+                        locale === "fr" ? "fr-FR" : "en-US",
+                      )}
+                    </dd>
+                  </div>
+                </dl>
+                <div className="p24-cli-box">
+                  <div className="p24-inline-row" style={{ justifyContent: "space-between" }}>
+                    <small className="field-hint">{t("p24SealCliLabel")}</small>
+                    <button
+                      type="button"
+                      id="ruv-seal-cli-copy-btn"
+                      className="button button-ghost button-small"
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(
+                            buildOfflineCliVerifyCommand({
+                              filename: "ruvora-system-status.json",
+                              expectedSha256: status.integrity.canonicalPayloadSha256,
+                              keyId: status.integrity.ed25519KeyId,
+                            }),
+                          );
+                        } catch {
+                          // Clipboard fallback
+                        }
+                      }}
+                    >
+                      <Copy size={12} aria-hidden="true" /> {t("p24SealCliCopy")}
+                    </button>
+                  </div>
+                  <code
+                    id="ruv-seal-cli-cmd"
+                    className="p24-mono-code"
+                    data-testid="ruv-seal-cli-cmd"
+                  >
+                    {buildOfflineCliVerifyCommand({
+                      filename: "ruvora-system-status.json",
+                      expectedSha256: status.integrity.canonicalPayloadSha256,
+                      keyId: status.integrity.ed25519KeyId,
+                    })}
+                  </code>
+                </div>
+                {sealCopied && <Notice message={t("p21SealCopiedNotice")} />}
+                <div className="form-actions" style={{ marginTop: 14 }}>
+                  <button
+                    type="button"
+                    className="button button-secondary button-small"
+                    onClick={() => void copyStatusSeal()}
+                    data-testid="crypto-seal-copy-btn"
+                  >
+                    {sealCopied ? <Check size={14} /> : <Copy size={14} />} {t("p21SealCopyBtn")}
+                  </button>
+                  <Link
+                    href="/verify-receipt"
+                    className="button button-small"
+                    onClick={() => setSealOpen(false)}
+                  >
+                    <ShieldCheck size={14} aria-hidden="true" /> {t("p21SealOpenVerifierBtn")}
+                  </Link>
+                </div>
+              </div>
+            </div>
+          )}
+        </main>
+        <FloatingBackToTopButton />
+        <Footer />
+      </div>
+    </div>
   );
 }
 

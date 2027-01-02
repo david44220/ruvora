@@ -456,7 +456,8 @@ export async function getPublicProfile(handle: string) {
     .sort((a, b) => Number(b.pinned) - Number(a.pinned));
 
   const { getCreatorRetentionSummary } = await import("./retention");
-  const [retention, publishedCollections] = await Promise.all([
+  const { getActiveCreatorPlanSummary } = await import("./pass29");
+  const [retention, publishedCollections, creatorPlan] = await Promise.all([
     getCreatorRetentionSummary(user.id),
     db.creatorCollection.findMany({
       where: { creatorId: user.id, published: true },
@@ -464,6 +465,7 @@ export async function getPublicProfile(handle: string) {
       take: 6,
       include: { _count: { select: { items: true } } },
     }),
+    getActiveCreatorPlanSummary(db, user.id),
   ]);
 
   return {
@@ -487,6 +489,9 @@ export async function getPublicProfile(handle: string) {
       ...user,
       avatarStorageKey: undefined,
       avatarUrl: userAvatarUrl(user.handle, user.avatarStorageKey),
+      creatorPro: creatorPlan.planCode === "CREATOR_PRO",
+      mediaKitTheme: creatorPlan.mediaKitTheme,
+      hideRuvoraFooter: creatorPlan.hideRuvoraFooter,
       spotlightBanner: (() => {
         const parsed = normalizeSpotlightBanner(user.spotlightBanner);
         return isSpotlightActive(parsed) ? parsed : null;

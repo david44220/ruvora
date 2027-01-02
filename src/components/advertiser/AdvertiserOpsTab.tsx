@@ -11,6 +11,10 @@ import { OfflineWebhookHmacSandboxCard } from "../pass20-security-status-ux";
 import { ExportsToolsMenu } from "../pass26-calm-ux";
 import { WorkspaceExecutiveDigestCard } from "../pass26-security-features-ux";
 import { WorkspaceSubscriptionCard } from "../pass28-monetization-ops-ux";
+import {
+  BrandDealEscrowDeskPanel,
+  WorkspaceKybVerifiedBadgePanel,
+} from "../pass29-monetization-escrow-ux";
 
 type OpsFocusKey = "all" | "reports" | "webhooks" | "team";
 
@@ -81,6 +85,8 @@ export function AdvertiserOpsTab({
 
       <div className={`adv-ops-focus-group ${show("reports") ? "" : "is-hidden-focus"}`}>
         <WorkspaceSubscriptionCard workspaceId={workspaceId} />
+        <WorkspaceKybVerifiedBadgePanel workspaceId={workspaceId} />
+        <BrandDealEscrowDeskPanel workspaceId={workspaceId} />
         <WorkspaceExecutiveDigestCard workspaceId={workspaceId} />
         <MonthlyAccountingZipCard scope="advertiser" workspaceId={workspaceId} />
         <CampaignShareReportsPanel campaigns={campaigns} workspaceId={workspaceId} />

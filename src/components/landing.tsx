@@ -196,6 +196,24 @@ export default function Landing({ showcase }: { showcase?: LandingShowcaseData }
                 <ArrowUpRight size={17} />
               </Link>
             </div>
+            <nav
+              className="p29-landing-jump"
+              aria-label={t("p29LandingJumpPlans")}
+              data-testid="landing-quick-jump"
+            >
+              <Link href="/pricing" className="p29-landing-jump-pill">
+                <span>{t("p29LandingJumpPlans")}</span>
+                <ArrowUpRight size={13} aria-hidden="true" />
+              </Link>
+              <Link href="/economy" className="p29-landing-jump-pill">
+                <span>{t("p29LandingJumpEconomy")}</span>
+                <ArrowUpRight size={13} aria-hidden="true" />
+              </Link>
+              <Link href="/explore" className="p29-landing-jump-pill">
+                <span>{t("p29LandingJumpExplore")}</span>
+                <ArrowUpRight size={13} aria-hidden="true" />
+              </Link>
+            </nav>
             <div className="hero-small">
               <span className="small-avatars">
                 <span>a</span>

@@ -43,6 +43,7 @@ import {
   type WatchOnlyViewKeyItem,
   type WithdrawalGuardView,
 } from "@/lib/pass22";
+import { PublicAmbientStage } from "./pass28-public-bento-ux";
 import { maskSensitiveText } from "@/lib/pass27";
 import { usePrivacyEye } from "./pass17-visual-ux";
 import { UnsavedChangesPill } from "./pass25-clarity-ux";
@@ -1514,297 +1515,300 @@ export function PublicAuditViewPortalPage() {
 export function PublicZeroTrustGuidePage() {
   const { t } = useLocale();
   return (
-    <>
-      <ReadingProgressBar />
-      <PublicNav />
-      <main id="main" className="public-page guide-page" data-testid="public-guide-page">
-        <section className="wrap explore-hero">
-          <div className="explore-hero-copy">
-            <Eyebrow>{t("p22GuideEyebrow")}</Eyebrow>
-            <h1>{t("p22GuideTitle")}</h1>
-            <p className="lead">{t("p22GuideSubtitle")}</p>
-            <div className="button-row" style={{ marginTop: 18 }}>
-              <Link href="/verify-receipt" className="button button-small">
-                <ShieldCheck size={14} /> {t("p22GuideCtaVerify")}
-              </Link>
-              <Link href="/audit-view" className="button button-small button-secondary">
-                <Eye size={14} /> {t("p22GuideCtaAudit")}
-              </Link>
-              <ZenModeToggle />
-              <Link href="/economy" className="text-link">
-                {t("p22GuideCtaEconomy")} <ArrowUpRight size={14} />
-              </Link>
-              <Link href="/status" className="text-link">
-                {t("p22GuideCtaStatus")} <ArrowUpRight size={14} />
-              </Link>
+    <div className="p28-public-glass-shell p29-public-glass-page">
+      <PublicAmbientStage variant="heroBg" />
+      <div className="p28-public-glass-content">
+        <ReadingProgressBar />
+        <PublicNav />
+        <main id="main" className="public-page guide-page" data-testid="public-guide-page">
+          <section className="wrap explore-hero">
+            <div className="explore-hero-copy">
+              <Eyebrow>{t("p22GuideEyebrow")}</Eyebrow>
+              <h1>{t("p22GuideTitle")}</h1>
+              <p className="lead">{t("p22GuideSubtitle")}</p>
+              <div className="button-row" style={{ marginTop: 18 }}>
+                <Link href="/verify-receipt" className="button button-small">
+                  <ShieldCheck size={14} /> {t("p22GuideCtaVerify")}
+                </Link>
+                <Link href="/audit-view" className="button button-small button-secondary">
+                  <Eye size={14} /> {t("p22GuideCtaAudit")}
+                </Link>
+                <ZenModeToggle />
+                <Link href="/economy" className="text-link">
+                  {t("p22GuideCtaEconomy")} <ArrowUpRight size={14} />
+                </Link>
+                <Link href="/status" className="text-link">
+                  {t("p22GuideCtaStatus")} <ArrowUpRight size={14} />
+                </Link>
+              </div>
             </div>
-          </div>
-          <Orb className="explore-hero-orb" size={200} priority />
-        </section>
+            <Orb className="explore-hero-orb" size={200} priority />
+          </section>
 
-        <section className="wrap" style={{ marginBottom: 32 }}>
-          <div className="p22-guide-grid">
-            <article className="panel">
-              <h2>{t("p22GuideSec1Title")}</h2>
-              <p className="muted-copy" style={{ marginTop: 8 }}>
-                {t("p22GuideSec1Desc")}
-              </p>
-              <svg
-                className="p22-guide-diagram"
-                viewBox="0 0 560 150"
-                role="img"
-                aria-label={t("p22GuideSec1Title")}
-              >
-                <rect
-                  x="16"
-                  y="24"
-                  width="120"
-                  height="102"
-                  rx="12"
-                  fill="#17130f"
-                  stroke="#edbd89"
-                  strokeWidth="1.4"
-                />
-                <text
-                  x="76"
-                  y="64"
-                  textAnchor="middle"
-                  fill="#edbd89"
-                  fontSize="13"
-                  fontWeight="700"
+          <section className="wrap" style={{ marginBottom: 32 }}>
+            <div className="p22-guide-grid">
+              <article className="panel">
+                <h2>{t("p22GuideSec1Title")}</h2>
+                <p className="muted-copy" style={{ marginTop: 8 }}>
+                  {t("p22GuideSec1Desc")}
+                </p>
+                <svg
+                  className="p22-guide-diagram"
+                  viewBox="0 0 560 150"
+                  role="img"
+                  aria-label={t("p22GuideSec1Title")}
                 >
-                  EUR
-                </text>
-                <text x="76" y="88" textAnchor="middle" fill="#cfc7bc" fontSize="10">
-                  BigInt Cents
-                </text>
-                <text x="76" y="106" textAnchor="middle" fill="#a6e3b8" fontSize="10">
-                  SUM = 0
-                </text>
+                  <rect
+                    x="16"
+                    y="24"
+                    width="120"
+                    height="102"
+                    rx="12"
+                    fill="#17130f"
+                    stroke="#edbd89"
+                    strokeWidth="1.4"
+                  />
+                  <text
+                    x="76"
+                    y="64"
+                    textAnchor="middle"
+                    fill="#edbd89"
+                    fontSize="13"
+                    fontWeight="700"
+                  >
+                    EUR
+                  </text>
+                  <text x="76" y="88" textAnchor="middle" fill="#cfc7bc" fontSize="10">
+                    BigInt Cents
+                  </text>
+                  <text x="76" y="106" textAnchor="middle" fill="#a6e3b8" fontSize="10">
+                    SUM = 0
+                  </text>
 
-                <rect
-                  x="152"
-                  y="24"
-                  width="120"
-                  height="102"
-                  rx="12"
-                  fill="#17130f"
-                  stroke="#8a7a65"
-                  strokeWidth="1.2"
-                />
-                <text
-                  x="212"
-                  y="64"
-                  textAnchor="middle"
-                  fill="#f4f0e8"
-                  fontSize="13"
-                  fontWeight="700"
+                  <rect
+                    x="152"
+                    y="24"
+                    width="120"
+                    height="102"
+                    rx="12"
+                    fill="#17130f"
+                    stroke="#8a7a65"
+                    strokeWidth="1.2"
+                  />
+                  <text
+                    x="212"
+                    y="64"
+                    textAnchor="middle"
+                    fill="#f4f0e8"
+                    fontSize="13"
+                    fontWeight="700"
+                  >
+                    RU
+                  </text>
+                  <text x="212" y="88" textAnchor="middle" fill="#cfc7bc" fontSize="10">
+                    Reward Units
+                  </text>
+                  <text x="212" y="106" textAnchor="middle" fill="#edbd89" fontSize="10">
+                    Non-Monetary
+                  </text>
+
+                  <rect
+                    x="288"
+                    y="24"
+                    width="120"
+                    height="102"
+                    rx="12"
+                    fill="#17130f"
+                    stroke="#8a7a65"
+                    strokeWidth="1.2"
+                  />
+                  <text
+                    x="348"
+                    y="64"
+                    textAnchor="middle"
+                    fill="#f4f0e8"
+                    fontSize="13"
+                    fontWeight="700"
+                  >
+                    XP
+                  </text>
+                  <text x="348" y="88" textAnchor="middle" fill="#cfc7bc" fontSize="10">
+                    Progression
+                  </text>
+                  <text x="348" y="106" textAnchor="middle" fill="#cfc7bc" fontSize="10">
+                    0 EUR Value
+                  </text>
+
+                  <rect
+                    x="424"
+                    y="24"
+                    width="120"
+                    height="102"
+                    rx="12"
+                    fill="#17130f"
+                    stroke="#8a7a65"
+                    strokeWidth="1.2"
+                  />
+                  <text
+                    x="484"
+                    y="64"
+                    textAnchor="middle"
+                    fill="#f4f0e8"
+                    fontSize="13"
+                    fontWeight="700"
+                  >
+                    EP
+                  </text>
+                  <text x="484" y="88" textAnchor="middle" fill="#cfc7bc" fontSize="10">
+                    Event Points
+                  </text>
+                  <text x="484" y="106" textAnchor="middle" fill="#cfc7bc" fontSize="10">
+                    Scoped Events
+                  </text>
+                </svg>
+              </article>
+
+              <article className="panel">
+                <h2>{t("p22GuideSec2Title")}</h2>
+                <p className="muted-copy" style={{ marginTop: 8 }}>
+                  {t("p22GuideSec2Desc")}
+                </p>
+                <svg
+                  className="p22-guide-diagram"
+                  viewBox="0 0 560 150"
+                  role="img"
+                  aria-label={t("p22GuideSec2Title")}
                 >
-                  RU
-                </text>
-                <text x="212" y="88" textAnchor="middle" fill="#cfc7bc" fontSize="10">
-                  Reward Units
-                </text>
-                <text x="212" y="106" textAnchor="middle" fill="#edbd89" fontSize="10">
-                  Non-Monetary
-                </text>
+                  <rect
+                    x="14"
+                    y="42"
+                    width="116"
+                    height="66"
+                    rx="10"
+                    fill="#17130f"
+                    stroke="#edbd89"
+                  />
+                  <text
+                    x="72"
+                    y="72"
+                    textAnchor="middle"
+                    fill="#f4f0e8"
+                    fontSize="11"
+                    fontWeight="700"
+                  >
+                    SERIALIZABLE
+                  </text>
+                  <text x="72" y="90" textAnchor="middle" fill="#cfc7bc" fontSize="10">
+                    Double-Entry
+                  </text>
+                  <line x1="130" y1="75" x2="152" y2="75" stroke="#edbd89" strokeWidth="1.5" />
 
-                <rect
-                  x="288"
-                  y="24"
-                  width="120"
-                  height="102"
-                  rx="12"
-                  fill="#17130f"
-                  stroke="#8a7a65"
-                  strokeWidth="1.2"
-                />
-                <text
-                  x="348"
-                  y="64"
-                  textAnchor="middle"
-                  fill="#f4f0e8"
-                  fontSize="13"
-                  fontWeight="700"
-                >
-                  XP
-                </text>
-                <text x="348" y="88" textAnchor="middle" fill="#cfc7bc" fontSize="10">
-                  Progression
-                </text>
-                <text x="348" y="106" textAnchor="middle" fill="#cfc7bc" fontSize="10">
-                  0 EUR Value
-                </text>
+                  <rect
+                    x="152"
+                    y="42"
+                    width="122"
+                    height="66"
+                    rx="10"
+                    fill="#17130f"
+                    stroke="#edbd89"
+                  />
+                  <text
+                    x="213"
+                    y="72"
+                    textAnchor="middle"
+                    fill="#f4f0e8"
+                    fontSize="11"
+                    fontWeight="700"
+                  >
+                    RFC-6962
+                  </text>
+                  <text x="213" y="90" textAnchor="middle" fill="#cfc7bc" fontSize="10">
+                    Merkle Root
+                  </text>
+                  <line x1="274" y1="75" x2="296" y2="75" stroke="#edbd89" strokeWidth="1.5" />
 
-                <rect
-                  x="424"
-                  y="24"
-                  width="120"
-                  height="102"
-                  rx="12"
-                  fill="#17130f"
-                  stroke="#8a7a65"
-                  strokeWidth="1.2"
-                />
-                <text
-                  x="484"
-                  y="64"
-                  textAnchor="middle"
-                  fill="#f4f0e8"
-                  fontSize="13"
-                  fontWeight="700"
-                >
-                  EP
-                </text>
-                <text x="484" y="88" textAnchor="middle" fill="#cfc7bc" fontSize="10">
-                  Event Points
-                </text>
-                <text x="484" y="106" textAnchor="middle" fill="#cfc7bc" fontSize="10">
-                  Scoped Events
-                </text>
-              </svg>
-            </article>
+                  <rect
+                    x="296"
+                    y="42"
+                    width="114"
+                    height="66"
+                    rx="10"
+                    fill="#17130f"
+                    stroke="#edbd89"
+                  />
+                  <text
+                    x="353"
+                    y="72"
+                    textAnchor="middle"
+                    fill="#f4f0e8"
+                    fontSize="11"
+                    fontWeight="700"
+                  >
+                    Ed25519
+                  </text>
+                  <text x="353" y="90" textAnchor="middle" fill="#cfc7bc" fontSize="10">
+                    Signed JSON
+                  </text>
+                  <line x1="410" y1="75" x2="432" y2="75" stroke="#edbd89" strokeWidth="1.5" />
 
-            <article className="panel">
-              <h2>{t("p22GuideSec2Title")}</h2>
-              <p className="muted-copy" style={{ marginTop: 8 }}>
-                {t("p22GuideSec2Desc")}
-              </p>
-              <svg
-                className="p22-guide-diagram"
-                viewBox="0 0 560 150"
-                role="img"
-                aria-label={t("p22GuideSec2Title")}
-              >
-                <rect
-                  x="14"
-                  y="42"
-                  width="116"
-                  height="66"
-                  rx="10"
-                  fill="#17130f"
-                  stroke="#edbd89"
-                />
-                <text
-                  x="72"
-                  y="72"
-                  textAnchor="middle"
-                  fill="#f4f0e8"
-                  fontSize="11"
-                  fontWeight="700"
-                >
-                  SERIALIZABLE
-                </text>
-                <text x="72" y="90" textAnchor="middle" fill="#cfc7bc" fontSize="10">
-                  Double-Entry
-                </text>
-                <line x1="130" y1="75" x2="152" y2="75" stroke="#edbd89" strokeWidth="1.5" />
+                  <rect
+                    x="432"
+                    y="42"
+                    width="114"
+                    height="66"
+                    rx="10"
+                    fill="#17130f"
+                    stroke="#a6e3b8"
+                  />
+                  <text
+                    x="489"
+                    y="72"
+                    textAnchor="middle"
+                    fill="#a6e3b8"
+                    fontSize="11"
+                    fontWeight="700"
+                  >
+                    WebCrypto
+                  </text>
+                  <text x="489" y="90" textAnchor="middle" fill="#cfc7bc" fontSize="10">
+                    100% Offline
+                  </text>
+                </svg>
+              </article>
 
-                <rect
-                  x="152"
-                  y="42"
-                  width="122"
-                  height="66"
-                  rx="10"
-                  fill="#17130f"
-                  stroke="#edbd89"
-                />
-                <text
-                  x="213"
-                  y="72"
-                  textAnchor="middle"
-                  fill="#f4f0e8"
-                  fontSize="11"
-                  fontWeight="700"
-                >
-                  RFC-6962
-                </text>
-                <text x="213" y="90" textAnchor="middle" fill="#cfc7bc" fontSize="10">
-                  Merkle Root
-                </text>
-                <line x1="274" y1="75" x2="296" y2="75" stroke="#edbd89" strokeWidth="1.5" />
+              <article className="panel">
+                <h2>{t("p22GuideSec3Title")}</h2>
+                <p className="muted-copy" style={{ marginTop: 8 }}>
+                  {t("p22GuideSec3Desc")}
+                </p>
+                <div className="button-row" style={{ marginTop: 14 }}>
+                  <span className="tag">AES-256-GCM ap1:</span>
+                  <span className="tag">24h Ratchet Guard</span>
+                  <span className="tag">24h IBAN Quarantine</span>
+                  <span className="tag">Strict UA Binding</span>
+                  <span className="tag">5-Pwd HMAC History</span>
+                </div>
+              </article>
 
-                <rect
-                  x="296"
-                  y="42"
-                  width="114"
-                  height="66"
-                  rx="10"
-                  fill="#17130f"
-                  stroke="#edbd89"
-                />
-                <text
-                  x="353"
-                  y="72"
-                  textAnchor="middle"
-                  fill="#f4f0e8"
-                  fontSize="11"
-                  fontWeight="700"
-                >
-                  Ed25519
-                </text>
-                <text x="353" y="90" textAnchor="middle" fill="#cfc7bc" fontSize="10">
-                  Signed JSON
-                </text>
-                <line x1="410" y1="75" x2="432" y2="75" stroke="#edbd89" strokeWidth="1.5" />
-
-                <rect
-                  x="432"
-                  y="42"
-                  width="114"
-                  height="66"
-                  rx="10"
-                  fill="#17130f"
-                  stroke="#a6e3b8"
-                />
-                <text
-                  x="489"
-                  y="72"
-                  textAnchor="middle"
-                  fill="#a6e3b8"
-                  fontSize="11"
-                  fontWeight="700"
-                >
-                  WebCrypto
-                </text>
-                <text x="489" y="90" textAnchor="middle" fill="#cfc7bc" fontSize="10">
-                  100% Offline
-                </text>
-              </svg>
-            </article>
-
-            <article className="panel">
-              <h2>{t("p22GuideSec3Title")}</h2>
-              <p className="muted-copy" style={{ marginTop: 8 }}>
-                {t("p22GuideSec3Desc")}
-              </p>
-              <div className="button-row" style={{ marginTop: 14 }}>
-                <span className="tag">AES-256-GCM ap1:</span>
-                <span className="tag">24h Ratchet Guard</span>
-                <span className="tag">24h IBAN Quarantine</span>
-                <span className="tag">Strict UA Binding</span>
-                <span className="tag">5-Pwd HMAC History</span>
-              </div>
-            </article>
-
-            <article className="panel">
-              <h2>{t("p22GuideSec4Title")}</h2>
-              <p className="muted-copy" style={{ marginTop: 8 }}>
-                {t("p22GuideSec4Desc")}
-              </p>
-              <div className="button-row" style={{ marginTop: 14 }}>
-                <span className="tag">Escrow First</span>
-                <span className="tag">4-Eyes Approvals</span>
-                <span className="tag">Append-Only Audit</span>
-                <span className="tag">RGPD Art. 17 & 20</span>
-              </div>
-            </article>
-          </div>
-        </section>
-      </main>
-      <FloatingBackToTopButton />
-      <Footer />
-    </>
+              <article className="panel">
+                <h2>{t("p22GuideSec4Title")}</h2>
+                <p className="muted-copy" style={{ marginTop: 8 }}>
+                  {t("p22GuideSec4Desc")}
+                </p>
+                <div className="button-row" style={{ marginTop: 14 }}>
+                  <span className="tag">Escrow First</span>
+                  <span className="tag">4-Eyes Approvals</span>
+                  <span className="tag">Append-Only Audit</span>
+                  <span className="tag">RGPD Art. 17 & 20</span>
+                </div>
+              </article>
+            </div>
+          </section>
+        </main>
+        <FloatingBackToTopButton />
+        <Footer />
+      </div>
+    </div>
   );
 }
 

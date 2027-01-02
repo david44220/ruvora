@@ -1030,6 +1030,82 @@ export function CommandPalette({
       );
     }
 
+    // Pass 29: Command Palette V14 — /pricing, Creator Pro, Storefront Promos, KYB Seal, Event Co-Hosts
+    list.push({
+      id: "p29-pricing-page",
+      section: "nav",
+      label: t("p29CmdPricing"),
+      subtitle: "/pricing",
+      href: "/pricing",
+      keywords: [
+        "pricing",
+        "tarifs",
+        "plans",
+        "fees",
+        "frais",
+        "roi",
+        "calculator",
+        "pro",
+        "agency",
+      ],
+    });
+    if (user.roles.includes("CREATOR")) {
+      list.push(
+        {
+          id: "p29-creator-pro",
+          section: "nav",
+          label: t("p29CmdCreatorPro"),
+          subtitle: "/app/creator?tab=monetization",
+          href: "/app/creator?tab=monetization",
+          keywords: [
+            "creator pro",
+            "createur pro",
+            "media kit",
+            "theme",
+            "white-label",
+            "3%",
+            "97%",
+          ],
+        },
+        {
+          id: "p29-store-promos",
+          section: "nav",
+          label: t("p29CmdStorePromos"),
+          subtitle: "/app/creator?tab=monetization",
+          href: "/app/creator?tab=monetization",
+          keywords: ["promo", "code", "discount", "remise", "boutique", "store", "spotlight"],
+        },
+      );
+    }
+    if (user.roles.includes("ADVERTISER")) {
+      list.push({
+        id: "p29-kyb-seal",
+        section: "nav",
+        label: t("p29CmdKybSeal"),
+        subtitle: "/app/advertiser?tab=ops",
+        href: "/app/advertiser?tab=ops",
+        keywords: [
+          "kyb",
+          "verified brand",
+          "marque verifiee",
+          "sceau",
+          "escrow",
+          "sequestre",
+          "deal room",
+        ],
+      });
+    }
+    if (user.roles.includes("CREATOR") || user.roles.includes("ADVERTISER")) {
+      list.push({
+        id: "p29-event-cohosts",
+        section: "nav",
+        label: t("p29CmdEventCoHosts"),
+        subtitle: "/app/event-studio",
+        href: "/app/event-studio",
+        keywords: ["co-host", "cohost", "co-animateur", "event", "evenement", "invite"],
+      });
+    }
+
     return list;
   }, [user, campaigns, paletteMeta, t, locale, pathname]);
 

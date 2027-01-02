@@ -188,6 +188,13 @@ export interface RuvoraEvent {
   _count?: { memberships: number };
   participantCount?: number;
   campaigns?: Campaign[];
+  coHosts?: {
+    id: string;
+    role: string;
+    handle: string | null;
+    displayName: string;
+    audienceStatus: string;
+  }[];
 }
 export interface Transaction {
   id: string;
@@ -283,6 +290,13 @@ export interface Dashboard {
     pendingBrandInquiries?: number;
     pendingAdminReviews: number;
     unreadNotifications: number;
+  };
+  activePlanSummary?: {
+    creatorPlan: string;
+    creatorBillingCycle: string;
+    workspacePlan: string;
+    workspaceBillingCycle: string;
+    verifiedBrand: boolean;
   };
   cockpit?: CockpitSummary;
   paletteMeta?: DashboardPaletteMeta;

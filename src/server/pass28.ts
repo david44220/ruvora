@@ -47,6 +47,18 @@ import {
   upsertPartnershipAgreementSchema,
   type SaasPlanCode,
 } from "../lib/pass28";
+import {
+  applyStorePromoDiscount,
+  buildRevenuePnlStackedSvg,
+  getBillingCyclePeriodBounds,
+  getWorkspacePlanFeeMinor,
+  normalizeStorePromoCode,
+  normalizeWhiteLabelTheme,
+  WORKSPACE_ANNUAL_FEES_MINOR,
+  type BillingCycle,
+  type StorePromoDiscountType,
+} from "../lib/pass29";
+import { assertCommerceVelocityAllowed, getActiveCreatorPlanSummary } from "./pass29";
 
 function sha256Hex(value: string | Buffer): string {
   return createHash("sha256").update(value).digest("hex");
@@ -139,7 +151,6 @@ async function postZeroSumTransfer(
 
 export async function getWorkspaceSubscription(user: User, workspaceId?: string) {
   const ws = await resolveAdvertiserWorkspace(user, workspaceId, "VIEW");
-  const period = getBillingPeriodBounds();
 
   const [sub, seatsUsed, alertRulesUsed, shortlistsUsed, ownerRow, balanceAgg] = await Promise.all([
     db.workspaceSubscription.findUnique({ where: { ownerId: ws.ownerId } }),
@@ -164,6 +175,9 @@ export async function getWorkspaceSubscription(user: User, workspaceId?: string)
 
   const activePlanCode: SaasPlanCode =
     sub && sub.status === "ACTIVE" ? (sub.planCode as SaasPlanCode) : "FREE";
+  const activeCycle: BillingCycle = sub?.billingCycle === "ANNUAL" ? "ANNUAL" : "MONTHLY";
+  const period =
+    activeCycle === "ANNUAL" ? getBillingCyclePeriodBounds("ANNUAL") : getBillingPeriodBounds();
   const plan = getWorkspacePlanConfig(activePlanCode);
 
   return {
@@ -171,13 +185,21 @@ export async function getWorkspaceSubscription(user: User, workspaceId?: string)
     workspaceName: ownerRow.displayName,
     role: ws.role,
     planCode: plan.code,
-    monthlyFeeMinor: plan.monthlyFeeMinor.toString(),
+    billingCycle: activeCycle,
+    monthlyFeeMinor: (sub && sub.status === "ACTIVE"
+      ? sub.monthlyFeeMinor
+      : plan.monthlyFeeMinor
+    ).toString(),
     status: sub?.status ?? "ACTIVE",
     currentPeriodKey: sub?.currentPeriodKey ?? period.periodKey,
     currentPeriodStart: (sub?.currentPeriodStart ?? period.start).toISOString(),
     currentPeriodEnd: (sub?.currentPeriodEnd ?? period.end).toISOString(),
     brandLabel: plan.whiteLabelEnabled ? (sub?.brandLabel ?? "") : "",
     brandAccentHex: plan.whiteLabelEnabled ? (sub?.brandAccentHex ?? "") : "",
+    whiteLabelTheme: plan.whiteLabelEnabled
+      ? normalizeWhiteLabelTheme(sub?.whiteLabelTheme)
+      : "obsidian_gold",
+    hideRuvoraFooter: plan.whiteLabelEnabled ? Boolean(sub?.hideRuvoraFooter) : false,
     lastLedgerTransactionId: sub?.lastLedgerTransactionId ?? null,
     quotas: {
       maxWorkspaceSeats: plan.maxWorkspaceSeats,
@@ -196,6 +218,7 @@ export async function getWorkspaceSubscription(user: User, workspaceId?: string)
     plansCatalog: Object.values(SAAS_PLANS).map((p) => ({
       code: p.code,
       monthlyFeeMinor: p.monthlyFeeMinor.toString(),
+      annualFeeMinor: WORKSPACE_ANNUAL_FEES_MINOR[p.code].toString(),
       maxWorkspaceSeats: p.maxWorkspaceSeats,
       maxAlertRules: p.maxAlertRules,
       maxShortlists: p.maxShortlists,
@@ -216,8 +239,13 @@ export async function updateWorkspaceSubscription(
   const ws = await resolveAdvertiserWorkspace(user, workspaceId, "BILLING");
   const parsed = updateWorkspaceSubscriptionSchema.parse(input);
   const targetPlan = SAAS_PLANS[parsed.planCode];
+  const targetCycle: BillingCycle = parsed.billingCycle ?? "MONTHLY";
+  const targetFeeMinor = getWorkspacePlanFeeMinor(targetPlan.code, targetCycle);
   const now = new Date();
-  const period = getBillingPeriodBounds(now);
+  const period =
+    targetCycle === "ANNUAL"
+      ? getBillingCyclePeriodBounds("ANNUAL", now)
+      : getBillingPeriodBounds(now);
   const dev = isDevelopment();
 
   const result = await atomic(async (tx) => {
@@ -234,22 +262,26 @@ export async function updateWorkspaceSubscription(
     });
 
     // Calculate delta fee if upgrading within the same billing period; never double-charge.
-    const alreadyPaidThisPeriodMinor =
-      existing && existing.currentPeriodKey === period.periodKey && existing.status === "ACTIVE"
-        ? existing.monthlyFeeMinor
-        : 0n;
+    const sameActivePeriod = Boolean(
+      existing &&
+      existing.status === "ACTIVE" &&
+      existing.currentPeriodEnd > now &&
+      (existing.currentPeriodKey === period.periodKey ||
+        (existing.billingCycle === "ANNUAL" && targetCycle === "MONTHLY")),
+    );
+    const alreadyPaidThisPeriodMinor = sameActivePeriod ? (existing?.monthlyFeeMinor ?? 0n) : 0n;
     const chargeMinor =
-      targetPlan.monthlyFeeMinor > alreadyPaidThisPeriodMinor
-        ? targetPlan.monthlyFeeMinor - alreadyPaidThisPeriodMinor
+      targetFeeMinor > alreadyPaidThisPeriodMinor
+        ? targetFeeMinor - alreadyPaidThisPeriodMinor
         : 0n;
 
     let ledgerTxId: string | null = existing?.lastLedgerTransactionId ?? null;
     if (chargeMinor > 0n) {
       const txRec = await postZeroSumTransfer(tx, {
-        key: `saas-sub:${ws.ownerId}:${period.periodKey}:${targetPlan.code}`,
+        key: `saas-sub:${ws.ownerId}:${period.periodKey}:${targetPlan.code}:${targetCycle}`,
         kind: "SAAS_SUBSCRIPTION_FEE",
         referenceId: `workspace:${ws.ownerId}:${period.periodKey}`,
-        description: `Ruvora ${targetPlan.code} SaaS workspace plan (${period.periodKey})`,
+        description: `Ruvora ${targetPlan.code} (${targetCycle}) SaaS workspace plan (${period.periodKey})`,
         isDemo: dev || owner.isDemo,
         entries: [
           {
@@ -270,43 +302,61 @@ export async function updateWorkspaceSubscription(
 
     const brandLabel = targetPlan.whiteLabelEnabled ? parsed.brandLabel : "";
     const brandAccentHex = targetPlan.whiteLabelEnabled ? parsed.brandAccentHex : "";
+    const whiteLabelTheme = targetPlan.whiteLabelEnabled
+      ? normalizeWhiteLabelTheme(parsed.whiteLabelTheme)
+      : "obsidian_gold";
+    const hideRuvoraFooter = targetPlan.whiteLabelEnabled
+      ? Boolean(parsed.hideRuvoraFooter)
+      : false;
 
-    const effectiveMonthlyFeeMinor =
-      existing &&
-      existing.currentPeriodKey === period.periodKey &&
-      existing.monthlyFeeMinor > targetPlan.monthlyFeeMinor
-        ? targetPlan.monthlyFeeMinor
-        : targetPlan.monthlyFeeMinor;
+    const effectiveFeeMinor = sameActivePeriod
+      ? targetFeeMinor > alreadyPaidThisPeriodMinor
+        ? targetFeeMinor
+        : alreadyPaidThisPeriodMinor
+      : targetFeeMinor;
 
     const saved = await tx.workspaceSubscription.upsert({
       where: { ownerId: ws.ownerId },
       create: {
         ownerId: ws.ownerId,
         planCode: targetPlan.code,
+        billingCycle: targetCycle,
         status: "ACTIVE",
-        monthlyFeeMinor: effectiveMonthlyFeeMinor,
+        monthlyFeeMinor: effectiveFeeMinor,
         currentPeriodKey: period.periodKey,
         currentPeriodStart: period.start,
         currentPeriodEnd: period.end,
         brandLabel,
         brandAccentHex,
+        whiteLabelTheme,
+        hideRuvoraFooter,
         lastLedgerTransactionId: ledgerTxId,
         isDemo: dev || owner.isDemo,
       },
       update: {
         planCode: targetPlan.code,
+        billingCycle:
+          existing && existing.billingCycle === "ANNUAL" && existing.currentPeriodEnd > now
+            ? "ANNUAL"
+            : targetCycle,
         status: "ACTIVE",
-        monthlyFeeMinor:
-          existing && existing.currentPeriodKey === period.periodKey
-            ? targetPlan.monthlyFeeMinor > existing.monthlyFeeMinor
-              ? targetPlan.monthlyFeeMinor
-              : existing.monthlyFeeMinor
-            : targetPlan.monthlyFeeMinor,
-        currentPeriodKey: period.periodKey,
-        currentPeriodStart: period.start,
-        currentPeriodEnd: period.end,
+        monthlyFeeMinor: effectiveFeeMinor,
+        currentPeriodKey:
+          existing && existing.billingCycle === "ANNUAL" && existing.currentPeriodEnd > now
+            ? existing.currentPeriodKey
+            : period.periodKey,
+        currentPeriodStart:
+          existing && existing.billingCycle === "ANNUAL" && existing.currentPeriodEnd > now
+            ? existing.currentPeriodStart
+            : period.start,
+        currentPeriodEnd:
+          existing && existing.billingCycle === "ANNUAL" && existing.currentPeriodEnd > now
+            ? existing.currentPeriodEnd
+            : period.end,
         brandLabel,
         brandAccentHex,
+        whiteLabelTheme,
+        hideRuvoraFooter,
         lastLedgerTransactionId: ledgerTxId,
         isDemo: dev || owner.isDemo,
       },
@@ -320,8 +370,11 @@ export async function updateWorkspaceSubscription(
         details: jsonValue({
           ownerId: ws.ownerId,
           planCode: targetPlan.code,
-          periodKey: period.periodKey,
+          billingCycle: saved.billingCycle,
+          periodKey: saved.currentPeriodKey,
           chargedMinor: chargeMinor.toString(),
+          whiteLabelTheme: saved.whiteLabelTheme,
+          hideRuvoraFooter: saved.hideRuvoraFooter,
           ledgerTransactionId: ledgerTxId,
           zeroRuMinted: true,
         }),
@@ -353,10 +406,10 @@ export async function generateWorkspaceSubscriptionInvoicePdf(user: User, worksp
     },
     { text: `Workspace Owner: ${sub.workspaceName} (${sub.ownerId})`, gapBefore: 12 },
     {
-      text: `Billing Period: ${sub.currentPeriodKey} (${sub.currentPeriodStart.slice(0, 10)} to ${sub.currentPeriodEnd.slice(0, 10)})`,
+      text: `Billing Cycle: ${sub.billingCycle}  |  Period: ${sub.currentPeriodKey} (${sub.currentPeriodStart.slice(0, 10)} to ${sub.currentPeriodEnd.slice(0, 10)})`,
     },
     { text: `Active Plan Tier: ${sub.planCode}`, bold: true, gapBefore: 8 },
-    { text: `Monthly Plan Fee: ${formatEurMinor(BigInt(sub.monthlyFeeMinor))}`, bold: true },
+    { text: `Period Plan Fee: ${formatEurMinor(BigInt(sub.monthlyFeeMinor))}`, bold: true },
     {
       text: `Ledger Transaction ID: ${sub.lastLedgerTransactionId ?? "FREE TIER (0.00 EUR)"}`,
       gapBefore: 6,
@@ -372,7 +425,7 @@ export async function generateWorkspaceSubscriptionInvoicePdf(user: User, worksp
       text: `- Creator Shortlists: ${sub.usage.shortlistsUsed} / ${sub.quotas.maxShortlists}`,
     },
     {
-      text: `- Agency White-Label Reports: ${sub.quotas.whiteLabelEnabled ? `Enabled (${sub.brandLabel || "Default"})` : "Agency tier only"}`,
+      text: `- Agency White-Label Reports: ${sub.quotas.whiteLabelEnabled ? `Enabled (${sub.brandLabel || "Default"} · ${sub.whiteLabelTheme})` : "Agency tier only"}`,
     },
     {
       text: "Economic Separation Notice: SaaS operational fees credit PLATFORM_REVENUE exclusively and mint 0 RU, 0 XP, and 0 Event Points.",
@@ -590,38 +643,50 @@ export async function getPublicCreatorStorefront(handle: string, viewer: User | 
   });
   assert(creator, "NOT_FOUND", "Creator profile not found.", 404);
 
-  const [products, publicTips, totalSupportAgg, viewerOrders] = await Promise.all([
-    db.creatorStoreProduct.findMany({
-      where: { creatorId: creator.id, active: true },
-      orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
-      take: MAX_CREATOR_STORE_PRODUCTS,
-      include: { _count: { select: { orders: true } } },
-    }),
-    db.creatorSupportTip.findMany({
-      where: {
-        creatorId: creator.id,
-        isPublic: true,
-        hiddenByCreator: false,
-      },
-      orderBy: { createdAt: "desc" },
-      take: 12,
-      include: {
-        supporter: { select: { displayName: true, handle: true } },
-      },
-    }),
-    db.creatorSupportTip.aggregate({
-      where: { creatorId: creator.id },
-      _count: { id: true },
-      _sum: { grossMinor: true },
-    }),
-    viewer
-      ? db.creatorStoreOrder.findMany({
-          where: { buyerId: viewer.id, creatorId: creator.id },
-          select: { id: true, productId: true, createdAt: true },
-          orderBy: { createdAt: "desc" },
-        })
-      : Promise.resolve([]),
-  ]);
+  const creatorPlan = await getActiveCreatorPlanSummary(db, creator.id);
+  const now = new Date();
+
+  const [products, publicTips, totalSupportAgg, viewerOrders, activePromoCount] = await Promise.all(
+    [
+      db.creatorStoreProduct.findMany({
+        where: { creatorId: creator.id, active: true },
+        orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
+        take: creatorPlan.maxStoreProducts,
+        include: { _count: { select: { orders: true } } },
+      }),
+      db.creatorSupportTip.findMany({
+        where: {
+          creatorId: creator.id,
+          isPublic: true,
+          hiddenByCreator: false,
+        },
+        orderBy: { createdAt: "desc" },
+        take: 12,
+        include: {
+          supporter: { select: { displayName: true, handle: true } },
+        },
+      }),
+      db.creatorSupportTip.aggregate({
+        where: { creatorId: creator.id },
+        _count: { id: true },
+        _sum: { grossMinor: true },
+      }),
+      viewer
+        ? db.creatorStoreOrder.findMany({
+            where: { buyerId: viewer.id, creatorId: creator.id },
+            select: { id: true, productId: true, createdAt: true },
+            orderBy: { createdAt: "desc" },
+          })
+        : Promise.resolve([]),
+      db.storePromoCode.count({
+        where: {
+          creatorId: creator.id,
+          active: true,
+          OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+        },
+      }),
+    ],
+  );
 
   const orderByProductId = new Map<string, { id: string; createdAt: string }>();
   for (const ord of viewerOrders) {
@@ -636,9 +701,11 @@ export async function getPublicCreatorStorefront(handle: string, viewer: User | 
   return {
     creatorHandle: creator.handle,
     creatorDisplayName: creator.displayName,
+    creatorPro: creatorPlan.planCode === "CREATOR_PRO",
+    hasActivePromoCodes: activePromoCount > 0,
     viewerAuthenticated: Boolean(viewer),
     viewerIsCreator: Boolean(viewer && viewer.id === creator.id),
-    platformFeeBps: 500,
+    platformFeeBps: Number(creatorPlan.commerceFeeBps),
     demoFundingAvailable: isDevelopment() && process.env.ALLOW_DEMO_FUNDING === "true",
     development: isDevelopment(),
     products: products.map((p) => {
@@ -674,54 +741,57 @@ export async function getPublicCreatorStorefront(handle: string, viewer: User | 
 
 export async function listCreatorStoreManager(user: User) {
   requireRole(user, "CREATOR");
-  const [products, salesOrders, receivedTips, buyerOrders, sentTips] = await Promise.all([
-    db.creatorStoreProduct.findMany({
-      where: { creatorId: user.id },
-      orderBy: [{ active: "desc" }, { sortOrder: "asc" }, { createdAt: "desc" }],
-      include: { _count: { select: { orders: true } } },
-    }),
-    db.creatorStoreOrder.findMany({
-      where: { creatorId: user.id },
-      orderBy: { createdAt: "desc" },
-      take: 30,
-      include: {
-        product: { select: { title: true, kind: true } },
-        buyer: { select: { displayName: true, handle: true } },
-      },
-    }),
-    db.creatorSupportTip.findMany({
-      where: { creatorId: user.id },
-      orderBy: { createdAt: "desc" },
-      take: 30,
-      include: {
-        supporter: { select: { displayName: true, handle: true } },
-      },
-    }),
-    db.creatorStoreOrder.findMany({
-      where: { buyerId: user.id },
-      orderBy: { createdAt: "desc" },
-      take: 20,
-      include: {
-        product: { select: { title: true, deliveryUrl: true, kind: true } },
-        creator: { select: { displayName: true, handle: true } },
-      },
-    }),
-    db.creatorSupportTip.findMany({
-      where: { supporterId: user.id },
-      orderBy: { createdAt: "desc" },
-      take: 20,
-      include: {
-        creator: { select: { displayName: true, handle: true } },
-      },
-    }),
-  ]);
+  const [creatorPlan, products, salesOrders, receivedTips, buyerOrders, sentTips] =
+    await Promise.all([
+      getActiveCreatorPlanSummary(db, user.id),
+      db.creatorStoreProduct.findMany({
+        where: { creatorId: user.id },
+        orderBy: [{ active: "desc" }, { sortOrder: "asc" }, { createdAt: "desc" }],
+        include: { _count: { select: { orders: true } } },
+      }),
+      db.creatorStoreOrder.findMany({
+        where: { creatorId: user.id },
+        orderBy: { createdAt: "desc" },
+        take: 30,
+        include: {
+          product: { select: { title: true, kind: true } },
+          buyer: { select: { displayName: true, handle: true } },
+        },
+      }),
+      db.creatorSupportTip.findMany({
+        where: { creatorId: user.id },
+        orderBy: { createdAt: "desc" },
+        take: 30,
+        include: {
+          supporter: { select: { displayName: true, handle: true } },
+        },
+      }),
+      db.creatorStoreOrder.findMany({
+        where: { buyerId: user.id },
+        orderBy: { createdAt: "desc" },
+        take: 20,
+        include: {
+          product: { select: { title: true, deliveryUrl: true, kind: true } },
+          creator: { select: { displayName: true, handle: true } },
+        },
+      }),
+      db.creatorSupportTip.findMany({
+        where: { supporterId: user.id },
+        orderBy: { createdAt: "desc" },
+        take: 20,
+        include: {
+          creator: { select: { displayName: true, handle: true } },
+        },
+      }),
+    ]);
 
   const totalSalesNetMinor = salesOrders.reduce((acc, o) => acc + o.creatorNetMinor, 0n);
   const totalTipsNetMinor = receivedTips.reduce((acc, t) => acc + t.creatorNetMinor, 0n);
 
   return {
-    maxProducts: MAX_CREATOR_STORE_PRODUCTS,
-    platformFeeBps: 500,
+    creatorPro: creatorPlan.planCode === "CREATOR_PRO",
+    maxProducts: creatorPlan.maxStoreProducts,
+    platformFeeBps: Number(creatorPlan.commerceFeeBps),
     totals: {
       salesCount: salesOrders.length,
       salesNetMinor: totalSalesNetMinor.toString(),
@@ -749,7 +819,9 @@ export async function listCreatorStoreManager(user: User) {
       productKind: o.product.kind,
       buyerName: o.buyer.displayName,
       buyerHandle: o.buyer.handle,
+      discountMinor: o.discountMinor.toString(),
       grossMinor: o.grossMinor.toString(),
+      platformFeeBps: o.platformFeeBps,
       platformFeeMinor: o.platformFeeMinor.toString(),
       creatorNetMinor: o.creatorNetMinor.toString(),
       buyerNote: o.buyerNote,
@@ -762,6 +834,7 @@ export async function listCreatorStoreManager(user: User) {
       supporterName: t.supporter.displayName,
       supporterHandle: t.supporter.handle,
       grossMinor: t.grossMinor.toString(),
+      platformFeeBps: t.platformFeeBps,
       platformFeeMinor: t.platformFeeMinor.toString(),
       creatorNetMinor: t.creatorNetMinor.toString(),
       message: t.message,
@@ -799,13 +872,15 @@ export async function createCreatorStoreProduct(user: User, input: unknown) {
   const safeDeliveryUrl = await assertSafeStoreUrl(parsed.deliveryUrl, user.id);
 
   const created = await atomic(async (tx) => {
+    const creatorPlan = await getActiveCreatorPlanSummary(tx, user.id);
+    const maxProducts = Math.max(MAX_CREATOR_STORE_PRODUCTS, creatorPlan.maxStoreProducts);
     const activeCount = await tx.creatorStoreProduct.count({
       where: { creatorId: user.id, active: true },
     });
     assert(
-      activeCount < MAX_CREATOR_STORE_PRODUCTS,
+      activeCount < maxProducts,
       "STORE_PRODUCT_LIMIT_REACHED",
-      `Maximum of ${MAX_CREATOR_STORE_PRODUCTS} active storefront products reached.`,
+      `Maximum of ${maxProducts} active storefront products reached.`,
       400,
     );
 
@@ -879,13 +954,15 @@ export async function updateCreatorStoreProduct(user: User, productId: string, i
     assert(existing, "NOT_FOUND", "Storefront product not found.", 404);
 
     if (parsed.active === true && !existing.active) {
+      const creatorPlan = await getActiveCreatorPlanSummary(tx, user.id);
+      const maxProducts = Math.max(MAX_CREATOR_STORE_PRODUCTS, creatorPlan.maxStoreProducts);
       const activeCount = await tx.creatorStoreProduct.count({
         where: { creatorId: user.id, active: true },
       });
       assert(
-        activeCount < MAX_CREATOR_STORE_PRODUCTS,
+        activeCount < maxProducts,
         "STORE_PRODUCT_LIMIT_REACHED",
-        `Maximum of ${MAX_CREATOR_STORE_PRODUCTS} active storefront products reached.`,
+        `Maximum of ${maxProducts} active storefront products reached.`,
         400,
       );
     }
@@ -995,7 +1072,42 @@ export async function purchaseCreatorStoreProduct(buyer: User, productId: string
     );
   }
 
+  // Read-only pre-flight price calculation for Commerce Velocity Guard OUTSIDE transaction
+  // so 429 security audit persists durably without rollback (ADR-005).
+  const preflightProduct = await db.creatorStoreProduct.findUnique({
+    where: { id: productId },
+    select: { id: true, creatorId: true, priceMinor: true, active: true },
+  });
+  assert(
+    preflightProduct && preflightProduct.active,
+    "NOT_FOUND",
+    "Storefront product not found.",
+    404,
+  );
+  let preflightGrossMinor = preflightProduct.priceMinor;
+  const normalizedPromoCode = parsed.promoCode ? normalizeStorePromoCode(parsed.promoCode) : "";
+  if (normalizedPromoCode) {
+    const preflightPromo = await db.storePromoCode.findUnique({
+      where: {
+        creatorId_code: { creatorId: preflightProduct.creatorId, code: normalizedPromoCode },
+      },
+    });
+    if (
+      preflightPromo &&
+      preflightPromo.active &&
+      preflightPromo.usesCount < preflightPromo.maxUses &&
+      (!preflightPromo.expiresAt || preflightPromo.expiresAt > new Date())
+    ) {
+      preflightGrossMinor = applyStorePromoDiscount(preflightProduct.priceMinor, {
+        discountType: preflightPromo.discountType as StorePromoDiscountType,
+        discountValue: preflightPromo.discountValue,
+      }).finalGrossMinor;
+    }
+  }
+  await assertCommerceVelocityAllowed(buyer.id, preflightGrossMinor, "CREATOR_STORE_SALE");
+
   const result = await atomic(async (tx) => {
+    const now = new Date();
     const freshBuyer = await tx.user.findUniqueOrThrow({ where: { id: buyer.id } });
     assert(
       !freshBuyer.suspended && !freshBuyer.economicHold,
@@ -1024,7 +1136,47 @@ export async function purchaseCreatorStoreProduct(buyer: User, productId: string
       400,
     );
 
-    const split = computeCommerceFeeSplit(product.priceMinor);
+    let appliedPromoId: string | null = null;
+    let discountMinor = 0n;
+    let finalGrossMinor = product.priceMinor;
+
+    if (normalizedPromoCode) {
+      const promo = await tx.storePromoCode.findUnique({
+        where: { creatorId_code: { creatorId: product.creatorId, code: normalizedPromoCode } },
+      });
+      assert(
+        promo && promo.active && (!promo.expiresAt || promo.expiresAt > now),
+        "INVALID_PROMO_CODE",
+        "Storefront promo code is invalid or expired.",
+        400,
+      );
+      assert(
+        promo.usesCount < promo.maxUses,
+        "PROMO_CODE_EXHAUSTED",
+        "Storefront promo code has reached its redemption limit.",
+        409,
+      );
+      const updatedPromo = await tx.storePromoCode.updateMany({
+        where: { id: promo.id, active: true, usesCount: { lt: promo.maxUses } },
+        data: { usesCount: { increment: 1 } },
+      });
+      assert(
+        updatedPromo.count === 1,
+        "PROMO_CODE_EXHAUSTED",
+        "Storefront promo code has reached its redemption limit.",
+        409,
+      );
+      const discount = applyStorePromoDiscount(product.priceMinor, {
+        discountType: promo.discountType as StorePromoDiscountType,
+        discountValue: promo.discountValue,
+      });
+      appliedPromoId = promo.id;
+      discountMinor = discount.discountMinor;
+      finalGrossMinor = discount.finalGrossMinor;
+    }
+
+    const creatorPlan = await getActiveCreatorPlanSummary(tx, product.creatorId, now);
+    const split = computeCommerceFeeSplit(finalGrossMinor, creatorPlan.commerceFeeBps);
     const debitAccount =
       parsed.paymentSource === "SIMULATED_CLEARING"
         ? {
@@ -1072,7 +1224,10 @@ export async function purchaseCreatorStoreProduct(buyer: User, productId: string
         productId: product.id,
         creatorId: product.creatorId,
         buyerId: buyer.id,
+        promoCodeId: appliedPromoId,
+        discountMinor,
         grossMinor: split.grossMinor,
+        platformFeeBps: Number(creatorPlan.commerceFeeBps),
         platformFeeMinor: split.platformFeeMinor,
         creatorNetMinor: split.creatorNetMinor,
         currency: "EUR",
@@ -1092,7 +1247,10 @@ export async function purchaseCreatorStoreProduct(buyer: User, productId: string
         details: jsonValue({
           productId: product.id,
           creatorId: product.creatorId,
+          promoCodeId: appliedPromoId,
+          discountMinor: discountMinor.toString(),
           grossMinor: split.grossMinor.toString(),
+          platformFeeBps: Number(creatorPlan.commerceFeeBps),
           platformFeeMinor: split.platformFeeMinor.toString(),
           creatorNetMinor: split.creatorNetMinor.toString(),
           paymentSource: parsed.paymentSource,
@@ -1128,7 +1286,9 @@ export async function purchaseCreatorStoreProduct(buyer: User, productId: string
     productId: result.product.id,
     productTitle: result.product.title,
     deliveryUrl: result.product.deliveryUrl,
+    discountMinor: result.order.discountMinor.toString(),
     grossMinor: result.order.grossMinor.toString(),
+    platformFeeBps: result.order.platformFeeBps,
     platformFeeMinor: result.order.platformFeeMinor.toString(),
     creatorNetMinor: result.order.creatorNetMinor.toString(),
     paymentSource: result.order.paymentSource,
@@ -1175,10 +1335,11 @@ export async function exportStoreOrderReceipt(user: User, orderId: string) {
     productKind: order.product.kind,
     creatorHandle: order.creator.handle ?? order.creator.id,
     currency: "EUR" as const,
+    discountMinor: order.discountMinor.toString(),
     grossMinor: order.grossMinor.toString(),
     platformFeeMinor: order.platformFeeMinor.toString(),
     creatorNetMinor: order.creatorNetMinor.toString(),
-    platformFeeBps: 500,
+    platformFeeBps: order.platformFeeBps,
     zeroRuMinted: true,
     zeroXpMinted: true,
     ledgerTransactionId: ledgerTx.id,
@@ -1211,7 +1372,7 @@ export async function exportStoreOrderReceipt(user: User, orderId: string) {
 }
 
 // ============================================================================
-// 4. Creator Direct Support / Tips (Exact 5% Split, 0 RU / 0 XP)
+// 4. Creator Direct Support / Tips (5% Standard / 3% Creator Pro, 0 RU / 0 XP)
 // ============================================================================
 
 export async function sendCreatorSupportTip(supporter: User, handle: string, input: unknown) {
@@ -1235,6 +1396,12 @@ export async function sendCreatorSupportTip(supporter: User, handle: string, inp
       403,
     );
   }
+
+  await assertCommerceVelocityAllowed(
+    supporter.id,
+    BigInt(parsed.grossMinor),
+    "CREATOR_SUPPORT_TIP",
+  );
 
   const cleanHandle = handle.trim().replace(/^@/, "").toLowerCase();
 
@@ -1268,7 +1435,8 @@ export async function sendCreatorSupportTip(supporter: User, handle: string, inp
       400,
     );
 
-    const split = computeCommerceFeeSplit(BigInt(parsed.grossMinor));
+    const creatorPlan = await getActiveCreatorPlanSummary(tx, creator.id);
+    const split = computeCommerceFeeSplit(BigInt(parsed.grossMinor), creatorPlan.commerceFeeBps);
     const debitAccount =
       parsed.paymentSource === "SIMULATED_CLEARING"
         ? {
@@ -1314,6 +1482,7 @@ export async function sendCreatorSupportTip(supporter: User, handle: string, inp
         creatorId: creator.id,
         supporterId: supporter.id,
         grossMinor: split.grossMinor,
+        platformFeeBps: Number(creatorPlan.commerceFeeBps),
         platformFeeMinor: split.platformFeeMinor,
         creatorNetMinor: split.creatorNetMinor,
         currency: "EUR",
@@ -1334,6 +1503,7 @@ export async function sendCreatorSupportTip(supporter: User, handle: string, inp
         details: jsonValue({
           creatorId: creator.id,
           grossMinor: split.grossMinor.toString(),
+          platformFeeBps: Number(creatorPlan.commerceFeeBps),
           platformFeeMinor: split.platformFeeMinor.toString(),
           creatorNetMinor: split.creatorNetMinor.toString(),
           paymentSource: parsed.paymentSource,
@@ -1367,6 +1537,7 @@ export async function sendCreatorSupportTip(supporter: User, handle: string, inp
   return {
     id: tip.id,
     grossMinor: tip.grossMinor.toString(),
+    platformFeeBps: tip.platformFeeBps,
     platformFeeMinor: tip.platformFeeMinor.toString(),
     creatorNetMinor: tip.creatorNetMinor.toString(),
     message: tip.message,
@@ -1445,7 +1616,7 @@ export async function exportSupportTipReceipt(user: User, tipId: string) {
     grossMinor: tip.grossMinor.toString(),
     platformFeeMinor: tip.platformFeeMinor.toString(),
     creatorNetMinor: tip.creatorNetMinor.toString(),
-    platformFeeBps: 500,
+    platformFeeBps: tip.platformFeeBps,
     zeroRuMinted: true,
     zeroXpMinted: true,
     ledgerTransactionId: ledgerTx.id,
@@ -1692,11 +1863,18 @@ export async function getInquiryAgreement(user: User, inquiryId: string) {
   requireRole(user, "CREATOR");
   const inquiry = await db.brandInquiry.findFirst({
     where: { id: inquiryId, creatorId: user.id },
-    include: { agreement: true },
+    include: {
+      agreement: {
+        include: {
+          escrow: true,
+        },
+      },
+    },
   });
   assert(inquiry, "NOT_FOUND", "Brand inquiry not found.", 404);
   if (!inquiry.agreement) return { agreement: null, brandName: inquiry.brandName };
   const a = inquiry.agreement;
+  const e = a.escrow;
   return {
     brandName: inquiry.brandName,
     agreement: {
@@ -1714,6 +1892,25 @@ export async function getInquiryAgreement(user: User, inquiryId: string) {
       brandSignerEmailMask: a.brandSignerEmailMask,
       brandSignedAt: a.brandSignedAt?.toISOString() ?? null,
       updatedAt: a.updatedAt.toISOString(),
+      escrow: e
+        ? {
+            id: e.id,
+            status: e.status,
+            grossMinor: e.grossMinor.toString(),
+            platformFeeBps: e.platformFeeBps,
+            platformFeeMinor: e.platformFeeMinor.toString(),
+            creatorNetMinor: e.creatorNetMinor.toString(),
+            deliverableUrl: e.deliverableUrl,
+            deliverablePrecheckScore: e.deliverablePrecheckScore,
+            deliverableNote: e.deliverableNote,
+            deliverableSubmittedAt: e.deliverableSubmittedAt?.toISOString() ?? null,
+            settledAt: e.settledAt?.toISOString() ?? null,
+            receiptUrl:
+              e.status === "RELEASED" || e.status === "REFUNDED"
+                ? `/api/deal-room/escrows/${e.id}/receipt.json`
+                : null,
+          }
+        : null,
     },
   };
 }
@@ -2071,7 +2268,7 @@ export async function precheckUgcDeliverable(user: User, input: unknown) {
 export async function getAdminRevenuePnlReport(
   user: User,
   sessionToken: string | undefined,
-  format: "json" | "signed" | "csv" = "json",
+  format: "json" | "signed" | "csv" | "svg" = "json",
 ) {
   requireRole(user, "ADMIN");
   if (!isDevelopment() || format !== "json") {
@@ -2112,6 +2309,30 @@ export async function getAdminRevenuePnlReport(
     generatedAt: new Date().toISOString(),
     ...summary,
   };
+
+  if (format === "svg") {
+    const svg = buildRevenuePnlStackedSvg({
+      title: "Ruvora Platform Revenue P&L Breakdown",
+      subtitle: isDevelopment()
+        ? `Simulated Dev Accounting · ${payload.generatedAt.slice(0, 10)} · Separate from Distribution Pool`
+        : `Official Subledger · ${payload.generatedAt.slice(0, 10)} · Separate from Distribution Pool`,
+      totalEurFormatted: formatEurMinor(BigInt(summary.totalPlatformRevenueMinor)),
+      origins: summary.origins.map((o) => ({
+        label: o.kind,
+        amountMinor: o.amountMinor,
+        shareBps: o.shareBps,
+      })),
+    });
+    const sha256 = sha256Hex(svg);
+    const wm = await stampForensicWatermark(user.id, "ADMIN_REVENUE_PNL_SVG", sha256);
+    return {
+      format: "svg" as const,
+      svg,
+      sha256,
+      watermarkCode: wm.code,
+      filename: `ruvora-revenue-pnl-${new Date().toISOString().slice(0, 10)}.svg`,
+    };
+  }
 
   if (format === "csv") {
     const header = ["origin_kind", "transactions_count", "amount_minor_eur", "share_bps"];

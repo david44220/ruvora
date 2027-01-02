@@ -9,6 +9,7 @@ import type { PublicDealsData } from "@/server/explore";
 import { useToast } from "./toast";
 import { AvatarBadge, Empty, Eyebrow, Footer, PublicNav } from "./ui";
 import { PublicAmbientStage } from "./pass28-public-bento-ux";
+import { VerifiedBrandSeal } from "./pass29-pricing-and-public-ux";
 
 export function DealsDirectoryView({
   initial,
@@ -181,6 +182,7 @@ export function DealsDirectoryView({
                     <div
                       style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}
                     >
+                      {deal.verifiedBrand && <VerifiedBrandSeal compact />}
                       {deal.featured && (
                         <span
                           className="p28-featured-badge"

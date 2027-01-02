@@ -242,6 +242,7 @@ const THREAT_RADAR_ACTIONS = [
   "MEMBER_IP_BLOCKED",
   "CONCURRENT_IP_JUMP",
   "EXPORT_BURST_BLOCKED",
+  "COMMERCE_VELOCITY_BLOCKED",
 ] as const;
 
 export async function getAdminThreatRadar(admin: User, rawWindow?: string) {
@@ -289,6 +290,7 @@ export async function getAdminThreatRadar(admin: User, rawWindow?: string) {
       memberIpBlocks: byAction.get("MEMBER_IP_BLOCKED") ?? 0,
       concurrentIpJumps: byAction.get("CONCURRENT_IP_JUMP") ?? 0,
       exportBurstBlocks: byAction.get("EXPORT_BURST_BLOCKED") ?? 0,
+      commerceVelocityBlocks: byAction.get("COMMERCE_VELOCITY_BLOCKED") ?? 0,
     },
     circuitBreaker.active,
   );

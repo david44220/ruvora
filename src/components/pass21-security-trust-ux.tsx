@@ -273,6 +273,12 @@ export function AdminZeroTrustThreatRadarCard({
       count: summary?.exportBurstBlocks ?? 0,
       query: "EXPORT_BURST_BLOCKED",
     },
+    {
+      key: "commerceVelocity",
+      label: t("p29ThreatCommerceVelocity"),
+      count: summary?.commerceVelocityBlocks ?? 0,
+      query: "COMMERCE_VELOCITY_BLOCKED",
+    },
   ];
 
   return (

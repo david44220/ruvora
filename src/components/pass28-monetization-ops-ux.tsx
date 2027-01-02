@@ -26,7 +26,12 @@ import { useLocale } from "@/i18n/provider";
 import { errorMessage } from "@/i18n/errors";
 import { api, ApiError, minorMoney } from "@/lib/api";
 import type { SaasPlanCode, UgcPrecheckResult } from "@/lib/pass28";
+import { WHITE_LABEL_THEMES, type BillingCycle, type WhiteLabelTheme } from "@/lib/pass29";
 import { Notice } from "./ui";
+import {
+  DealRoomV2StepperAndEscrow,
+  type AgreementEscrowBrief,
+} from "./pass29-monetization-escrow-ux";
 
 // ============================================================================
 // 1. Advertiser & Agency SaaS Plans + White-Label + Workspace Digest Schedule
@@ -37,6 +42,7 @@ interface WorkspaceSubscriptionView {
   workspaceName: string;
   role: string;
   planCode: SaasPlanCode;
+  billingCycle?: BillingCycle;
   monthlyFeeMinor: string;
   status: string;
   currentPeriodKey: string;
@@ -44,6 +50,8 @@ interface WorkspaceSubscriptionView {
   currentPeriodEnd: string;
   brandLabel: string;
   brandAccentHex: string;
+  whiteLabelTheme?: WhiteLabelTheme;
+  hideRuvoraFooter?: boolean;
   lastLedgerTransactionId: string | null;
   quotas: {
     maxWorkspaceSeats: number;
@@ -62,6 +70,7 @@ interface WorkspaceSubscriptionView {
   plansCatalog: {
     code: SaasPlanCode;
     monthlyFeeMinor: string;
+    annualFeeMinor?: string;
     maxWorkspaceSeats: number;
     maxAlertRules: number;
     maxShortlists: number;
@@ -75,8 +84,11 @@ export function WorkspaceSubscriptionCard({ workspaceId }: { workspaceId?: strin
   const { t, locale } = useLocale();
   const [sub, setSub] = useState<WorkspaceSubscriptionView | null>(null);
   const [selectedPlan, setSelectedPlan] = useState<SaasPlanCode>("FREE");
+  const [billingCycle, setBillingCycle] = useState<BillingCycle>("MONTHLY");
   const [brandLabel, setBrandLabel] = useState("");
   const [brandAccentHex, setBrandAccentHex] = useState("#d4a259");
+  const [whiteLabelTheme, setWhiteLabelTheme] = useState<WhiteLabelTheme>("obsidian_gold");
+  const [hideRuvoraFooter, setHideRuvoraFooter] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ error?: boolean; text: string } | null>(null);
 
@@ -89,8 +101,11 @@ export function WorkspaceSubscriptionCard({ workspaceId }: { workspaceId?: strin
         if (!active) return;
         setSub(res);
         setSelectedPlan(res.planCode);
+        setBillingCycle(res.billingCycle === "ANNUAL" ? "ANNUAL" : "MONTHLY");
         setBrandLabel(res.brandLabel || "");
         setBrandAccentHex(res.brandAccentHex || "#d4a259");
+        setWhiteLabelTheme(res.whiteLabelTheme ?? "obsidian_gold");
+        setHideRuvoraFooter(Boolean(res.hideRuvoraFooter));
       })
       .catch(() => {});
     return () => {
@@ -105,8 +120,11 @@ export function WorkspaceSubscriptionCard({ workspaceId }: { workspaceId?: strin
     try {
       const res = await api<WorkspaceSubscriptionView>(`/workspaces/${wsPath}/subscription`, {
         planCode: selectedPlan,
+        billingCycle,
         brandLabel: selectedPlan === "AGENCY" ? brandLabel.trim() : "",
         brandAccentHex: selectedPlan === "AGENCY" ? brandAccentHex.trim() : "",
+        whiteLabelTheme: selectedPlan === "AGENCY" ? whiteLabelTheme : "obsidian_gold",
+        hideRuvoraFooter: selectedPlan === "AGENCY" ? hideRuvoraFooter : false,
       });
       setSub(res);
       setNotice({ text: t("p28SaasUpdatedMsg") });
@@ -188,6 +206,39 @@ export function WorkspaceSubscriptionCard({ workspaceId }: { workspaceId?: strin
       {notice && <Notice message={notice.text} error={notice.error} />}
 
       <form onSubmit={(e) => void handleSavePlan(e)}>
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 10,
+            marginBottom: 12,
+          }}
+        >
+          <span className="field-hint">{t("p29AnnualCycleLabel")}</span>
+          <div className="p29-seg-group" role="group" aria-label={t("p29AnnualCycleLabel")}>
+            <button
+              type="button"
+              className={`p29-seg-btn ${billingCycle === "MONTHLY" ? "is-active" : ""}`}
+              aria-pressed={billingCycle === "MONTHLY"}
+              onClick={() => setBillingCycle("MONTHLY")}
+              data-testid="p29-ws-cycle-monthly"
+            >
+              {t("p29PricingCycleMonthly")}
+            </button>
+            <button
+              type="button"
+              className={`p29-seg-btn ${billingCycle === "ANNUAL" ? "is-active" : ""}`}
+              aria-pressed={billingCycle === "ANNUAL"}
+              onClick={() => setBillingCycle("ANNUAL")}
+              data-testid="p29-ws-cycle-annual"
+            >
+              {t("p29PricingCycleAnnual")}
+            </button>
+          </div>
+        </div>
+
         <div className="p28-saas-grid">
           {sub.plansCatalog.map((plan) => (
             <button
@@ -209,6 +260,11 @@ export function WorkspaceSubscriptionCard({ workspaceId }: { workspaceId?: strin
                 <strong>{planLabel(plan.code)}</strong>
                 {sub.planCode === plan.code && <span className="pill-tag">OK</span>}
               </div>
+              <small className="field-hint" style={{ fontWeight: 600 }}>
+                {billingCycle === "ANNUAL" && plan.annualFeeMinor
+                  ? `${minorMoney(plan.annualFeeMinor, locale)} ${t("p29PricingPerYear")}`
+                  : `${minorMoney(plan.monthlyFeeMinor, locale)} ${t("p29PricingPerMonth")}`}
+              </small>
               <small className="field-hint">
                 {t("p28SaasSeatsLabel")}: {plan.maxWorkspaceSeats} · {t("p28SaasAlertsLabel")}:{" "}
                 {plan.maxAlertRules}
@@ -244,6 +300,43 @@ export function WorkspaceSubscriptionCard({ workspaceId }: { workspaceId?: strin
                 placeholder="#d4a259"
                 data-testid="p28-whitelabel-accent-input"
               />
+            </label>
+            <label className="field">
+              <span>{t("p29WhiteLabelThemeLabel")}</span>
+              <select
+                value={whiteLabelTheme}
+                onChange={(e) => setWhiteLabelTheme(e.target.value as WhiteLabelTheme)}
+                data-testid="p29-whitelabel-theme-select"
+              >
+                {WHITE_LABEL_THEMES.map((th) => (
+                  <option key={th} value={th}>
+                    {th === "ivory_gallery"
+                      ? t("p29ThemeIvoryGallery")
+                      : th === "nocturne_bronze"
+                        ? t("p29ThemeNocturneBronze")
+                        : t("p29ThemeObsidianGold")}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 8,
+                cursor: "pointer",
+                fontSize: 13,
+                alignSelf: "end",
+                paddingBottom: 8,
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={hideRuvoraFooter}
+                onChange={(e) => setHideRuvoraFooter(e.target.checked)}
+                data-testid="p29-whitelabel-hide-footer"
+              />
+              <span>{t("p29HideRuvoraFooterLabel")}</span>
             </label>
           </div>
         )}
@@ -783,6 +876,7 @@ interface AgreementView {
   brandSignerName: string;
   brandSignerEmailMask: string;
   brandSignedAt: string | null;
+  escrow?: AgreementEscrowBrief | null;
 }
 
 export function DealRoomAgreementPanel({
@@ -1097,29 +1191,37 @@ export function DealRoomAgreementPanel({
           )}
 
           {agreement && (
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
-              <a
-                href={`/api/creator/inquiries/${encodeURIComponent(inquiryId)}/agreement.pdf`}
-                className="button button-ghost button-small"
-                data-testid="p28-dealroom-pdf-link"
-              >
-                <Download size={13} aria-hidden="true" />
-                <span>{t("p28DealRoomPdfBtn")}</span>
-              </a>
-              <a
-                href={`/api/creator/inquiries/${encodeURIComponent(inquiryId)}/agreement.json`}
-                className="button button-ghost button-small"
-                data-testid="p28-dealroom-json-link"
-              >
-                <ShieldCheck size={13} aria-hidden="true" />
-                <span>{t("p28DealRoomJsonBtn")}</span>
-              </a>
-              {agreement.brandSignerName && (
-                <span className="field-hint">
-                  {agreement.brandSignerName} ({agreement.brandSignerEmailMask})
-                </span>
-              )}
-            </div>
+            <>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+                <a
+                  href={`/api/creator/inquiries/${encodeURIComponent(inquiryId)}/agreement.pdf`}
+                  className="button button-ghost button-small"
+                  data-testid="p28-dealroom-pdf-link"
+                >
+                  <Download size={13} aria-hidden="true" />
+                  <span>{t("p28DealRoomPdfBtn")}</span>
+                </a>
+                <a
+                  href={`/api/creator/inquiries/${encodeURIComponent(inquiryId)}/agreement.json`}
+                  className="button button-ghost button-small"
+                  data-testid="p28-dealroom-json-link"
+                >
+                  <ShieldCheck size={13} aria-hidden="true" />
+                  <span>{t("p28DealRoomJsonBtn")}</span>
+                </a>
+                {agreement.brandSignerName && (
+                  <span className="field-hint">
+                    {agreement.brandSignerName} ({agreement.brandSignerEmailMask})
+                  </span>
+                )}
+              </div>
+              <DealRoomV2StepperAndEscrow
+                agreementId={agreement.id}
+                agreementStatus={agreement.status}
+                escrow={agreement.escrow}
+                onUpdated={() => void loadAgreement()}
+              />
+            </>
           )}
         </div>
       )}
@@ -1330,6 +1432,15 @@ export function AdminRevenuePnlPanel() {
           >
             <Download size={13} aria-hidden="true" />
             <span>{t("p28PnlDownloadCsv")}</span>
+          </a>
+          <a
+            href="/api/admin/economy/revenue-pnl?format=svg"
+            className="button button-ghost button-small"
+            download="ruvora-revenue-pnl.svg"
+            data-testid="p29-pnl-download-svg"
+          >
+            <BarChart3 size={13} aria-hidden="true" />
+            <span>{t("p29PnlExportSvgBtn")}</span>
           </a>
         </div>
       </div>

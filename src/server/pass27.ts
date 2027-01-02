@@ -100,6 +100,7 @@ export async function createUserAlertRule(user: User, input: unknown): Promise<U
       travelLockReason: true,
       travelLockLiftAt: true,
       workspaceSubscription: { select: { planCode: true, status: true } },
+      creatorSubscription: { select: { planCode: true, status: true, currentPeriodEnd: true } },
     },
   });
   await assertNotTravelLocked(freshUser, "ALERT_RULE_CREATE");
@@ -108,7 +109,15 @@ export async function createUserAlertRule(user: User, input: unknown): Promise<U
     freshUser.workspaceSubscription?.status === "ACTIVE"
       ? freshUser.workspaceSubscription.planCode
       : "FREE";
-  const maxRules = subPlan === "AGENCY" ? 100 : subPlan === "PRO" ? 30 : MAX_USER_ALERT_RULES;
+  const isCreatorPro = Boolean(
+    freshUser.creatorSubscription &&
+    freshUser.creatorSubscription.planCode === "CREATOR_PRO" &&
+    freshUser.creatorSubscription.status === "ACTIVE" &&
+    freshUser.creatorSubscription.currentPeriodEnd > new Date(),
+  );
+  const workspaceRulesCap =
+    subPlan === "AGENCY" ? 100 : subPlan === "PRO" ? 30 : MAX_USER_ALERT_RULES;
+  const maxRules = Math.max(workspaceRulesCap, isCreatorPro ? 30 : MAX_USER_ALERT_RULES);
 
   const created = await atomic(async (tx) => {
     const count = await tx.userAlertRule.count({ where: { userId: user.id } });

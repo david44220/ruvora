@@ -185,8 +185,39 @@ export class ResendEmailProvider implements EmailProvider {
         ? `Ruvora — Nouveau soutien direct reçu de ${supporter}`
         : `Ruvora — New direct support received from ${supporter}`;
       text = isFr
-        ? `Bonjour,\n\n${supporter} vient de vous envoyer un soutien direct sur Ruvora :\n- Montant brut : ${grossEur}\n- Net crédité sur votre solde EUR : ${netEur} (frais plateforme 5 %, 0 RU généré)\n\nGérer vos soutiens dans votre studio : ${url}`
-        : `Hello,\n\n${supporter} just sent you direct support on Ruvora:\n- Gross amount: ${grossEur}\n- Net credited to your EUR balance: ${netEur} (5% platform fee, 0 RU minted)\n\nManage your support messages in your studio: ${url}`;
+        ? `Bonjour,\n\n${supporter} vient de vous envoyer un soutien direct sur Ruvora :\n- Montant brut : ${grossEur}\n- Net crédité sur votre solde EUR : ${netEur} (frais plateforme, 0 RU généré)\n\nGérer vos soutiens dans votre studio : ${url}`
+        : `Hello,\n\n${supporter} just sent you direct support on Ruvora:\n- Gross amount: ${grossEur}\n- Net credited to your EUR balance: ${netEur} (platform fee applied, 0 RU minted)\n\nManage your support messages in your studio: ${url}`;
+    } else if (message.template === "DEAL_ESCROW_EVENT") {
+      const eventType = message.variables.eventType ?? "UPDATED";
+      const title = message.variables.title ?? "Deal Room partnership";
+      const amountEur = message.variables.amountEur ?? "";
+      const url = message.variables.url ?? "";
+      subject = isFr
+        ? `Ruvora Deal Room — Mise à jour séquestre (${eventType}) : ${title}`
+        : `Ruvora Deal Room — Escrow update (${eventType}): ${title}`;
+      text = isFr
+        ? `Bonjour,\n\nLe séquestre Deal Room pour « ${title} » vient d'évoluer (${eventType}${amountEur ? ` · ${amountEur}` : ""}).\nAucun RU, XP ou point d'événement n'est généré par ce flux commercial.\n\nOuvrir votre espace : ${url}`
+        : `Hello,\n\nThe Deal Room escrow for "${title}" was updated (${eventType}${amountEur ? ` · ${amountEur}` : ""}).\nNo RU, XP, or Event Points are minted by this commercial flow.\n\nOpen your workspace: ${url}`;
+    } else if (message.template === "KYB_BADGE_STATUS") {
+      const status = message.variables.status ?? "UPDATED";
+      const legalName = message.variables.legalName ?? "Workspace";
+      const url = message.variables.url ?? "";
+      subject = isFr
+        ? `Ruvora KYB — Statut du sceau Marque Vérifiée (${status})`
+        : `Ruvora KYB — Verified Brand seal status (${status})`;
+      text = isFr
+        ? `Bonjour,\n\nVotre dossier KYB Marque Vérifiée pour « ${legalName} » a été mis à jour : ${status}.\nEn cas de refus, les frais de 99 € ont été remboursés intégralement sur votre solde annonceur.\n\nConsulter votre espace : ${url}`
+        : `Hello,\n\nYour Verified Brand KYB review for "${legalName}" has been updated: ${status}.\nIf rejected, the €99 fee was automatically refunded 100% to your advertiser balance.\n\nOpen your workspace: ${url}`;
+    } else if (message.template === "EVENT_COHOST_INVITE") {
+      const eventTitle = message.variables.eventTitle ?? "Sponsored Event";
+      const role = message.variables.role ?? "CO_HOST";
+      const url = message.variables.url ?? "";
+      subject = isFr
+        ? `Ruvora — Invitation co-hôte événement : ${eventTitle}`
+        : `Ruvora — Event co-host invitation: ${eventTitle}`;
+      text = isFr
+        ? `Bonjour,\n\nVous avez été invité en tant que ${role} pour co-animer l'événement « ${eventTitle} » sur Ruvora.\nConnectez-vous pour accepter ou décliner explicitement cette invitation : ${url}`
+        : `Hello,\n\nYou have been invited as ${role} to co-host the event "${eventTitle}" on Ruvora.\nSign in to explicitly accept or decline this invitation: ${url}`;
     } else {
       subject =
         message.template === "password_reset" || message.template === "RESET_PASSWORD"

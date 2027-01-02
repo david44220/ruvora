@@ -419,6 +419,7 @@ export interface ThreatRadarCounts {
   memberIpBlocks?: number;
   concurrentIpJumps?: number;
   exportBurstBlocks?: number;
+  commerceVelocityBlocks?: number;
 }
 
 export interface ThreatRadarSummary extends ThreatRadarCounts {
@@ -429,6 +430,7 @@ export interface ThreatRadarSummary extends ThreatRadarCounts {
   memberIpBlocks: number;
   concurrentIpJumps: number;
   exportBurstBlocks: number;
+  commerceVelocityBlocks: number;
   totalAlerts: number;
   severity: "CALM" | "ELEVATED" | "CRITICAL";
   circuitBreakerActive: boolean;
@@ -445,6 +447,7 @@ export function summarizeThreatRadar(
   const memberIpBlocks = counts.memberIpBlocks ?? 0;
   const concurrentIpJumps = counts.concurrentIpJumps ?? 0;
   const exportBurstBlocks = counts.exportBurstBlocks ?? 0;
+  const commerceVelocityBlocks = counts.commerceVelocityBlocks ?? 0;
   const totalAlerts =
     counts.loginBurstCount +
     counts.payoutCooldownBlockedCount +
@@ -457,13 +460,15 @@ export function summarizeThreatRadar(
     withdrawalStructuringBlocks +
     memberIpBlocks +
     concurrentIpJumps +
-    exportBurstBlocks;
+    exportBurstBlocks +
+    commerceVelocityBlocks;
 
   const severity: "CALM" | "ELEVATED" | "CRITICAL" =
     circuitBreakerActive ||
     counts.panicLockCount > 0 ||
     canaryHoneypotTrips > 0 ||
     withdrawalStructuringBlocks > 0 ||
+    commerceVelocityBlocks >= 2 ||
     concurrentIpJumps >= 2 ||
     exportBurstBlocks >= 2 ||
     counts.loginBurstCount >= 3 ||
@@ -483,6 +488,7 @@ export function summarizeThreatRadar(
     memberIpBlocks,
     concurrentIpJumps,
     exportBurstBlocks,
+    commerceVelocityBlocks,
     totalAlerts,
     severity,
     circuitBreakerActive,

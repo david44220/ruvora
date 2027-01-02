@@ -187,6 +187,7 @@ export interface ParsedVerifiableArtifact {
     | "COMMERCE_RECEIPT_V1"
     | "PARTNERSHIP_AGREEMENT_V1"
     | "REVENUE_PNL_REPORT_V1"
+    | "DEAL_ESCROW_SETTLEMENT_V1"
     | "VIEW_KEY_PORTFOLIO_V1"
     | "BALANCE_ATTESTATION_V1"
     | "RECEIPTS_BUNDLE_V1"
@@ -1019,6 +1020,52 @@ export function inspectVerifiableJsonArtifact(rawText: string): ParsedVerifiable
         reserveConservedVerified: conserved,
         environmentLabel: typeof payload.environment === "string" ? payload.environment : null,
         summaryLabel: `Admin Revenue & Margin P&L · ${String(payload.totalEntriesCount ?? 0)} entries`,
+      };
+    }
+
+    if (
+      parsed &&
+      typeof parsed === "object" &&
+      parsed.payload &&
+      typeof parsed.payload === "object" &&
+      (parsed.schema === "ruvora.deal_escrow_settlement.v1" ||
+        (parsed.payload as Record<string, unknown>).schema === "ruvora.deal_escrow_settlement.v1")
+    ) {
+      const payload = parsed.payload as Record<string, unknown>;
+      const embedded =
+        typeof parsed.canonicalPayloadSha256 === "string"
+          ? normalizeSha256Hex(parsed.canonicalPayloadSha256)
+          : null;
+      let zeroSumOk = false;
+      try {
+        const gross = BigInt(String(payload.grossMinor ?? ""));
+        const fee = BigInt(String(payload.platformFeeMinor ?? "0"));
+        const net = BigInt(String(payload.creatorNetMinor ?? "0"));
+        const status = String(payload.status ?? "");
+        const splitOk =
+          status === "REFUNDED"
+            ? gross > 0n
+            : gross > 0n && fee >= 0n && net > 0n && fee + net === gross;
+        const entries = Array.isArray(payload.entriesSummary)
+          ? (payload.entriesSummary as { signedAmountMinor?: string }[])
+          : [];
+        const entriesSum = entries.reduce(
+          (acc, row) => acc + BigInt(String(row.signedAmountMinor ?? "0")),
+          0n,
+        );
+        const zeroRuXp = payload.zeroRuMinted === true && payload.zeroXpMinted === true;
+        zeroSumOk = splitOk && zeroRuXp && entries.length >= 2 && entriesSum === 0n;
+      } catch {
+        zeroSumOk = false;
+      }
+      return {
+        kind: "DEAL_ESCROW_SETTLEMENT_V1",
+        canonicalTextToHash: canonicalizeJson(payload),
+        embeddedSha256: embedded,
+        ed25519Signature,
+        zeroSumVerified: zeroSumOk,
+        environmentLabel: typeof payload.environment === "string" ? payload.environment : null,
+        summaryLabel: `Deal Room Escrow · ${String(payload.status ?? "SETTLED")} · @${String(payload.creatorHandle ?? "")}`,
       };
     }
 

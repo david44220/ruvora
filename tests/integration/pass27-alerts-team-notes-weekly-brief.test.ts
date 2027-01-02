@@ -409,7 +409,7 @@ describe("Pass 27 integration: Custom Threshold Alert Rules, Agency Campaign Tea
       alertRules: unknown[];
       campaignTeamNotes: unknown[];
     };
-    expect(Object.keys(exported.integrity.recordCounts)).toHaveLength(41);
+    expect(Object.keys(exported.integrity.recordCounts)).toHaveLength(47);
     expect(exported.integrity.recordCounts.alertRules).toBeGreaterThanOrEqual(1);
     expect(exported.integrity.recordCounts.campaignTeamNotes).toBeGreaterThanOrEqual(1);
     expect(exported.alertRules.length).toBeGreaterThanOrEqual(1);
