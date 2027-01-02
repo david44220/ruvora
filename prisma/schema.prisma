@@ -230,8 +230,24 @@ model User {
   verifiedBadgeFirstApprovals  WorkspaceVerifiedBadge[]  @relation("WorkspaceVerifiedBadgeApprover1")
   verifiedBadgeSecondApprovals WorkspaceVerifiedBadge[]  @relation("WorkspaceVerifiedBadgeApprover2")
   storePromoCodes              StorePromoCode[]
-  eventCoHostMemberships       EventCoHost[]             @relation("EventCoHostCreator")
-  eventCoHostInvites           EventCoHost[]             @relation("EventCoHostInviter")
+  eventCoHostMemberships       EventCoHost[]                   @relation("EventCoHostCreator")
+  eventCoHostInvites           EventCoHost[]                   @relation("EventCoHostInviter")
+  membershipTiers              CreatorMembershipTier[]
+  clubSubscriptionsAsCreator   CreatorMembershipSubscription[] @relation("ClubSubCreator")
+  clubSubscriptionsAsMember    CreatorMembershipSubscription[] @relation("ClubSubMember")
+  storeBundles                 CreatorStoreBundle[]
+  ugcUsageLicensesAsCreator    UgcUsageRightsLicense[]         @relation("UgcLicenseCreator")
+  ugcUsageLicensesAsBrand      UgcUsageRightsLicense[]         @relation("UgcLicenseBrand")
+  ugcUsageLicensesAsWorkspace  UgcUsageRightsLicense[]         @relation("UgcLicenseWorkspace")
+  bookingSlots                 CreatorBookingSlot[]
+  escrowDisputesOpened         DealEscrowDispute[]             @relation("EscrowDisputeOpener")
+  escrowDisputesFirstAdmin     DealEscrowDispute[]             @relation("EscrowDisputeAdmin1")
+  escrowDisputesSecondAdmin    DealEscrowDispute[]             @relation("EscrowDisputeAdmin2")
+  mediaKitAccessLinks          MediaKitAccessLink[]
+  pendingEmailChanges          PendingEmailChange[]
+  workspaceApiKeysOwned        WorkspaceApiKey[]               @relation("WorkspaceApiKeyOwner")
+  workspaceApiKeysCreated      WorkspaceApiKey[]               @relation("WorkspaceApiKeyCreator")
+  termsConsentRecords          TermsConsentRecord[]
 }
 
 model Session {
@@ -1690,6 +1706,7 @@ model CreatorStoreOrder {
   creatorId           String
   buyerId             String
   promoCodeId         String?
+  bundleId            String?
   discountMinor       BigInt              @default(0)
   grossMinor          BigInt
   platformFeeBps      Int                 @default(500)
@@ -1706,11 +1723,13 @@ model CreatorStoreOrder {
   creator             User                @relation("StoreOrderCreator", fields: [creatorId], references: [id], onDelete: Restrict)
   buyer               User                @relation("StoreOrderBuyer", fields: [buyerId], references: [id], onDelete: Restrict)
   promoCode           StorePromoCode?     @relation(fields: [promoCodeId], references: [id], onDelete: SetNull)
+  bundle              CreatorStoreBundle? @relation(fields: [bundleId], references: [id], onDelete: SetNull)
 
   @@index([creatorId, createdAt])
   @@index([buyerId, createdAt])
   @@index([productId, createdAt])
   @@index([promoCodeId])
+  @@index([bundleId])
 }
 
 model CreatorSupportTip {
@@ -1775,9 +1794,10 @@ model PartnershipAgreement {
   voidedAt             DateTime?
   createdAt            DateTime           @default(now())
   updatedAt            DateTime           @updatedAt
-  inquiry              BrandInquiry       @relation(fields: [inquiryId], references: [id], onDelete: Cascade)
-  creator              User               @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  inquiry              BrandInquiry            @relation(fields: [inquiryId], references: [id], onDelete: Cascade)
+  creator              User                    @relation(fields: [creatorId], references: [id], onDelete: Cascade)
   escrow               PartnershipEscrow?
+  usageLicenses        UgcUsageRightsLicense[]
 
   @@index([creatorId, status, updatedAt])
 }
@@ -1804,29 +1824,31 @@ model CreatorSubscription {
 }
 
 model PartnershipEscrow {
-  id                            String               @id @default(cuid())
-  agreementId                   String               @unique
+  id                            String                       @id @default(cuid())
+  agreementId                   String                       @unique
   creatorId                     String
   brandOwnerId                  String
   grossMinor                    BigInt
-  platformFeeBps                Int                  @default(800)
+  platformFeeBps                Int                          @default(800)
   platformFeeMinor              BigInt
   creatorNetMinor               BigInt
-  currency                      String               @default("EUR")
-  status                        String               @default("FUNDED")
+  currency                      String                       @default("EUR")
+  status                        String                       @default("FUNDED")
   deliverableUrl                String?
   deliverablePrecheckScore      Int?
-  deliverableNote               String               @default("")
+  deliverableNote               String                       @default("")
   deliverableSubmittedAt        DateTime?
-  fundLedgerTransactionId       String               @unique
-  settlementLedgerTransactionId String?              @unique
+  fundLedgerTransactionId       String                       @unique
+  settlementLedgerTransactionId String?                      @unique
   settledAt                     DateTime?
-  isDemo                        Boolean              @default(false)
-  createdAt                     DateTime             @default(now())
-  updatedAt                     DateTime             @updatedAt
-  agreement                     PartnershipAgreement @relation(fields: [agreementId], references: [id], onDelete: Cascade)
-  creator                       User                 @relation("PartnershipEscrowCreator", fields: [creatorId], references: [id], onDelete: Restrict)
-  brandOwner                    User                 @relation("PartnershipEscrowBrand", fields: [brandOwnerId], references: [id], onDelete: Restrict)
+  isDemo                        Boolean                      @default(false)
+  createdAt                     DateTime                     @default(now())
+  updatedAt                     DateTime                     @updatedAt
+  agreement                     PartnershipAgreement         @relation(fields: [agreementId], references: [id], onDelete: Cascade)
+  creator                       User                         @relation("PartnershipEscrowCreator", fields: [creatorId], references: [id], onDelete: Restrict)
+  brandOwner                    User                         @relation("PartnershipEscrowBrand", fields: [brandOwnerId], references: [id], onDelete: Restrict)
+  milestones                    PartnershipEscrowMilestone[]
+  dispute                       DealEscrowDispute?
 
   @@index([creatorId, status, createdAt])
   @@index([brandOwnerId, status, createdAt])
@@ -1913,6 +1935,252 @@ model EventCoHost {
   @@index([creatorId, status])
   @@index([eventId, status])
 }
+
+// ============================================================================
+// Pass 30 Models (90..100): Creator Club Memberships, Storefront Bundles,
+// Multi-Milestone Deal Escrow, UGC Paid-Media Usage Licenses, Booking Calendar,
+// Deal Escrow Disputes (4-Eyes MFA), Private Media Kit Links, Anti-Hijack Email
+// Change, Scoped Workspace REST API Keys & Versioned Terms Consent Ledger
+// ============================================================================
+
+model CreatorMembershipTier {
+  id                   String                          @id @default(cuid())
+  creatorId            String
+  slug                 String
+  name                 String
+  description          String                          @default("")
+  monthlyPriceMinor    BigInt
+  perksJson            Json
+  exclusiveResourceUrl String?
+  isActive             Boolean                         @default(true)
+  createdAt            DateTime                        @default(now())
+  updatedAt            DateTime                        @updatedAt
+  creator              User                            @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  subscriptions        CreatorMembershipSubscription[]
+
+  @@unique([creatorId, slug])
+  @@index([creatorId, isActive])
+}
+
+model CreatorMembershipSubscription {
+  id                  String                @id @default(cuid())
+  tierId              String
+  creatorId           String
+  memberId            String
+  status              String                @default("ACTIVE")
+  currentPeriodKey    String
+  monthlyGrossMinor   BigInt
+  platformFeeBps      Int                   @default(500)
+  platformFeeMinor    BigInt
+  creatorNetMinor     BigInt
+  currency            String                @default("EUR")
+  paymentSource       String
+  ledgerTransactionId String                @unique
+  isDemo              Boolean               @default(false)
+  startedAt           DateTime              @default(now())
+  currentPeriodEnd    DateTime
+  canceledAt          DateTime?
+  createdAt           DateTime              @default(now())
+  updatedAt           DateTime              @updatedAt
+  tier                CreatorMembershipTier @relation(fields: [tierId], references: [id], onDelete: Restrict)
+  creator             User                  @relation("ClubSubCreator", fields: [creatorId], references: [id], onDelete: Restrict)
+  member              User                  @relation("ClubSubMember", fields: [memberId], references: [id], onDelete: Restrict)
+
+  @@unique([tierId, memberId])
+  @@index([creatorId, status])
+  @@index([memberId, status])
+}
+
+model CreatorStoreBundle {
+  id               String              @id @default(cuid())
+  creatorId        String
+  slug             String
+  title            String
+  description      String              @default("")
+  productIdsJson   Json
+  discountPct      Int
+  bundlePriceMinor BigInt
+  isActive         Boolean             @default(true)
+  salesCount       Int                 @default(0)
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+  creator          User                @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  orders           CreatorStoreOrder[]
+
+  @@unique([creatorId, slug])
+  @@index([creatorId, isActive])
+}
+
+model PartnershipEscrowMilestone {
+  id                     String            @id @default(cuid())
+  escrowId               String
+  sequence               Int
+  title                  String
+  amountMinor            BigInt
+  status                 String            @default("PENDING")
+  deliverableUrl         String?
+  deliverableNote        String            @default("")
+  ugcPrecheckScore       Int?
+  deliverableSubmittedAt DateTime?
+  releaseLedgerTxId      String?           @unique
+  refundLedgerTxId       String?           @unique
+  creatorNetMinor        BigInt            @default(0)
+  platformFeeMinor       BigInt            @default(0)
+  settledAt              DateTime?
+  createdAt              DateTime          @default(now())
+  updatedAt              DateTime          @updatedAt
+  escrow                 PartnershipEscrow @relation(fields: [escrowId], references: [id], onDelete: Cascade)
+
+  @@unique([escrowId, sequence])
+  @@index([escrowId, status])
+}
+
+model UgcUsageRightsLicense {
+  id                  String                @id @default(cuid())
+  agreementId         String?
+  creatorId           String
+  brandUserId         String
+  workspaceOwnerId    String
+  assetTitle          String
+  assetUrl            String
+  durationDays        Int
+  territory           String                @default("Worldwide")
+  channelsJson        Json
+  grossMinor          BigInt
+  platformFeeBps      Int                   @default(800)
+  platformFeeMinor    BigInt
+  creatorNetMinor     BigInt
+  currency            String                @default("EUR")
+  status              String                @default("ACTIVE")
+  paymentSource       String
+  ledgerTransactionId String                @unique
+  isDemo              Boolean               @default(false)
+  startsAt            DateTime              @default(now())
+  endsAt              DateTime
+  createdAt           DateTime              @default(now())
+  updatedAt           DateTime              @updatedAt
+  agreement           PartnershipAgreement? @relation(fields: [agreementId], references: [id], onDelete: SetNull)
+  creator             User                  @relation("UgcLicenseCreator", fields: [creatorId], references: [id], onDelete: Restrict)
+  brandUser           User                  @relation("UgcLicenseBrand", fields: [brandUserId], references: [id], onDelete: Restrict)
+  workspaceOwner      User                  @relation("UgcLicenseWorkspace", fields: [workspaceOwnerId], references: [id], onDelete: Restrict)
+
+  @@index([creatorId, status, createdAt])
+  @@index([workspaceOwnerId, status, createdAt])
+  @@index([agreementId])
+}
+
+model CreatorBookingSlot {
+  id              String   @id @default(cuid())
+  creatorId       String
+  monthKey        String
+  slotLabel       String
+  formatTitle     String
+  indicativeMinor BigInt   @default(0)
+  status          String   @default("OPEN")
+  inquiryId       String?
+  bookedByName    String   @default("")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  creator         User     @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+
+  @@index([creatorId, status, monthKey])
+}
+
+model DealEscrowDispute {
+  id                 String            @id @default(cuid())
+  escrowId           String            @unique
+  openedByUserId     String
+  openedByRole       String
+  reason             String
+  evidenceUrl        String?
+  status             String            @default("OPEN")
+  resolutionMode     String?
+  creatorShareBps    Int?
+  firstAdminId       String?
+  firstAdminNote     String            @default("")
+  firstApprovedAt    DateTime?
+  secondAdminId      String?
+  secondAdminNote    String            @default("")
+  resolvedAt         DateTime?
+  resolutionLedgerTx String?           @unique
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+  escrow             PartnershipEscrow @relation(fields: [escrowId], references: [id], onDelete: Cascade)
+  openedBy           User              @relation("EscrowDisputeOpener", fields: [openedByUserId], references: [id], onDelete: Restrict)
+  firstAdmin         User?             @relation("EscrowDisputeAdmin1", fields: [firstAdminId], references: [id], onDelete: SetNull)
+  secondAdmin        User?             @relation("EscrowDisputeAdmin2", fields: [secondAdminId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+}
+
+model MediaKitAccessLink {
+  id                String    @id @default(cuid())
+  creatorId         String
+  label             String
+  tokenHash         String    @unique
+  pinHash           String?
+  showDetailedRates Boolean   @default(true)
+  viewCount         Int       @default(0)
+  lastViewedAt      DateTime?
+  expiresAt         DateTime
+  revokedAt         DateTime?
+  createdAt         DateTime  @default(now())
+  creator           User      @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+
+  @@index([creatorId, revokedAt, expiresAt])
+}
+
+model PendingEmailChange {
+  id               String    @id @default(cuid())
+  userId           String
+  oldEmail         String
+  newEmail         String
+  confirmTokenHash String    @unique
+  cancelTokenHash  String    @unique
+  status           String    @default("PENDING")
+  expiresAt        DateTime
+  confirmedAt      DateTime?
+  canceledAt       DateTime?
+  createdAt        DateTime  @default(now())
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status, expiresAt])
+}
+
+model WorkspaceApiKey {
+  id               String    @id @default(cuid())
+  workspaceOwnerId String
+  createdByUserId  String
+  label            String
+  keyPrefix        String
+  keyHash          String    @unique
+  scopesJson       Json
+  allowedCidrs     String    @default("")
+  expiresAt        DateTime?
+  lastUsedAt       DateTime?
+  useCount         Int       @default(0)
+  revokedAt        DateTime?
+  createdAt        DateTime  @default(now())
+  workspaceOwner   User      @relation("WorkspaceApiKeyOwner", fields: [workspaceOwnerId], references: [id], onDelete: Cascade)
+  createdBy        User      @relation("WorkspaceApiKeyCreator", fields: [createdByUserId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceOwnerId, revokedAt])
+}
+
+model TermsConsentRecord {
+  id              String   @id @default(cuid())
+  userId          String
+  contextKind     String
+  termsVersion    String
+  termsHashSha256 String
+  referenceId     String?
+  ipSubnetHash    String   @default("")
+  acceptedAt      DateTime @default(now())
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, contextKind, acceptedAt])
+}
+
 
 
 

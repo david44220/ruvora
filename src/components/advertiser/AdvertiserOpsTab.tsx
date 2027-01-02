@@ -15,6 +15,10 @@ import {
   BrandDealEscrowDeskPanel,
   WorkspaceKybVerifiedBadgePanel,
 } from "../pass29-monetization-escrow-ux";
+import {
+  UgcUsageRightsLicensePanel,
+  WorkspaceApiKeysPanel,
+} from "../pass30-monetization-security-tax-ux";
 
 type OpsFocusKey = "all" | "reports" | "webhooks" | "team";
 
@@ -87,12 +91,14 @@ export function AdvertiserOpsTab({
         <WorkspaceSubscriptionCard workspaceId={workspaceId} />
         <WorkspaceKybVerifiedBadgePanel workspaceId={workspaceId} />
         <BrandDealEscrowDeskPanel workspaceId={workspaceId} />
+        <UgcUsageRightsLicensePanel scope="brand" workspaceId={workspaceId} />
         <WorkspaceExecutiveDigestCard workspaceId={workspaceId} />
         <MonthlyAccountingZipCard scope="advertiser" workspaceId={workspaceId} />
         <CampaignShareReportsPanel campaigns={campaigns} workspaceId={workspaceId} />
       </div>
 
       <div className={`adv-ops-focus-group ${show("webhooks") ? "" : "is-hidden-focus"}`}>
+        <WorkspaceApiKeysPanel workspaceId={workspaceId} />
         <AdvertiserIntegrationsHub campaigns={campaigns} workspaceId={workspaceId} />
         <OfflineWebhookHmacSandboxCard />
       </div>

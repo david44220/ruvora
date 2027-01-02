@@ -11,6 +11,7 @@ import { AdminPass05Queues } from "../pass05-security-admin";
 import { AdminBioVerificationAuditPanel } from "../pass17-visual-ux";
 import { SlaAgingBadge, useQueueKeyboardNav } from "../pass25-clarity-ux";
 import { AdminKybReviewQueuePanel } from "../pass29-monetization-escrow-ux";
+import { AdminEscrowDisputesQueuePanel } from "../pass30-monetization-security-tax-ux";
 import type { AdminData } from "./types";
 
 function ReviewCard({
@@ -368,6 +369,7 @@ export function AdminModerationTab({
       )}
 
       {showPayoutsDisputes && <AdminPass05Queues onChanged={() => void reload()} />}
+      {showPayoutsDisputes && <AdminEscrowDisputesQueuePanel />}
       {showBio && <AdminBioVerificationAuditPanel />}
       {(showPayoutsDisputes || showBio) && <AdminKybReviewQueuePanel />}
     </div>

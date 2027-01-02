@@ -41,8 +41,17 @@ export async function generateMetadata({
   };
 }
 
-export default async function WebMediaKitPage({ params }: { params: Promise<{ handle: string }> }) {
+export default async function WebMediaKitPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ handle: string }>;
+  searchParams: Promise<{ access?: string }>;
+}) {
   const { handle } = await params;
+  const resolvedSearch = await searchParams;
+  const accessToken =
+    typeof resolvedSearch?.access === "string" ? resolvedSearch.access.trim() : undefined;
   const data = await loadCreatorKit(handle);
   const serialized = JSON.parse(
     JSON.stringify(data, (_, v) => (typeof v === "bigint" ? v.toString() : v)),
@@ -54,6 +63,7 @@ export default async function WebMediaKitPage({ params }: { params: Promise<{ ha
       data={serialized}
       canonicalProfileUrl={`${origin}/@${h}`}
       mediaKitUrl={`${origin}/media-kit/${h}`}
+      accessToken={accessToken}
     />
   );
 }

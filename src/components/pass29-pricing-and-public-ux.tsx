@@ -15,6 +15,7 @@ import { useLocale } from "@/i18n/provider";
 import { minorMoney } from "@/lib/api";
 import { computeCreatorProRoiBreakEven, type BillingCycle } from "@/lib/pass29";
 import { PublicAmbientStage } from "./pass28-public-bento-ux";
+import { FloatingContextualDock } from "./pass30-glass-drawers-dock-depth";
 import { Eyebrow, Footer, PublicNav } from "./ui";
 
 export interface PublicPricingData {
@@ -98,7 +99,7 @@ export function PricingPageScreen({ data }: { data: PublicPricingData }) {
       <PublicAmbientStage variant="heroBg" />
       <PublicNav />
       <main id="main" className="wrap p29-pricing-main">
-        <section className="p29-pricing-hero">
+        <section id="pricing-top" className="p29-pricing-hero">
           <Eyebrow>{t("p29PricingEyebrow")}</Eyebrow>
           <h1 className="page-title" style={{ marginTop: 8 }}>
             {t("p29PricingTitle")}
@@ -161,7 +162,11 @@ export function PricingPageScreen({ data }: { data: PublicPricingData }) {
 
         {audienceTab === "creators" ? (
           <>
-            <section className="p29-plans-grid" data-testid="pricing-creator-plans">
+            <section
+              id="pricing-plans"
+              className="p29-plans-grid"
+              data-testid="pricing-creator-plans"
+            >
               {data.creatorPlans.map((plan) => {
                 const isPro = plan.code === "CREATOR_PRO";
                 const feeMinor =
@@ -255,7 +260,7 @@ export function PricingPageScreen({ data }: { data: PublicPricingData }) {
               })}
             </section>
 
-            <section className="p29-roi-card" data-testid="pricing-roi-calculator">
+            <section id="pricing-roi" className="p29-roi-card" data-testid="pricing-roi-calculator">
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 <Calculator size={18} aria-hidden="true" />
                 <h2 style={{ margin: 0, fontSize: "1.12rem" }}>{t("p29PricingRoiTitle")}</h2>
@@ -315,7 +320,7 @@ export function PricingPageScreen({ data }: { data: PublicPricingData }) {
             </section>
           </>
         ) : (
-          <section className="p29-plans-grid" data-testid="pricing-brand-plans">
+          <section id="pricing-plans" className="p29-plans-grid" data-testid="pricing-brand-plans">
             {data.workspacePlans.map((plan) => {
               const isFeatured = plan.code === "AGENCY" || plan.code === "PRO";
               const feeMinor =
@@ -402,7 +407,7 @@ export function PricingPageScreen({ data }: { data: PublicPricingData }) {
           </section>
         )}
 
-        <section style={{ marginTop: 12 }} data-testid="pricing-addons-section">
+        <section id="pricing-addons" style={{ marginTop: 12 }} data-testid="pricing-addons-section">
           <h2 style={{ fontSize: "1.15rem", marginBottom: 14 }}>{t("p29PricingAddonsTitle")}</h2>
           <div className="p29-addons-grid">
             <div className="p29-addon-item">{t("p29PricingAddonEscrow")}</div>
@@ -419,6 +424,15 @@ export function PricingPageScreen({ data }: { data: PublicPricingData }) {
           </div>
         </section>
       </main>
+      <FloatingContextualDock
+        testId="pricing-floating-dock"
+        items={[
+          { id: "top", href: "#pricing-top", label: t("floatingDockOverview") },
+          { id: "plans", href: "#pricing-plans", label: t("floatingDockCreators") },
+          { id: "roi", href: "#pricing-roi", label: t("floatingDockRoi") },
+          { id: "addons", href: "#pricing-addons", label: t("floatingDockBrands") },
+        ]}
+      />
       <Footer />
     </div>
   );

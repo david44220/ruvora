@@ -980,7 +980,7 @@ describe("Pass 29 integration: Creator Pro (97/3 + PDF), Annual SaaS, Deal Room 
       integrity: { schema: string; recordCounts: Record<string, number> };
     };
     expect(exported.integrity.schema).toBe("ruvora.gdpr_export.v2");
-    expect(Object.keys(exported.integrity.recordCounts)).toHaveLength(47);
+    expect(Object.keys(exported.integrity.recordCounts)).toHaveLength(58);
     expect(exported.integrity.recordCounts.creatorSubscriptions).toBe(1);
     expect(exported.integrity.recordCounts.partnershipEscrows).toBe(1);
     expect(exported.integrity.recordCounts.storePromoCodes).toBe(1);

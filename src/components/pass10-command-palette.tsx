@@ -21,6 +21,7 @@ import {
 } from "@/lib/pass25";
 import { setAmbientModeStore, toggleGalleryFocusStore } from "@/lib/pass27";
 import { setGlassFrostStore, setWorkspaceLensStore } from "./pass28-public-bento-ux";
+import { toggleBgPeekStore } from "./pass30-glass-drawers-dock-depth";
 import type { Campaign, DashboardPaletteMeta, User } from "@/lib/types";
 import { useToast } from "./toast";
 
@@ -1106,6 +1107,81 @@ export function CommandPalette({
       });
     }
 
+    // Pass 30: Command Palette V15 — @club, @tax, @licenses, @keys, @booking & Alt+G Background Peek
+    list.push(
+      {
+        id: "p30-wallet-tax",
+        section: "nav",
+        label: t("cmdkTax"),
+        subtitle: "@tax · /app/wallet?tab=tax",
+        href: "/app/wallet?tab=tax",
+        prefixes: ["@wallet", "@verify"],
+        keywords: ["@tax", "tax", "fiscal", "comptable", "annual", "annuel", "zip", "pdf"],
+      },
+      {
+        id: "p30-bg-peek",
+        section: "action",
+        label: t("cmdkBgPeek"),
+        subtitle: "Alt+G",
+        href: pathname,
+        actionId: "TOGGLE_BG_PEEK",
+        keywords: ["peek", "background", "artwork", "fond", "alt+g", "depth", "gallery"],
+      },
+    );
+    if (user.roles.includes("CREATOR")) {
+      list.push(
+        {
+          id: "p30-creator-club",
+          section: "nav",
+          label: t("cmdkClub"),
+          subtitle: "@club · /app/creator?tab=monetization#creator-club-manager",
+          href: "/app/creator?tab=monetization#creator-club-manager",
+          prefixes: ["@wallet"],
+          keywords: ["@club", "club", "prive", "private", "membership", "bundle", "bundles"],
+        },
+        {
+          id: "p30-creator-booking",
+          section: "nav",
+          label: t("cmdkBooking"),
+          subtitle: "@booking · /app/creator?tab=monetization#creator-booking-manager",
+          href: "/app/creator?tab=monetization#creator-booking-manager",
+          keywords: ["@booking", "booking", "calendar", "calendrier", "creneaux", "slots"],
+        },
+      );
+    }
+    if (user.roles.includes("ADVERTISER")) {
+      list.push(
+        {
+          id: "p30-ugc-licenses",
+          section: "nav",
+          label: t("cmdkLicenses"),
+          subtitle: "@licenses · /app/advertiser?tab=ops#ugc-usage-licenses",
+          href: "/app/advertiser?tab=ops#ugc-usage-licenses",
+          prefixes: ["@wallet", "@verify"],
+          keywords: ["@licenses", "license", "licence", "ugc", "whitelisting", "paid", "media"],
+        },
+        {
+          id: "p30-workspace-api-keys",
+          section: "nav",
+          label: t("cmdkKeys"),
+          subtitle: "@keys · /app/advertiser?tab=ops#workspace-api-keys",
+          href: "/app/advertiser?tab=ops#workspace-api-keys",
+          prefixes: ["@sec"],
+          keywords: ["@keys", "api", "key", "cle", "bearer", "ruv_ak", "rest", "cidr"],
+        },
+      );
+    } else if (user.roles.includes("CREATOR")) {
+      list.push({
+        id: "p30-ugc-licenses-creator",
+        section: "nav",
+        label: t("cmdkLicenses"),
+        subtitle: "@licenses · /app/creator?tab=monetization#ugc-usage-licenses",
+        href: "/app/creator?tab=monetization#ugc-usage-licenses",
+        prefixes: ["@wallet", "@verify"],
+        keywords: ["@licenses", "license", "licence", "ugc", "whitelisting", "paid", "media"],
+      });
+    }
+
     return list;
   }, [user, campaigns, paletteMeta, t, locale, pathname]);
 
@@ -1115,7 +1191,10 @@ export function CommandPalette({
     const isPrefix = PALETTE_PREFIXES.some(
       (p) => trimmedLower === p || trimmedLower.startsWith(`${p} `),
     );
-    if (isPrefix) return base;
+    const isPass30Shortcut = ["@club", "@tax", "@licenses", "@keys", "@booking"].some(
+      (s) => trimmedLower === s || trimmedLower.startsWith(`${s} `),
+    );
+    if (isPrefix || isPass30Shortcut) return base;
     const jump = parseSmartCommandJump(query, user.roles.includes("ADMIN"));
     if (!jump) return base;
     const label =
@@ -1154,6 +1233,11 @@ export function CommandPalette({
     if (cmd.actionId === "TOGGLE_PRIVACY_EYE") {
       togglePrivacyEyeStore();
       showToast(t("p18CmdExecutedToast"), "info");
+      return;
+    }
+    if (cmd.actionId === "TOGGLE_BG_PEEK") {
+      toggleBgPeekStore();
+      showToast(t("ambientBgPeekBtn"), "info");
       return;
     }
     if (cmd.actionId === "SET_AMBIENCE_GALLERY") {

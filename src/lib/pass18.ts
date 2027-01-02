@@ -188,6 +188,8 @@ export interface ParsedVerifiableArtifact {
     | "PARTNERSHIP_AGREEMENT_V1"
     | "REVENUE_PNL_REPORT_V1"
     | "DEAL_ESCROW_SETTLEMENT_V1"
+    | "UGC_USAGE_LICENSE_V1"
+    | "ANNUAL_TAX_SUMMARY_V1"
     | "VIEW_KEY_PORTFOLIO_V1"
     | "BALANCE_ATTESTATION_V1"
     | "RECEIPTS_BUNDLE_V1"
@@ -1066,6 +1068,87 @@ export function inspectVerifiableJsonArtifact(rawText: string): ParsedVerifiable
         zeroSumVerified: zeroSumOk,
         environmentLabel: typeof payload.environment === "string" ? payload.environment : null,
         summaryLabel: `Deal Room Escrow · ${String(payload.status ?? "SETTLED")} · @${String(payload.creatorHandle ?? "")}`,
+      };
+    }
+
+    if (
+      parsed &&
+      typeof parsed === "object" &&
+      parsed.payload &&
+      typeof parsed.payload === "object" &&
+      (parsed.schema === "ruvora.ugc_usage_license.v1" ||
+        (parsed.payload as Record<string, unknown>).schema === "ruvora.ugc_usage_license.v1")
+    ) {
+      const payload = parsed.payload as Record<string, unknown>;
+      const embedded =
+        typeof parsed.canonicalPayloadSha256 === "string"
+          ? normalizeSha256Hex(parsed.canonicalPayloadSha256)
+          : null;
+      let zeroSumOk = false;
+      try {
+        const gross = BigInt(String(payload.grossMinor ?? ""));
+        const fee = BigInt(String(payload.platformFeeMinor ?? "0"));
+        const net = BigInt(String(payload.creatorNetMinor ?? "0"));
+        const splitOk = gross > 0n && fee >= 0n && net > 0n && fee + net === gross;
+        const entries = Array.isArray(payload.entriesSummary)
+          ? (payload.entriesSummary as { signedAmountMinor?: string }[])
+          : [];
+        const entriesSum = entries.reduce(
+          (acc, row) => acc + BigInt(String(row.signedAmountMinor ?? "0")),
+          0n,
+        );
+        const zeroRuXp = payload.zeroRuMinted === true && payload.zeroXpMinted === true;
+        zeroSumOk = splitOk && zeroRuXp && entries.length >= 2 && entriesSum === 0n;
+      } catch {
+        zeroSumOk = false;
+      }
+      return {
+        kind: "UGC_USAGE_LICENSE_V1",
+        canonicalTextToHash: canonicalizeJson(payload),
+        embeddedSha256: embedded,
+        ed25519Signature,
+        zeroSumVerified: zeroSumOk,
+        environmentLabel: typeof payload.environment === "string" ? payload.environment : null,
+        summaryLabel: `UGC Usage License · ${String(payload.assetTitle ?? payload.licenseId ?? "")} (${String(payload.durationDays ?? 0)}d)`,
+      };
+    }
+
+    if (
+      parsed &&
+      typeof parsed === "object" &&
+      parsed.payload &&
+      typeof parsed.payload === "object" &&
+      (parsed.schema === "ruvora.annual_tax_summary.v1" ||
+        (parsed.payload as Record<string, unknown>).schema === "ruvora.annual_tax_summary.v1")
+    ) {
+      const payload = parsed.payload as Record<string, unknown>;
+      const embedded =
+        typeof parsed.canonicalPayloadSha256 === "string"
+          ? normalizeSha256Hex(parsed.canonicalPayloadSha256)
+          : null;
+      let conserved = false;
+      try {
+        const total = BigInt(String(payload.totalGrossCreditsMinor ?? ""));
+        const categories = Array.isArray(payload.categories)
+          ? (payload.categories as { amountMinor?: string }[])
+          : [];
+        const sumCats = categories.reduce(
+          (acc, row) => acc + BigInt(String(row.amountMinor ?? "0")),
+          0n,
+        );
+        conserved = total >= 0n && sumCats === total && payload.nonTaxAdviceDisclaimer === true;
+      } catch {
+        conserved = false;
+      }
+      return {
+        kind: "ANNUAL_TAX_SUMMARY_V1",
+        canonicalTextToHash: canonicalizeJson(payload),
+        embeddedSha256: embedded,
+        ed25519Signature,
+        zeroSumVerified: null,
+        reserveConservedVerified: conserved,
+        environmentLabel: typeof payload.environment === "string" ? payload.environment : null,
+        summaryLabel: `Annual Tax Summary ${String(payload.taxYear ?? "")} · @${String(payload.holderHandle ?? "")}`,
       };
     }
 

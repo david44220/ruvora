@@ -32,6 +32,10 @@ import {
 } from "@/lib/pass28";
 import { Notice } from "./ui";
 import { CreatorProBadge } from "./pass29-pricing-and-public-ux";
+import {
+  CreatorBundlesPublicCard,
+  type PublicStoreBundleItem,
+} from "./pass30-glass-drawers-dock-depth";
 
 // ============================================================================
 // 1. Workspace Role Lens Store (Client Ergonomic Filter — Never Alters RBAC)
@@ -327,6 +331,7 @@ interface PublicStoreResponse {
   demoFundingAvailable: boolean;
   development: boolean;
   products: PublicStoreProduct[];
+  bundles?: PublicStoreBundleItem[];
   support: {
     totalTipsCount: number;
     totalGrossMinor: string;
@@ -495,7 +500,11 @@ export function CreatorBentoStoreAndSupport({
   return (
     <section className="p28-bento-grid" data-testid="p28-profile-bento-commerce">
       {/* Bento Card 1: Creator Digital Storefront */}
-      <div className="p28-bento-card" data-testid="p28-public-storefront-card">
+      <div
+        id="creator-storefront"
+        className="p28-bento-card"
+        data-testid="p28-public-storefront-card"
+      >
         <div
           style={{
             display: "flex",
@@ -668,6 +677,16 @@ export function CreatorBentoStoreAndSupport({
             ))}
           </div>
         )}
+        {data.bundles && data.bundles.length > 0 && (
+          <CreatorBundlesPublicCard
+            bundles={data.bundles}
+            viewerAuthenticated={isAuthenticated}
+            viewerIsCreator={isOwnProfile}
+            paymentSource={data.demoFundingAvailable ? "SIMULATED_CLEARING" : "USER_WALLET"}
+            promoCode={promoCode}
+            onPurchased={reload}
+          />
+        )}
         {lastOrderReceiptUrl && (
           <div style={{ marginTop: 10 }}>
             <a href={lastOrderReceiptUrl} className="button button-ghost button-small">
@@ -679,7 +698,7 @@ export function CreatorBentoStoreAndSupport({
       </div>
 
       {/* Bento Card 2: Direct Creator Support / Tips */}
-      <div className="p28-bento-card" data-testid="p28-public-support-card">
+      <div id="creator-support" className="p28-bento-card" data-testid="p28-public-support-card">
         <div
           style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}
         >

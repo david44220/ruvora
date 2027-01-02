@@ -279,6 +279,12 @@ export function AdminZeroTrustThreatRadarCard({
       count: summary?.commerceVelocityBlocks ?? 0,
       query: "COMMERCE_VELOCITY_BLOCKED",
     },
+    {
+      key: "apiKeyAnomalies",
+      label: t("threatRadarApiKeyAnomalies"),
+      count: summary?.apiKeyAnomalies ?? 0,
+      query: "API_KEY_ANOMALY",
+    },
   ];
 
   return (
