@@ -400,6 +400,52 @@ import {
   updateCreatorSubscription,
   validatePublicStorePromoCode,
 } from "./pass29";
+import {
+  cancelCreatorClubSubscription,
+  cancelEmailChangeByToken,
+  cancelMyPendingEmailChange,
+  configureEscrowMilestones,
+  confirmAntiHijackEmailChange,
+  createCreatorBookingSlot,
+  createCreatorClubTier,
+  createCreatorStoreBundle,
+  createMediaKitAccessLink,
+  createUgcUsageLicense,
+  createWorkspaceApiKey,
+  exportAnnualTaxSummaryJson,
+  exportClubSubscriptionReceiptJson,
+  exportUgcLicenseJson,
+  generateAnnualTaxSummaryPdf,
+  generateAnnualTaxSummaryZip,
+  generateUgcLicensePdf,
+  getAnnualTaxSummary,
+  getPendingEmailChange,
+  getPublicCreatorClub,
+  inspectPublicMediaKitAccess,
+  listAdminEscrowDisputes,
+  listCreatorBookingSlots,
+  listCreatorClubManager,
+  listCreatorStoreBundles,
+  listMediaKitAccessLinks,
+  listPublicBookingSlots,
+  listUgcUsageLicenses,
+  listUserTermsConsents,
+  listWorkspaceApiKeys,
+  openDealEscrowDispute,
+  purchaseCreatorStoreBundle,
+  requestAntiHijackEmailChange,
+  requestBookingSlot,
+  reviewAdminEscrowDispute,
+  revokeMediaKitAccessLink,
+  revokeWorkspaceApiKey,
+  settleEscrowMilestone,
+  submitMilestoneDeliverable,
+  subscribeToCreatorClubTier,
+  toggleCreatorClubTier,
+  toggleCreatorStoreBundle,
+  unlockPublicMediaKitAccess,
+  updateCreatorBookingSlot,
+} from "./pass30";
 export async function readJson(request: Request): Promise<unknown> {
   assert(
     request.headers.get("content-type")?.split(";")[0] === "application/json",
@@ -855,14 +901,23 @@ export async function handleApi(request: NextRequest, path: string[]) {
         return response(await listManagedEvents(await requireUser()), requestId);
       if (route === "security") {
         const user = await requireUser();
-        const [secStatus, travelLock, memberIpAllowlist, anchorsRes, activityRes] =
-          await Promise.all([
-            securityStatus(user, sessionToken),
-            getTravelLockStatus(user),
-            getMemberIpAllowlist(user, ip),
-            listDocumentAnchors(user),
-            listPersonalSecurityActivity(user, { highRiskOnly: false }),
-          ]);
+        const [
+          secStatus,
+          travelLock,
+          memberIpAllowlist,
+          anchorsRes,
+          activityRes,
+          emailChangeRes,
+          termsConsentsRes,
+        ] = await Promise.all([
+          securityStatus(user, sessionToken),
+          getTravelLockStatus(user),
+          getMemberIpAllowlist(user, ip),
+          listDocumentAnchors(user),
+          listPersonalSecurityActivity(user, { highRiskOnly: false }),
+          getPendingEmailChange(user),
+          listUserTermsConsents(user),
+        ]);
         return response(
           {
             ...secStatus,
@@ -870,6 +925,8 @@ export async function handleApi(request: NextRequest, path: string[]) {
             memberIpAllowlist,
             documentAnchors: anchorsRes.items,
             activityEvents: activityRes.events,
+            pendingEmailChange: emailChangeRes.pending,
+            termsConsents: termsConsentsRes.records,
             development: isDevelopment(),
           },
           requestId,
@@ -2120,6 +2177,181 @@ export async function handleApi(request: NextRequest, path: string[]) {
         }
         return response(report, requestId);
       }
+      if (
+        path[0] === "public" &&
+        path[1] === "profiles" &&
+        path.length === 4 &&
+        path[3] === "club"
+      ) {
+        await limitRate("public-club-ip", ip, 120, 60);
+        return response(await getPublicCreatorClub(path[2]!, await getCurrentUser()), requestId);
+      }
+      if (
+        path[0] === "public" &&
+        path[1] === "profiles" &&
+        path.length === 4 &&
+        path[3] === "booking-slots"
+      ) {
+        await limitRate("public-booking-ip", ip, 120, 60);
+        return response(await listPublicBookingSlots(path[2]!), requestId);
+      }
+      if (
+        path[0] === "public" &&
+        path[1] === "media-kit" &&
+        path.length === 4 &&
+        path[3] === "access"
+      ) {
+        await limitRate("public-mk-access-ip", ip, 60, 60);
+        const token = request.nextUrl.searchParams.get("token") ?? "";
+        return response(await inspectPublicMediaKitAccess(path[2]!, token), requestId);
+      }
+      if (route === "creator/club") {
+        return response(await listCreatorClubManager(await requireUser()), requestId);
+      }
+      if (
+        path[0] === "creator" &&
+        path[1] === "club" &&
+        path[2] === "subscriptions" &&
+        path.length === 5 &&
+        path[4] === "receipt.json"
+      ) {
+        const receipt = await exportClubSubscriptionReceiptJson(await requireUser(), path[3]!);
+        return new NextResponse(receipt.body, {
+          status: 200,
+          headers: {
+            "content-type": "application/json; charset=utf-8",
+            "content-disposition": `attachment; filename="${receipt.filename}"`,
+            "cache-control": "private, no-store",
+            "x-content-type-options": "nosniff",
+            "x-canonical-payload-sha256": receipt.canonicalPayloadSha256,
+            "x-ruvora-watermark": receipt.watermarkCode,
+            "x-request-id": requestId,
+          },
+        });
+      }
+      if (route === "creator/store/bundles") {
+        return response(await listCreatorStoreBundles(await requireUser()), requestId);
+      }
+      if (route === "creator/booking-slots") {
+        return response(await listCreatorBookingSlots(await requireUser()), requestId);
+      }
+      if (route === "creator/media-kit/links") {
+        return response(await listMediaKitAccessLinks(await requireUser()), requestId);
+      }
+      if (route === "deal-room/ugc-licenses") {
+        const scope = request.nextUrl.searchParams.get("scope") === "creator" ? "creator" : "brand";
+        return response(
+          await listUgcUsageLicenses(await requireUser(), scope, workspaceId),
+          requestId,
+        );
+      }
+      if (
+        path[0] === "deal-room" &&
+        path[1] === "ugc-licenses" &&
+        path.length === 4 &&
+        path[3] === "certificate.json"
+      ) {
+        const cert = await exportUgcLicenseJson(await requireUser(), path[2]!);
+        return new NextResponse(cert.body, {
+          status: 200,
+          headers: {
+            "content-type": "application/json; charset=utf-8",
+            "content-disposition": `attachment; filename="${cert.filename}"`,
+            "cache-control": "private, no-store",
+            "x-content-type-options": "nosniff",
+            "x-canonical-payload-sha256": cert.canonicalPayloadSha256,
+            "x-ruvora-watermark": cert.watermarkCode,
+            "x-request-id": requestId,
+          },
+        });
+      }
+      if (
+        path[0] === "deal-room" &&
+        path[1] === "ugc-licenses" &&
+        path.length === 4 &&
+        path[3] === "certificate.pdf"
+      ) {
+        const pdf = await generateUgcLicensePdf(await requireUser(), path[2]!);
+        return new NextResponse(new Uint8Array(pdf.buffer), {
+          status: 200,
+          headers: {
+            "content-type": "application/pdf",
+            "content-disposition": `attachment; filename="${pdf.filename}"`,
+            "cache-control": "private, no-store",
+            "x-content-type-options": "nosniff",
+            "x-content-sha256": pdf.sha256,
+            "x-ruvora-watermark": pdf.watermarkCode,
+            "x-request-id": requestId,
+          },
+        });
+      }
+      if (route === "wallet/tax-summary") {
+        const year = request.nextUrl.searchParams.get("year");
+        return response(await getAnnualTaxSummary(await requireUser(), year), requestId);
+      }
+      if (route === "wallet/tax-summary.json") {
+        const year = request.nextUrl.searchParams.get("year");
+        const doc = await exportAnnualTaxSummaryJson(await requireUser(), year);
+        return new NextResponse(doc.body, {
+          status: 200,
+          headers: {
+            "content-type": "application/json; charset=utf-8",
+            "content-disposition": `attachment; filename="${doc.filename}"`,
+            "cache-control": "private, no-store",
+            "x-content-type-options": "nosniff",
+            "x-canonical-payload-sha256": doc.canonicalPayloadSha256,
+            "x-ruvora-watermark": doc.watermarkCode,
+            "x-request-id": requestId,
+          },
+        });
+      }
+      if (route === "wallet/tax-summary.pdf") {
+        const year = request.nextUrl.searchParams.get("year");
+        const pdf = await generateAnnualTaxSummaryPdf(await requireUser(), year);
+        return new NextResponse(new Uint8Array(pdf.buffer), {
+          status: 200,
+          headers: {
+            "content-type": "application/pdf",
+            "content-disposition": `attachment; filename="${pdf.filename}"`,
+            "cache-control": "private, no-store",
+            "x-content-type-options": "nosniff",
+            "x-content-sha256": pdf.sha256,
+            "x-ruvora-watermark": pdf.watermarkCode,
+            "x-request-id": requestId,
+          },
+        });
+      }
+      if (route === "wallet/tax-summary.zip") {
+        const year = request.nextUrl.searchParams.get("year");
+        const zip = await generateAnnualTaxSummaryZip(await requireUser(), year);
+        return new NextResponse(new Uint8Array(zip.buffer), {
+          status: 200,
+          headers: {
+            "content-type": "application/zip",
+            "content-disposition": `attachment; filename="${zip.filename}"`,
+            "cache-control": "private, no-store",
+            "x-content-type-options": "nosniff",
+            "x-content-sha256": zip.sha256,
+            "x-ruvora-watermark": zip.watermarkCode,
+            "x-request-id": requestId,
+          },
+        });
+      }
+      if (route === "security/email-change") {
+        return response(await getPendingEmailChange(await requireUser()), requestId);
+      }
+      if (route === "security/terms-consents") {
+        return response(await listUserTermsConsents(await requireUser()), requestId);
+      }
+      if (path[0] === "workspaces" && path.length === 3 && path[2] === "api-keys") {
+        const targetWs = path[1] === "self" ? workspaceId : path[1];
+        return response(await listWorkspaceApiKeys(await requireUser(), targetWs), requestId);
+      }
+      if (route === "admin/escrow-disputes") {
+        const admin = await requireUser();
+        await assertAdminIpAllowed(admin, ip);
+        return response(await listAdminEscrowDisputes(admin), requestId);
+      }
       if (route === "admin") {
         const user = await requireUser();
         if (!isDevelopment()) await requireAdminMfaSession(user, sessionToken);
@@ -2142,6 +2374,37 @@ export async function handleApi(request: NextRequest, path: string[]) {
       }
       if (route === "public/agreements/sign") {
         return response(await brandCounterSignAgreement(input, ip), requestId);
+      }
+      if (
+        path[0] === "public" &&
+        path[1] === "profiles" &&
+        path.length === 6 &&
+        path[3] === "booking-slots" &&
+        path[5] === "request"
+      ) {
+        return response(await requestBookingSlot(path[2]!, path[4]!, input, ip), requestId, 201);
+      }
+      if (
+        path[0] === "public" &&
+        path[1] === "media-kit" &&
+        path.length === 4 &&
+        path[3] === "unlock"
+      ) {
+        return response(await unlockPublicMediaKitAccess(path[2]!, input, ip), requestId);
+      }
+      if (route === "auth/email-change/confirm") {
+        const parsed = z
+          .object({ token: z.string().min(16).max(128) })
+          .strict()
+          .parse(input);
+        return response(await confirmAntiHijackEmailChange(parsed.token, sessionToken), requestId);
+      }
+      if (route === "auth/email-change/cancel") {
+        const parsed = z
+          .object({ token: z.string().min(16).max(128) })
+          .strict()
+          .parse(input);
+        return response(await cancelEmailChangeByToken(parsed.token), requestId);
       }
       if (path[0] === "audience" && path.length === 3 && path[2] === "subscribe") {
         return response(await subscribeToCreatorAudience(path[1]!, input, ip), requestId, 201);
@@ -2958,6 +3221,114 @@ export async function handleApi(request: NextRequest, path: string[]) {
       ) {
         return response(await respondEventCoHostInvite(user, path[2]!, input), requestId);
       }
+      if (route === "creator/club/tiers") {
+        return response(await createCreatorClubTier(user, input), requestId, 201);
+      }
+      if (
+        path[0] === "club" &&
+        path[1] === "tiers" &&
+        path.length === 4 &&
+        path[3] === "subscribe"
+      ) {
+        return response(
+          await subscribeToCreatorClubTier(user, path[2]!, input, ip),
+          requestId,
+          201,
+        );
+      }
+      if (
+        path[0] === "club" &&
+        path[1] === "subscriptions" &&
+        path.length === 4 &&
+        path[3] === "cancel"
+      ) {
+        return response(await cancelCreatorClubSubscription(user, path[2]!), requestId);
+      }
+      if (route === "creator/store/bundles") {
+        return response(await createCreatorStoreBundle(user, input), requestId, 201);
+      }
+      if (
+        path[0] === "store" &&
+        path[1] === "bundles" &&
+        path.length === 4 &&
+        path[3] === "purchase"
+      ) {
+        return response(
+          await purchaseCreatorStoreBundle(user, path[2]!, input, ip),
+          requestId,
+          201,
+        );
+      }
+      if (
+        path[0] === "deal-room" &&
+        path[1] === "escrows" &&
+        path.length === 4 &&
+        path[3] === "milestones"
+      ) {
+        return response(
+          await configureEscrowMilestones(user, path[2]!, input, workspaceId),
+          requestId,
+          201,
+        );
+      }
+      if (
+        path[0] === "deal-room" &&
+        path[1] === "milestones" &&
+        path.length === 4 &&
+        path[3] === "deliverable"
+      ) {
+        return response(await submitMilestoneDeliverable(user, path[2]!, input), requestId);
+      }
+      if (
+        path[0] === "deal-room" &&
+        path[1] === "milestones" &&
+        path.length === 4 &&
+        path[3] === "settle"
+      ) {
+        return response(await settleEscrowMilestone(user, path[2]!, input, workspaceId), requestId);
+      }
+      if (
+        path[0] === "deal-room" &&
+        path[1] === "escrows" &&
+        path.length === 4 &&
+        path[3] === "dispute"
+      ) {
+        return response(await openDealEscrowDispute(user, path[2]!, input), requestId, 201);
+      }
+      if (
+        path[0] === "admin" &&
+        path[1] === "escrow-disputes" &&
+        path.length === 4 &&
+        path[3] === "review"
+      ) {
+        return response(
+          await reviewAdminEscrowDispute(user, sessionToken, path[2]!, input),
+          requestId,
+        );
+      }
+      if (route === "deal-room/ugc-licenses") {
+        return response(await createUgcUsageLicense(user, input, ip, workspaceId), requestId, 201);
+      }
+      if (route === "creator/booking-slots") {
+        return response(await createCreatorBookingSlot(user, input), requestId, 201);
+      }
+      if (route === "creator/media-kit/links") {
+        return response(await createMediaKitAccessLink(user, input), requestId, 201);
+      }
+      if (route === "security/email-change") {
+        return response(
+          await requestAntiHijackEmailChange(user, sessionToken, input),
+          requestId,
+          201,
+        );
+      }
+      if (route === "security/email-change/cancel") {
+        return response(await cancelMyPendingEmailChange(user), requestId);
+      }
+      if (path[0] === "workspaces" && path.length === 3 && path[2] === "api-keys") {
+        const targetWs = path[1] === "self" ? workspaceId : path[1];
+        return response(await createWorkspaceApiKey(user, targetWs, input), requestId, 201);
+      }
     }
     if (request.method === "PATCH") {
       assertOrigin(request);
@@ -2999,6 +3370,20 @@ export async function handleApi(request: NextRequest, path: string[]) {
       ) {
         return response(await updateCreatorStorePromoCode(user, path[3]!, input), requestId);
       }
+      if (path[0] === "creator" && path[1] === "club" && path[2] === "tiers" && path.length === 4) {
+        return response(await toggleCreatorClubTier(user, path[3]!, input), requestId);
+      }
+      if (
+        path[0] === "creator" &&
+        path[1] === "store" &&
+        path[2] === "bundles" &&
+        path.length === 4
+      ) {
+        return response(await toggleCreatorStoreBundle(user, path[3]!, input), requestId);
+      }
+      if (path[0] === "creator" && path[1] === "booking-slots" && path.length === 3) {
+        return response(await updateCreatorBookingSlot(user, path[2]!, input), requestId);
+      }
       if (
         path[0] === "creator" &&
         path[1] === "support" &&
@@ -3022,6 +3407,10 @@ export async function handleApi(request: NextRequest, path: string[]) {
       if (path[0] === "admin") {
         await assertAdminIpAllowed(user, ip);
       }
+      const workspaceId =
+        request.nextUrl.searchParams.get("workspaceId") ||
+        request.headers.get("x-ruvora-workspace") ||
+        undefined;
       if (path[0] === "security" && path[1] === "trusted-devices" && path.length === 3)
         return response(await revokeTrustedDevice(user, path[2]!), requestId);
       if (path[0] === "security" && path[1] === "document-anchors" && path.length === 3)
@@ -3049,6 +3438,18 @@ export async function handleApi(request: NextRequest, path: string[]) {
         path.length === 4
       ) {
         return response(await deleteCreatorStorePromoCode(user, path[3]!), requestId);
+      }
+      if (
+        path[0] === "creator" &&
+        path[1] === "media-kit" &&
+        path[2] === "links" &&
+        path.length === 4
+      ) {
+        return response(await revokeMediaKitAccessLink(user, path[3]!), requestId);
+      }
+      if (path[0] === "workspaces" && path.length === 4 && path[2] === "api-keys") {
+        const targetWs = path[1] === "self" ? workspaceId : path[1];
+        return response(await revokeWorkspaceApiKey(user, targetWs, path[3]!), requestId);
       }
       if (path[0] === "events" && path.length === 4 && path[2] === "co-hosts") {
         return response(await revokeEventCoHost(user, path[1]!, path[3]!), requestId);

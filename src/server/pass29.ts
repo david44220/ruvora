@@ -151,31 +151,54 @@ async function postZeroSumTransfer(
 export async function assertCommerceVelocityAllowed(
   userId: string,
   incomingMinor: bigint,
-  contextKind: "CREATOR_STORE_SALE" | "CREATOR_SUPPORT_TIP",
+  contextKind:
+    | "CREATOR_STORE_SALE"
+    | "CREATOR_SUPPORT_TIP"
+    | "CREATOR_MEMBERSHIP_FEE"
+    | "UGC_USAGE_LICENSE_FEE",
 ): Promise<void> {
   const now = new Date();
   const since24h = new Date(now.getTime() - 24 * 60 * 60_000);
   const since1h = new Date(now.getTime() - 60 * 60_000);
 
-  const [orders24h, tips24h, orders1h, tips1h] = await Promise.all([
-    db.creatorStoreOrder.aggregate({
-      where: { buyerId: userId, createdAt: { gte: since24h } },
-      _sum: { grossMinor: true },
-    }),
-    db.creatorSupportTip.aggregate({
-      where: { supporterId: userId, createdAt: { gte: since24h } },
-      _sum: { grossMinor: true },
-    }),
-    db.creatorStoreOrder.count({
-      where: { buyerId: userId, createdAt: { gte: since1h } },
-    }),
-    db.creatorSupportTip.count({
-      where: { supporterId: userId, createdAt: { gte: since1h } },
-    }),
-  ]);
+  const [orders24h, tips24h, clubs24h, ugc24h, orders1h, tips1h, clubs1h, ugc1h] =
+    await Promise.all([
+      db.creatorStoreOrder.aggregate({
+        where: { buyerId: userId, createdAt: { gte: since24h } },
+        _sum: { grossMinor: true },
+      }),
+      db.creatorSupportTip.aggregate({
+        where: { supporterId: userId, createdAt: { gte: since24h } },
+        _sum: { grossMinor: true },
+      }),
+      db.creatorMembershipSubscription.aggregate({
+        where: { memberId: userId, createdAt: { gte: since24h } },
+        _sum: { monthlyGrossMinor: true },
+      }),
+      db.ugcUsageRightsLicense.aggregate({
+        where: { brandUserId: userId, createdAt: { gte: since24h } },
+        _sum: { grossMinor: true },
+      }),
+      db.creatorStoreOrder.count({
+        where: { buyerId: userId, createdAt: { gte: since1h } },
+      }),
+      db.creatorSupportTip.count({
+        where: { supporterId: userId, createdAt: { gte: since1h } },
+      }),
+      db.creatorMembershipSubscription.count({
+        where: { memberId: userId, createdAt: { gte: since1h } },
+      }),
+      db.ugcUsageRightsLicense.count({
+        where: { brandUserId: userId, createdAt: { gte: since1h } },
+      }),
+    ]);
 
-  const last24hMinor = (orders24h._sum.grossMinor ?? 0n) + (tips24h._sum.grossMinor ?? 0n);
-  const last1hCount = orders1h + tips1h;
+  const last24hMinor =
+    (orders24h._sum.grossMinor ?? 0n) +
+    (tips24h._sum.grossMinor ?? 0n) +
+    (clubs24h._sum.monthlyGrossMinor ?? 0n) +
+    (ugc24h._sum.grossMinor ?? 0n);
+  const last1hCount = orders1h + tips1h + clubs1h + ugc1h;
 
   const verdict = evaluateCommerceVelocity({
     last24hMinor,
@@ -458,6 +481,20 @@ export async function updateCreatorSubscription(user: User, input: unknown) {
       },
     });
 
+    if (chargeMinor > 0n) {
+      await tx.termsConsentRecord.create({
+        data: {
+          userId: user.id,
+          contextKind: "CREATOR_PRO",
+          termsVersion: "2027.01.v1",
+          termsHashSha256: sha256Hex(
+            `CREATOR_PRO:2027.01.v1:${saved.planCode}:${saved.billingCycle}`,
+          ),
+          referenceId: saved.id,
+        },
+      });
+    }
+
     await tx.auditLog.create({
       data: {
         actorId: user.id,
@@ -578,6 +615,30 @@ function serializeEscrow(row: {
   };
   creator?: { handle: string | null; displayName: string };
   brandOwner?: { displayName: string };
+  milestones?: {
+    id: string;
+    sequence: number;
+    title: string;
+    amountMinor: bigint;
+    status: string;
+    deliverableUrl: string | null;
+    deliverableNote: string;
+    ugcPrecheckScore: number | null;
+    deliverableSubmittedAt: Date | null;
+    creatorNetMinor: bigint;
+    platformFeeMinor: bigint;
+    settledAt: Date | null;
+  }[];
+  dispute?: {
+    id: string;
+    status: string;
+    openedByRole: string;
+    reason: string;
+    resolutionMode: string | null;
+    creatorShareBps: number | null;
+    resolvedAt: Date | null;
+    createdAt: Date;
+  } | null;
 }) {
   return {
     id: row.id,
@@ -607,6 +668,35 @@ function serializeEscrow(row: {
       row.status === "RELEASED" || row.status === "REFUNDED"
         ? `/api/deal-room/escrows/${row.id}/receipt.json`
         : null,
+    milestones: (row.milestones ?? [])
+      .slice()
+      .sort((a, b) => a.sequence - b.sequence)
+      .map((m) => ({
+        id: m.id,
+        sequence: m.sequence,
+        title: m.title,
+        amountMinor: m.amountMinor.toString(),
+        status: m.status,
+        deliverableUrl: m.deliverableUrl,
+        deliverableNote: m.deliverableNote,
+        ugcPrecheckScore: m.ugcPrecheckScore,
+        deliverableSubmittedAt: m.deliverableSubmittedAt?.toISOString() ?? null,
+        creatorNetMinor: m.creatorNetMinor.toString(),
+        platformFeeMinor: m.platformFeeMinor.toString(),
+        settledAt: m.settledAt?.toISOString() ?? null,
+      })),
+    dispute: row.dispute
+      ? {
+          id: row.dispute.id,
+          status: row.dispute.status,
+          openedByRole: row.dispute.openedByRole,
+          reason: row.dispute.reason,
+          resolutionMode: row.dispute.resolutionMode,
+          creatorShareBps: row.dispute.creatorShareBps,
+          resolvedAt: row.dispute.resolvedAt?.toISOString() ?? null,
+          createdAt: row.dispute.createdAt.toISOString(),
+        }
+      : null,
     isDemo: row.isDemo,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -638,6 +728,8 @@ export async function listDealEscrows(
         },
         creator: { select: { handle: true, displayName: true } },
         brandOwner: { select: { displayName: true } },
+        milestones: { orderBy: { sequence: "asc" } },
+        dispute: true,
       },
     });
     return {
@@ -667,6 +759,8 @@ export async function listDealEscrows(
         },
         creator: { select: { handle: true, displayName: true } },
         brandOwner: { select: { displayName: true } },
+        milestones: { orderBy: { sequence: "asc" } },
+        dispute: true,
       },
     }),
     db.ledgerEntry.aggregate({
@@ -806,6 +900,16 @@ export async function fundPartnershipEscrow(
         },
         creator: { select: { handle: true, displayName: true } },
         brandOwner: { select: { displayName: true } },
+      },
+    });
+
+    await tx.termsConsentRecord.create({
+      data: {
+        userId: user.id,
+        contextKind: "DEAL_ESCROW",
+        termsVersion: "2027.01.v1",
+        termsHashSha256: sha256Hex(`DEAL_ESCROW:2027.01.v1:${agreement.id}`),
+        referenceId: row.id,
       },
     });
 
@@ -999,6 +1103,8 @@ export async function settlePartnershipEscrow(
           },
         },
         brandOwner: { select: { displayName: true } },
+        milestones: { select: { id: true } },
+        dispute: { select: { id: true, status: true } },
       },
     });
     assert(existing, "NOT_FOUND", "Partnership escrow not found.", 404);
@@ -1006,6 +1112,18 @@ export async function settlePartnershipEscrow(
       existing.status === "FUNDED" || existing.status === "DELIVERABLE_SUBMITTED",
       "ESCROW_ALREADY_SETTLED",
       "This partnership escrow has already been settled.",
+      409,
+    );
+    assert(
+      !existing.dispute || existing.dispute.status === "RESOLVED",
+      "ESCROW_UNDER_DISPUTE",
+      "Escrow settlement is frozen while an active dispute is under 4-Eyes review.",
+      409,
+    );
+    assert(
+      existing.milestones.length === 0,
+      "ESCROW_HAS_MILESTONES",
+      "This escrow uses milestones. Settle each milestone individually.",
       409,
     );
 

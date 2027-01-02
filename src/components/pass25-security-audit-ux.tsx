@@ -39,6 +39,7 @@ import {
 import { HelpTip } from "./pass24-clarity-chrome";
 import { UnsavedChangesPill } from "./pass25-clarity-ux";
 import { maskSensitiveText } from "@/lib/pass27";
+import { buildVerificationAuditReportJson } from "@/lib/pass30";
 import { usePrivacyEye } from "./pass17-visual-ux";
 
 function formatEurMinor(minorStr: string, locale: string): string {
@@ -1031,6 +1032,7 @@ interface BatchItemResult {
 export function OfflineBatchAndRollbackVerifier() {
   const { t } = useLocale();
   const [batchResults, setBatchResults] = useState<BatchItemResult[]>([]);
+  const [schemaFilter, setSchemaFilter] = useState<string>("ALL");
   const [cpA, setCpA] = useState("");
   const [cpB, setCpB] = useState("");
   const [rollbackResult, setRollbackResult] = useState<CheckpointAntiRollbackResult | null>(null);
@@ -1069,6 +1071,7 @@ export function OfflineBatchAndRollbackVerifier() {
         overallOk,
       });
     }
+    setSchemaFilter("ALL");
     setBatchResults(out);
   }
 
@@ -1076,6 +1079,32 @@ export function OfflineBatchAndRollbackVerifier() {
     setRollbackResult(compareMerkleCheckpointsAntiRollback(cpA, cpB));
   }
 
+  function exportBatchAuditJson() {
+    if (batchResults.length === 0) return;
+    const report = buildVerificationAuditReportJson({
+      items: batchResults.map((row) => ({
+        label: row.filename,
+        kind: row.kind,
+        shaMatches: row.shaOk,
+        ed25519Status: row.sigStatus,
+        keyPinMatched: null,
+        zeroSumVerified: row.zeroSumOk,
+        reserveConservedVerified: null,
+        passed: row.overallOk,
+      })),
+    });
+    const blob = new Blob([JSON.stringify(report, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "ruvora-batch-verification-audit-v5.json";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  const uniqueKinds = Array.from(new Set(batchResults.map((r) => r.kind)));
+  const visibleBatch =
+    schemaFilter === "ALL" ? batchResults : batchResults.filter((r) => r.kind === schemaFilter);
   const validCount = batchResults.filter((r) => r.overallOk).length;
 
   return (
@@ -1097,21 +1126,50 @@ export function OfflineBatchAndRollbackVerifier() {
           )}
         </div>
 
-        <label className="button button-secondary" style={{ cursor: "pointer" }}>
-          <span>{t("p25BatchVerifySelectBtn")}</span>
-          <input
-            type="file"
-            accept=".json,application/json"
-            multiple
-            style={{ display: "none" }}
-            onChange={(e) => void handleBatchFiles(e.target.files)}
-            data-testid="verify-batch-file-input"
-          />
-        </label>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+          <label className="button button-secondary" style={{ cursor: "pointer" }}>
+            <span>{t("p25BatchVerifySelectBtn")}</span>
+            <input
+              type="file"
+              accept=".json,application/json"
+              multiple
+              style={{ display: "none" }}
+              onChange={(e) => void handleBatchFiles(e.target.files)}
+              data-testid="verify-batch-file-input"
+            />
+          </label>
+          {batchResults.length > 0 && (
+            <>
+              <select
+                value={schemaFilter}
+                onChange={(e) => setSchemaFilter(e.target.value)}
+                aria-label={t("verifierV5FilterLabel")}
+                style={{ width: "auto", fontSize: "0.82rem" }}
+                data-testid="verify-batch-schema-filter"
+              >
+                <option value="ALL">{t("verifierV5FilterAll")}</option>
+                {uniqueKinds.map((k) => (
+                  <option key={k} value={k}>
+                    {k}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                className="button button-secondary button-small"
+                onClick={exportBatchAuditJson}
+                data-testid="verify-batch-export-audit-btn"
+              >
+                <Download size={13} aria-hidden="true" />
+                <span>{t("verifierV5ExportAuditBtn")}</span>
+              </button>
+            </>
+          )}
+        </div>
 
-        {batchResults.length > 0 && (
+        {visibleBatch.length > 0 && (
           <ul className="p25-check-list" data-testid="verify-batch-results">
-            {batchResults.map((row) => (
+            {visibleBatch.map((row) => (
               <li key={row.filename} className="p25-check-row">
                 <div>
                   <strong>{row.filename}</strong>

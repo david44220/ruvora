@@ -27,6 +27,7 @@ import { errorMessage } from "@/i18n/errors";
 import { api, ApiError, minorMoney } from "@/lib/api";
 import type { SaasPlanCode, UgcPrecheckResult } from "@/lib/pass28";
 import { WHITE_LABEL_THEMES, type BillingCycle, type WhiteLabelTheme } from "@/lib/pass29";
+import { DEAL_AGREEMENT_TEMPLATES } from "@/lib/pass30";
 import { Notice } from "./ui";
 import {
   DealRoomV2StepperAndEscrow,
@@ -889,6 +890,9 @@ export function DealRoomAgreementPanel({
   const { t, locale } = useLocale();
   const [open, setOpen] = useState(false);
   const [agreement, setAgreement] = useState<AgreementView | null>(null);
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string>(
+    DEAL_AGREEMENT_TEMPLATES[0]?.id ?? "",
+  );
   const [title, setTitle] = useState(`Collaboration — ${brandName}`);
   const [deliverablesSummary, setDeliverablesSummary] = useState("");
   const [compensationLabel, setCompensationLabel] = useState("");
@@ -901,6 +905,18 @@ export function DealRoomAgreementPanel({
   const [signerEmail, setSignerEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ error?: boolean; text: string } | null>(null);
+
+  function applyAgreementTemplate() {
+    const tpl = DEAL_AGREEMENT_TEMPLATES.find((x) => x.id === selectedTemplateId);
+    if (!tpl) return;
+    const isFr = locale === "fr";
+    setTitle(`${isFr ? tpl.titleFr : tpl.titleEn} — ${brandName}`);
+    setDeliverablesSummary(isFr ? tpl.deliverablesFr : tpl.deliverablesEn);
+    setCompensationLabel(isFr ? tpl.compensationFr : tpl.compensationEn);
+    setTimelineLabel(isFr ? tpl.timelineFr : tpl.timelineEn);
+    setUsageRightsLabel(isFr ? tpl.usageRightsFr : tpl.usageRightsEn);
+    setNotice({ text: t("dealTemplateApplied") });
+  }
 
   async function loadAgreement() {
     try {
@@ -1048,92 +1064,127 @@ export function DealRoomAgreementPanel({
           {notice && <Notice message={notice.text} error={notice.error} />}
 
           {agreement?.status !== "EXECUTED" && (
-            <form onSubmit={(e) => void handleSaveDraft(e)} className="form-grid">
-              <label className="field">
-                <span>{t("p28DealRoomFieldTitle")}</span>
-                <input
-                  type="text"
-                  minLength={3}
-                  maxLength={140}
-                  required
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  data-testid="p28-dealroom-title-input"
-                />
-              </label>
-              <label className="field">
-                <span>{t("p28DealRoomFieldComp")}</span>
-                <input
-                  type="text"
-                  minLength={2}
-                  maxLength={120}
-                  required
-                  value={compensationLabel}
-                  onChange={(e) => setCompensationLabel(e.target.value)}
-                  placeholder="€1,200 fixed + campaign RU"
-                  data-testid="p28-dealroom-comp-input"
-                />
-              </label>
-              <label className="field">
-                <span>{t("p28DealRoomFieldTimeline")}</span>
-                <input
-                  type="text"
-                  minLength={2}
-                  maxLength={120}
-                  required
-                  value={timelineLabel}
-                  onChange={(e) => setTimelineLabel(e.target.value)}
-                  placeholder="14 days from brief approval"
-                  data-testid="p28-dealroom-timeline-input"
-                />
-              </label>
-              <label className="field">
-                <span>{t("p28DealRoomFieldRights")}</span>
-                <input
-                  type="text"
-                  minLength={3}
-                  maxLength={240}
-                  required
-                  value={usageRightsLabel}
-                  onChange={(e) => setUsageRightsLabel(e.target.value)}
-                />
-              </label>
-              <label className="field" style={{ gridColumn: "1 / -1" }}>
-                <span>{t("p28DealRoomFieldDeliverables")}</span>
-                <textarea
-                  rows={2}
-                  minLength={10}
-                  maxLength={1500}
-                  required
-                  value={deliverablesSummary}
-                  onChange={(e) => setDeliverablesSummary(e.target.value)}
-                  placeholder="2 vertical Reels + 3 Stories with tracked /go/ link & #publicité disclosure."
-                  data-testid="p28-dealroom-deliverables-input"
-                />
-              </label>
-              <div style={{ gridColumn: "1 / -1", display: "flex", flexWrap: "wrap", gap: 8 }}>
-                <button
-                  type="submit"
-                  className="button button-small"
-                  disabled={busy}
-                  data-testid="p28-dealroom-save-btn"
-                >
-                  {t("p28DealRoomSaveBtn")}
-                </button>
-                {agreement && (
-                  <button
-                    type="button"
-                    className="button button-ghost button-small"
-                    disabled={busy}
-                    onClick={() => void handleCreatorSign()}
-                    data-testid="p28-dealroom-creator-sign-btn"
+            <>
+              <div
+                style={{
+                  display: "flex",
+                  flexWrap: "wrap",
+                  gap: 8,
+                  alignItems: "flex-end",
+                  marginBottom: 10,
+                }}
+                data-testid="p30-deal-template-bar"
+              >
+                <label className="field" style={{ flex: "1 1 220px" }}>
+                  <span>{t("dealTemplateLabel")}</span>
+                  <select
+                    value={selectedTemplateId}
+                    onChange={(e) => setSelectedTemplateId(e.target.value)}
+                    data-testid="p30-deal-template-select"
                   >
-                    <Award size={13} aria-hidden="true" />
-                    <span>{t("p28DealRoomSignBtn")}</span>
-                  </button>
-                )}
+                    {DEAL_AGREEMENT_TEMPLATES.map((tpl) => (
+                      <option key={tpl.id} value={tpl.id}>
+                        {locale === "fr" ? tpl.labelFr : tpl.labelEn}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button
+                  type="button"
+                  className="button button-secondary button-small"
+                  onClick={applyAgreementTemplate}
+                  data-testid="p30-deal-template-apply"
+                >
+                  {t("dealTemplateApplyBtn")}
+                </button>
               </div>
-            </form>
+              <form onSubmit={(e) => void handleSaveDraft(e)} className="form-grid">
+                <label className="field">
+                  <span>{t("p28DealRoomFieldTitle")}</span>
+                  <input
+                    type="text"
+                    minLength={3}
+                    maxLength={140}
+                    required
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    data-testid="p28-dealroom-title-input"
+                  />
+                </label>
+                <label className="field">
+                  <span>{t("p28DealRoomFieldComp")}</span>
+                  <input
+                    type="text"
+                    minLength={2}
+                    maxLength={120}
+                    required
+                    value={compensationLabel}
+                    onChange={(e) => setCompensationLabel(e.target.value)}
+                    placeholder="€1,200 fixed + campaign RU"
+                    data-testid="p28-dealroom-comp-input"
+                  />
+                </label>
+                <label className="field">
+                  <span>{t("p28DealRoomFieldTimeline")}</span>
+                  <input
+                    type="text"
+                    minLength={2}
+                    maxLength={120}
+                    required
+                    value={timelineLabel}
+                    onChange={(e) => setTimelineLabel(e.target.value)}
+                    placeholder="14 days from brief approval"
+                    data-testid="p28-dealroom-timeline-input"
+                  />
+                </label>
+                <label className="field">
+                  <span>{t("p28DealRoomFieldRights")}</span>
+                  <input
+                    type="text"
+                    minLength={3}
+                    maxLength={240}
+                    required
+                    value={usageRightsLabel}
+                    onChange={(e) => setUsageRightsLabel(e.target.value)}
+                  />
+                </label>
+                <label className="field" style={{ gridColumn: "1 / -1" }}>
+                  <span>{t("p28DealRoomFieldDeliverables")}</span>
+                  <textarea
+                    rows={2}
+                    minLength={10}
+                    maxLength={1500}
+                    required
+                    value={deliverablesSummary}
+                    onChange={(e) => setDeliverablesSummary(e.target.value)}
+                    placeholder="2 vertical Reels + 3 Stories with tracked /go/ link & #publicité disclosure."
+                    data-testid="p28-dealroom-deliverables-input"
+                  />
+                </label>
+                <div style={{ gridColumn: "1 / -1", display: "flex", flexWrap: "wrap", gap: 8 }}>
+                  <button
+                    type="submit"
+                    className="button button-small"
+                    disabled={busy}
+                    data-testid="p28-dealroom-save-btn"
+                  >
+                    {t("p28DealRoomSaveBtn")}
+                  </button>
+                  {agreement && (
+                    <button
+                      type="button"
+                      className="button button-ghost button-small"
+                      disabled={busy}
+                      onClick={() => void handleCreatorSign()}
+                      data-testid="p28-dealroom-creator-sign-btn"
+                    >
+                      <Award size={13} aria-hidden="true" />
+                      <span>{t("p28DealRoomSignBtn")}</span>
+                    </button>
+                  )}
+                </div>
+              </form>
+            </>
           )}
 
           {brandToken && (
@@ -1475,16 +1526,29 @@ export function AdminRevenuePnlPanel() {
             </tr>
           </thead>
           <tbody>
-            {data.summary.origins.map((row) => (
-              <tr key={row.kind}>
-                <td data-label={t("p28PnlColOrigin")}>
-                  <code>{row.kind}</code>
-                </td>
-                <td data-label={t("p28PnlColTx")}>{row.txCount}</td>
-                <td data-label={t("p28PnlColAmount")}>{minorMoney(row.amountMinor, locale)}</td>
-                <td data-label={t("p28PnlColShare")}>{(row.shareBps / 100).toFixed(2)}%</td>
-              </tr>
-            ))}
+            {data.summary.origins.map((row) => {
+              const label =
+                row.kind === "CREATOR_MEMBERSHIP_FEE"
+                  ? t("pnlOriginCREATOR_MEMBERSHIP_FEE")
+                  : row.kind === "UGC_USAGE_LICENSE_FEE"
+                    ? t("pnlOriginUGC_USAGE_LICENSE_FEE")
+                    : null;
+              return (
+                <tr key={row.kind}>
+                  <td data-label={t("p28PnlColOrigin")}>
+                    <code>{row.kind}</code>
+                    {label && (
+                      <div className="field-hint" style={{ marginTop: 2 }}>
+                        {label}
+                      </div>
+                    )}
+                  </td>
+                  <td data-label={t("p28PnlColTx")}>{row.txCount}</td>
+                  <td data-label={t("p28PnlColAmount")}>{minorMoney(row.amountMinor, locale)}</td>
+                  <td data-label={t("p28PnlColShare")}>{(row.shareBps / 100).toFixed(2)}%</td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>

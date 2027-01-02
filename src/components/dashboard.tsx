@@ -68,6 +68,7 @@ import {
   toggleSidebarCollapsedStore,
 } from "@/lib/pass17";
 import { matchesActivitySystemFilter, type ActivitySystemFilter } from "@/lib/pass20";
+import { WalletTaxSummaryTab } from "./pass30-monetization-security-tax-ux";
 import {
   AvatarBadge,
   Brand,
@@ -858,8 +859,8 @@ function CreatorScreen({ data, reload }: { data: Dashboard; reload: () => Promis
     </>
   );
 }
-type WalletTabKey = "overview" | "ledger" | "payouts";
-const WALLET_TABS: readonly WalletTabKey[] = ["overview", "ledger", "payouts"];
+type WalletTabKey = "overview" | "ledger" | "payouts" | "tax";
+const WALLET_TABS: readonly WalletTabKey[] = ["overview", "ledger", "payouts", "tax"];
 
 function parseWalletTab(raw: string | null): WalletTabKey {
   return raw && (WALLET_TABS as readonly string[]).includes(raw)
@@ -869,12 +870,12 @@ function parseWalletTab(raw: string | null): WalletTabKey {
 
 function WalletScreen({ data, reload }: { data: Dashboard; reload: () => Promise<void> }) {
   const { t, locale } = useLocale();
+  const searchParams = useSearchParams();
   const privacyHidden = usePrivacyEye();
   const { compact: tableCompact } = useTableCompactMode();
-  const [activeTab, setActiveTab] = useState<WalletTabKey>(() => {
-    if (typeof window === "undefined") return "overview";
-    return parseWalletTab(new URLSearchParams(window.location.search).get("tab"));
-  });
+  const urlTab = parseWalletTab(searchParams.get("tab"));
+  const [userTab, setUserTab] = useState<WalletTabKey | null>(null);
+  const activeTab = userTab ?? urlTab;
   const [ledgerQuery, setLedgerQuery] = useState("");
   const [ledgerKind, setLedgerKind] = useState<LedgerKindFilter>("ALL");
   const [ledgerDirection, setLedgerDirection] = useState<LedgerDirectionFilter>("ALL");
@@ -897,7 +898,7 @@ function WalletScreen({ data, reload }: { data: Dashboard; reload: () => Promise
   }
 
   function switchTab(next: WalletTabKey) {
-    setActiveTab(next);
+    setUserTab(next);
     if (typeof window !== "undefined") {
       const url = new URL(window.location.href);
       url.searchParams.set("tab", next);
@@ -1211,6 +1212,20 @@ function WalletScreen({ data, reload }: { data: Dashboard; reload: () => Promise
                 badge: "Ed25519",
               },
               {
+                id: "tax-summary-json",
+                label: t("taxDownloadJson"),
+                href: `/api/wallet/tax-summary.json?year=${new Date().getUTCFullYear()}`,
+                download: true,
+                badge: "Ed25519",
+              },
+              {
+                id: "tax-summary-zip",
+                label: t("taxDownloadZip"),
+                href: `/api/wallet/tax-summary.zip?year=${new Date().getUTCFullYear()}`,
+                download: true,
+                badge: "ZIP",
+              },
+              {
                 id: "verify-receipt",
                 label: t("p22VerifyPageTitle"),
                 href: "/verify-receipt",
@@ -1241,6 +1256,7 @@ function WalletScreen({ data, reload }: { data: Dashboard; reload: () => Promise
             { key: "overview", label: t("p16WalletTabOverview") },
             { key: "ledger", label: t("p16WalletTabLedger") },
             { key: "payouts", label: t("p16WalletTabPayouts") },
+            { key: "tax", label: t("walletTabTax") },
           ] as const
         ).map((tab) => (
           <button
@@ -1320,6 +1336,8 @@ function WalletScreen({ data, reload }: { data: Dashboard; reload: () => Promise
           </p>
         </>
       )}
+
+      {activeTab === "tax" && <WalletTaxSummaryTab />}
     </>
   );
 }

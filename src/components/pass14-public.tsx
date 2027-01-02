@@ -54,6 +54,10 @@ import {
   SponsoredCreatorBadge,
   VerifiedBrandSeal,
 } from "./pass29-pricing-and-public-ux";
+import {
+  CreatorBookingCalendarPublicCard,
+  MediaKitConfidentialPinGate,
+} from "./pass30-glass-drawers-dock-depth";
 import { useToast } from "./toast";
 
 function toComparableCreator(
@@ -681,10 +685,12 @@ export function PublicWebMediaKit({
   data,
   canonicalProfileUrl,
   mediaKitUrl,
+  accessToken,
 }: {
   data: PublicProfileData;
   canonicalProfileUrl: string;
   mediaKitUrl: string;
+  accessToken?: string;
 }) {
   const { t, locale } = useLocale();
   const { showToast } = useToast();
@@ -804,6 +810,8 @@ export function PublicWebMediaKit({
             </div>
           </header>
 
+          <MediaKitConfidentialPinGate handle={p.handle} accessToken={accessToken} />
+
           {p.spotlightBanner && (
             <div style={{ marginTop: 18 }}>
               <PublicSpotlightBanner banner={p.spotlightBanner} />
@@ -891,6 +899,10 @@ export function PublicWebMediaKit({
               />
             </section>
           )}
+
+          <div className="no-print">
+            <CreatorBookingCalendarPublicCard handle={p.handle} />
+          </div>
 
           {((data.collections && data.collections.length > 0) ||
             (data.showcase && data.showcase.length > 0)) && (

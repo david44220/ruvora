@@ -362,6 +362,20 @@ export async function updateWorkspaceSubscription(
       },
     });
 
+    if (chargeMinor > 0n) {
+      await tx.termsConsentRecord.create({
+        data: {
+          userId: user.id,
+          contextKind: "WORKSPACE_SAAS",
+          termsVersion: "2027.01.v1",
+          termsHashSha256: sha256Hex(
+            `WORKSPACE_SAAS:2027.01.v1:${targetPlan.code}:${saved.billingCycle}`,
+          ),
+          referenceId: saved.id,
+        },
+      });
+    }
+
     await tx.auditLog.create({
       data: {
         actorId: user.id,
@@ -646,13 +660,18 @@ export async function getPublicCreatorStorefront(handle: string, viewer: User | 
   const creatorPlan = await getActiveCreatorPlanSummary(db, creator.id);
   const now = new Date();
 
-  const [products, publicTips, totalSupportAgg, viewerOrders, activePromoCount] = await Promise.all(
-    [
+  const [products, bundles, publicTips, totalSupportAgg, viewerOrders, activePromoCount] =
+    await Promise.all([
       db.creatorStoreProduct.findMany({
         where: { creatorId: creator.id, active: true },
         orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
         take: creatorPlan.maxStoreProducts,
         include: { _count: { select: { orders: true } } },
+      }),
+      db.creatorStoreBundle.findMany({
+        where: { creatorId: creator.id, isActive: true },
+        orderBy: { createdAt: "desc" },
+        take: 8,
       }),
       db.creatorSupportTip.findMany({
         where: {
@@ -674,7 +693,7 @@ export async function getPublicCreatorStorefront(handle: string, viewer: User | 
       viewer
         ? db.creatorStoreOrder.findMany({
             where: { buyerId: viewer.id, creatorId: creator.id },
-            select: { id: true, productId: true, createdAt: true },
+            select: { id: true, productId: true, bundleId: true, createdAt: true },
             orderBy: { createdAt: "desc" },
           })
         : Promise.resolve([]),
@@ -685,18 +704,35 @@ export async function getPublicCreatorStorefront(handle: string, viewer: User | 
           OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
         },
       }),
-    ],
-  );
+    ]);
 
   const orderByProductId = new Map<string, { id: string; createdAt: string }>();
+  const orderByBundleId = new Map<string, { id: string; createdAt: string }>();
+  const bundleProductIdsMap = new Map<string, string[]>();
+  for (const b of bundles) {
+    bundleProductIdsMap.set(
+      b.id,
+      Array.isArray(b.productIdsJson) ? (b.productIdsJson as string[]) : [],
+    );
+  }
   for (const ord of viewerOrders) {
+    const info = { id: ord.id, createdAt: ord.createdAt.toISOString() };
     if (!orderByProductId.has(ord.productId)) {
-      orderByProductId.set(ord.productId, {
-        id: ord.id,
-        createdAt: ord.createdAt.toISOString(),
-      });
+      orderByProductId.set(ord.productId, info);
+    }
+    if (ord.bundleId) {
+      if (!orderByBundleId.has(ord.bundleId)) {
+        orderByBundleId.set(ord.bundleId, info);
+      }
+      for (const pid of bundleProductIdsMap.get(ord.bundleId) ?? []) {
+        if (!orderByProductId.has(pid)) {
+          orderByProductId.set(pid, info);
+        }
+      }
     }
   }
+
+  const productById = new Map(products.map((p) => [p.id, p]));
 
   return {
     creatorHandle: creator.handle,
@@ -722,6 +758,33 @@ export async function getPublicCreatorStorefront(handle: string, viewer: User | 
         salesCount: p._count.orders,
         viewerOrderId: ownedOrder?.id ?? null,
         deliveryUrl: canSeeDelivery ? p.deliveryUrl : null,
+      };
+    }),
+    bundles: bundles.map((b) => {
+      const ids = bundleProductIdsMap.get(b.id) ?? [];
+      const ownedBundle = orderByBundleId.get(b.id);
+      const canSeeDelivery = Boolean(ownedBundle) || viewer?.id === creator.id;
+      const items = ids
+        .map((id) => productById.get(id))
+        .filter(Boolean)
+        .map((p) => ({
+          id: p!.id,
+          title: p!.title,
+          priceMinor: p!.priceMinor.toString(),
+          deliveryUrl: canSeeDelivery ? p!.deliveryUrl : null,
+        }));
+      const individualTotalMinor = items.reduce((acc, i) => acc + BigInt(i.priceMinor), 0n);
+      return {
+        id: b.id,
+        slug: b.slug,
+        title: b.title,
+        description: b.description,
+        discountPct: b.discountPct,
+        individualTotalMinor: individualTotalMinor.toString(),
+        bundlePriceMinor: b.bundlePriceMinor.toString(),
+        salesCount: b.salesCount,
+        viewerOrderId: ownedBundle?.id ?? null,
+        items,
       };
     }),
     support: {

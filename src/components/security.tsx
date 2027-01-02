@@ -30,6 +30,10 @@ import type { MemberIpAllowlistView, TravelLockStateView } from "@/lib/pass25";
 import type { DocumentAnchorView } from "@/lib/pass26";
 import { ExportsToolsMenu, SecurityAccordion } from "./pass26-calm-ux";
 import { ZeroUploadDocumentAnchorCard } from "./pass26-security-features-ux";
+import {
+  AntiHijackEmailChangePanel,
+  TermsConsentLedgerPanel,
+} from "./pass30-monetization-security-tax-ux";
 interface SecurityData {
   development: boolean;
   emailVerified: boolean;
@@ -41,6 +45,14 @@ interface SecurityData {
   memberIpAllowlist?: MemberIpAllowlistView;
   documentAnchors?: DocumentAnchorView[];
   activityEvents?: { id: string; action: string; severity?: string; createdAt: string }[];
+  pendingEmailChange?: { newEmail: string; expiresAt: string } | null;
+  termsConsents?: {
+    id: string;
+    contextKind: string;
+    termsVersion: string;
+    termsHashSha256: string;
+    acceptedAt: string;
+  }[];
   sessions: { id: string; createdAt: string; expiresAt: string; mfaVerifiedAt: string | null }[];
 }
 type SecurityTabKey = "all" | "auth" | "sessions" | "passkeys" | "audit";
@@ -597,6 +609,7 @@ export function SecurityScreen() {
       </div>
       {showSec("auth") && (
         <>
+          <AntiHijackEmailChangePanel initialPending={state.data.pendingEmailChange ?? null} />
           <details className="panel admin-section">
             <summary>{t("p2MfaRecovery")}</summary>
             <p className="panel-description">{t("p2RecoveryIntro")}</p>
@@ -623,6 +636,7 @@ export function SecurityScreen() {
       )}
       {showSec("audit") && (
         <>
+          <TermsConsentLedgerPanel initialRecords={state.data.termsConsents ?? []} />
           <Pass22SecurityZeroTrustPanels section="audit" />
           <SecurityActivityLogPanel
             refreshKey={activityRefresh}

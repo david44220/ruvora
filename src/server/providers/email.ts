@@ -218,6 +218,24 @@ export class ResendEmailProvider implements EmailProvider {
       text = isFr
         ? `Bonjour,\n\nVous avez été invité en tant que ${role} pour co-animer l'événement « ${eventTitle} » sur Ruvora.\nConnectez-vous pour accepter ou décliner explicitement cette invitation : ${url}`
         : `Hello,\n\nYou have been invited as ${role} to co-host the event "${eventTitle}" on Ruvora.\nSign in to explicitly accept or decline this invitation: ${url}`;
+    } else if (message.template === "EMAIL_CHANGE_CONFIRM") {
+      const newEmail = message.variables.newEmail ?? "";
+      const url = message.variables.url ?? "";
+      subject = isFr
+        ? "Ruvora — Confirmez votre nouvelle adresse e-mail"
+        : "Ruvora — Confirm your new email address";
+      text = isFr
+        ? `Bonjour,\n\nConfirmez le changement d'adresse e-mail de votre compte Ruvora vers ${newEmail} (valide 60 min) :\n${url}\n\nLa confirmation révoquera vos autres sessions et activera le délai anti-détournement sur les retraits.`
+        : `Hello,\n\nConfirm changing your Ruvora account email address to ${newEmail} (valid 60 min):\n${url}\n\nConfirming will revoke your other active sessions and arm the anti-hijack payout cooldown.`;
+    } else if (message.template === "EMAIL_CHANGE_ALERT") {
+      const newEmail = message.variables.newEmail ?? "";
+      const cancelUrl = message.variables.cancelUrl ?? "";
+      subject = isFr
+        ? "ALERTE SÉCURITÉ RUVORA — Demande de changement d'adresse e-mail"
+        : "RUVORA SECURITY ALERT — Email address change requested";
+      text = isFr
+        ? `Bonjour,\n\nUne demande de changement d'e-mail vers ${newEmail} vient d'être initiée sur votre compte Ruvora.\nSi ce n'était pas vous, annulez immédiatement cette demande via ce lien sécurisé :\n${cancelUrl}`
+        : `Hello,\n\nA request to change your Ruvora account email to ${newEmail} was just initiated.\nIf this was not you, cancel it immediately via this safe link:\n${cancelUrl}`;
     } else {
       subject =
         message.template === "password_reset" || message.template === "RESET_PASSWORD"

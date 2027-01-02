@@ -41,7 +41,8 @@ export interface PaletteCommand {
     | "SET_LENS_ALL"
     | "SET_LENS_CREATOR"
     | "SET_LENS_ADVERTISER"
-    | "SET_LENS_ADMIN";
+    | "SET_LENS_ADMIN"
+    | "TOGGLE_BG_PEEK";
   copyValue?: string;
   external?: boolean;
 }

@@ -887,6 +887,94 @@ const errors: Record<string, [string, string]> = {
     "This creator is already invited or active as a co-host on this event.",
     "Ce créateur est déjà invité ou actif comme co-hôte sur cet événement.",
   ],
+  CLUB_TIER_LIMIT_REACHED: [
+    "You have reached the maximum of 3 active Private Club tiers.",
+    "Vous avez atteint la limite de 3 paliers actifs de Club Privé.",
+  ],
+  CLUB_ALREADY_SUBSCRIBED: [
+    "You already have an active subscription to this Private Club tier.",
+    "Vous disposez déjà d’un abonnement actif sur ce palier Club Privé.",
+  ],
+  SELF_SUBSCRIBE_FORBIDDEN: [
+    "Creators cannot subscribe to their own Private Club tier.",
+    "Un créateur ne peut pas s’abonner à son propre palier Club Privé.",
+  ],
+  BUNDLE_LIMIT_REACHED: [
+    "You have reached the maximum of 8 storefront bundles.",
+    "Vous avez atteint la limite de 8 packs boutique.",
+  ],
+  BUNDLE_PRODUCTS_INVALID: [
+    "Select between 2 and 5 distinct active products belonging to your storefront.",
+    "Sélectionnez entre 2 et 5 produits actifs distincts de votre boutique.",
+  ],
+  MILESTONES_ALREADY_CONFIGURED: [
+    "Milestones are already configured for this escrow.",
+    "Des jalons sont déjà configurés pour ce séquestre.",
+  ],
+  MILESTONE_SUM_MISMATCH: [
+    "The sum of all milestone amounts must match the exact funded escrow amount.",
+    "La somme des jalons doit correspondre exactement au montant financé du séquestre.",
+  ],
+  ESCROW_HAS_MILESTONES: [
+    "This escrow uses milestones. Settle each milestone individually.",
+    "Ce séquestre utilise des jalons. Réglez chaque jalon individuellement.",
+  ],
+  ESCROW_UNDER_DISPUTE: [
+    "Settlement is frozen while an active escrow dispute is under 4-Eyes review.",
+    "Le règlement est gelé tant qu’un litige séquestre est en arbitrage 4-Yeux.",
+  ],
+  ESCROW_DISPUTE_ALREADY_OPEN: [
+    "A dispute is already open for this Deal Room escrow.",
+    "Un litige est déjà ouvert pour ce séquestre Deal Room.",
+  ],
+  ACTIVE_ESCROW_DISPUTE_EXISTS: [
+    "Account erasure is blocked while a Deal Room escrow dispute is still open.",
+    "L’effacement du compte est bloqué tant qu’un litige séquestre Deal Room reste ouvert.",
+  ],
+  SELF_LICENSE_FORBIDDEN: [
+    "A creator cannot purchase a UGC usage rights license from themselves.",
+    "Un créateur ne peut pas acheter une licence d’exploitation UGC à lui-même.",
+  ],
+  BOOKING_SLOT_LIMIT_REACHED: [
+    "You have reached the maximum of 20 open booking calendar slots.",
+    "Vous avez atteint la limite de 20 créneaux ouverts dans votre calendrier.",
+  ],
+  BOOKING_SLOT_UNAVAILABLE: [
+    "This booking slot is no longer open for requests.",
+    "Ce créneau de réservation n’est plus ouvert aux demandes.",
+  ],
+  MEDIA_KIT_LINK_LIMIT_REACHED: [
+    "You have reached the maximum of 10 active confidential Media Kit links.",
+    "Vous avez atteint la limite de 10 liens Media Kit confidentiels actifs.",
+  ],
+  MEDIA_KIT_PIN_INVALID: [
+    "Invalid 6-digit PIN for this confidential Media Kit link.",
+    "Code PIN à 6 chiffres incorrect pour ce lien Media Kit confidentiel.",
+  ],
+  EMAIL_CHANGE_SAME_EMAIL: [
+    "Choose a different email address from your current account email.",
+    "Choisissez une adresse e-mail différente de votre adresse actuelle.",
+  ],
+  API_KEY_QUERY_FORBIDDEN: [
+    "Passing API keys in URL query parameters is forbidden. Use the Authorization: Bearer header.",
+    "Le passage d’une clé API en paramètre d’URL est interdit. Utilisez l’en-tête Authorization: Bearer.",
+  ],
+  API_KEY_INVALID: [
+    "Invalid, expired, or revoked workspace API key.",
+    "Clé API workspace invalide, expirée ou révoquée.",
+  ],
+  API_KEY_SCOPE_FORBIDDEN: [
+    "This workspace API key does not have the required read scope.",
+    "Cette clé API workspace ne dispose pas du scope lecture requis.",
+  ],
+  API_KEY_CIDR_FORBIDDEN: [
+    "Request IP address is outside this API key’s configured CIDR allowlist.",
+    "L’adresse IP appelante est hors de la liste blanche CIDR de cette clé API.",
+  ],
+  API_KEY_LIMIT_REACHED: [
+    "You have reached the maximum of 8 active workspace API keys.",
+    "Vous avez atteint la limite de 8 clés API workspace actives.",
+  ],
 };
 export function errorMessage(code: string, locale: Locale) {
   return (

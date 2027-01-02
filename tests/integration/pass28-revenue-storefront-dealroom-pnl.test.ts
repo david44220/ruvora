@@ -903,7 +903,7 @@ describe("Pass 28 integration: Legitimate Revenue Streams (SaaS, Featured Boost,
     };
 
     expect(exported.integrity.schema).toBe("ruvora.gdpr_export.v2");
-    expect(Object.keys(exported.integrity.recordCounts)).toHaveLength(47);
+    expect(Object.keys(exported.integrity.recordCounts)).toHaveLength(58);
     expect(exported.integrity.recordCounts.workspaceSubscriptions).toBe(1);
     expect(exported.integrity.recordCounts.storeProducts).toBe(1);
     expect(exported.integrity.recordCounts.storeOrders).toBe(1);

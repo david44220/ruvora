@@ -28,6 +28,11 @@ import {
 } from "@/lib/pass29";
 import { type CommercePaymentSource } from "@/lib/pass28";
 import { VerifiedBrandSeal } from "./pass29-pricing-and-public-ux";
+import {
+  EscrowMilestonesAndDisputeBlock,
+  type EscrowDisputeView,
+  type EscrowMilestoneView,
+} from "./pass30-monetization-security-tax-ux";
 import { Notice } from "./ui";
 
 // ============================================================================
@@ -703,6 +708,8 @@ export interface AgreementEscrowBrief {
   deliverableSubmittedAt: string | null;
   settledAt: string | null;
   receiptUrl: string | null;
+  milestones?: EscrowMilestoneView[];
+  dispute?: EscrowDisputeView | null;
 }
 
 export function DealRoomV2StepperAndEscrow({
@@ -844,39 +851,52 @@ export function DealRoomV2StepperAndEscrow({
 
           {msg && <Notice message={msg.text} error={msg.kind === "error"} />}
 
-          {(escrow.status === "FUNDED" || escrow.status === "DELIVERABLE_SUBMITTED") && (
-            <form onSubmit={submitProof} style={{ display: "grid", gap: 8 }}>
-              <label className="field">
-                <span>{t("p29EscrowDeliverableUrlLabel")}</span>
-                <input
-                  type="url"
-                  required
-                  placeholder="https://youtube.com/watch?v=..."
-                  value={url}
-                  onChange={(e) => setUrl(e.target.value)}
-                  data-testid="escrow-deliverable-url"
-                />
-              </label>
-              <label className="field">
-                <span>{t("p29EscrowDeliverableNoteLabel")}</span>
-                <input
-                  type="text"
-                  maxLength={500}
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                  data-testid="escrow-deliverable-note"
-                />
-              </label>
-              <button
-                type="submit"
-                className="button button-small"
-                disabled={busy}
-                data-testid="escrow-submit-proof-btn"
-              >
-                {t("p29EscrowSubmitProofBtn")}
-              </button>
-            </form>
-          )}
+          {(escrow.status === "FUNDED" || escrow.status === "DELIVERABLE_SUBMITTED") &&
+            (!escrow.milestones || escrow.milestones.length === 0) && (
+              <form onSubmit={submitProof} style={{ display: "grid", gap: 8 }}>
+                <label className="field">
+                  <span>{t("p29EscrowDeliverableUrlLabel")}</span>
+                  <input
+                    type="url"
+                    required
+                    placeholder="https://youtube.com/watch?v=..."
+                    value={url}
+                    onChange={(e) => setUrl(e.target.value)}
+                    data-testid="escrow-deliverable-url"
+                  />
+                </label>
+                <label className="field">
+                  <span>{t("p29EscrowDeliverableNoteLabel")}</span>
+                  <input
+                    type="text"
+                    maxLength={500}
+                    value={note}
+                    onChange={(e) => setNote(e.target.value)}
+                    data-testid="escrow-deliverable-note"
+                  />
+                </label>
+                <button
+                  type="submit"
+                  className="button button-small"
+                  disabled={busy}
+                  data-testid="escrow-submit-proof-btn"
+                >
+                  {t("p29EscrowSubmitProofBtn")}
+                </button>
+              </form>
+            )}
+
+          <EscrowMilestonesAndDisputeBlock
+            escrowId={escrow.id}
+            escrowStatus={escrow.status}
+            grossMinor={escrow.grossMinor}
+            milestones={escrow.milestones ?? []}
+            dispute={escrow.dispute ?? null}
+            role="creator"
+            onChanged={async () => {
+              onUpdated?.();
+            }}
+          />
 
           {escrow.receiptUrl && (
             <a
@@ -912,6 +932,8 @@ interface BrandEscrowRow {
   deliverableUrl: string | null;
   deliverablePrecheckScore: number | null;
   receiptUrl: string | null;
+  milestones?: EscrowMilestoneView[];
+  dispute?: EscrowDisputeView | null;
 }
 
 export function BrandDealEscrowDeskPanel({ workspaceId }: { workspaceId?: string }) {
@@ -1099,29 +1121,31 @@ export function BrandDealEscrowDeskPanel({ workspaceId }: { workspaceId?: string
                 </a>
               )}
               <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                {e.status === "DELIVERABLE_SUBMITTED" && (
-                  <button
-                    type="button"
-                    className="button button-small"
-                    disabled={busy}
-                    onClick={() => void settle(e.id, "RELEASE")}
-                    data-testid={`brand-escrow-release-${e.id}`}
-                  >
-                    <CheckCircle2 size={14} aria-hidden="true" />
-                    <span>{t("p29EscrowReleaseBtn")}</span>
-                  </button>
-                )}
-                {(e.status === "FUNDED" || e.status === "DELIVERABLE_SUBMITTED") && (
-                  <button
-                    type="button"
-                    className="button button-secondary button-small"
-                    disabled={busy}
-                    onClick={() => void settle(e.id, "REFUND")}
-                    data-testid={`brand-escrow-refund-${e.id}`}
-                  >
-                    {t("p29EscrowRefundBtn")}
-                  </button>
-                )}
+                {e.status === "DELIVERABLE_SUBMITTED" &&
+                  (!e.milestones || e.milestones.length === 0) && (
+                    <button
+                      type="button"
+                      className="button button-small"
+                      disabled={busy}
+                      onClick={() => void settle(e.id, "RELEASE")}
+                      data-testid={`brand-escrow-release-${e.id}`}
+                    >
+                      <CheckCircle2 size={14} aria-hidden="true" />
+                      <span>{t("p29EscrowReleaseBtn")}</span>
+                    </button>
+                  )}
+                {(e.status === "FUNDED" || e.status === "DELIVERABLE_SUBMITTED") &&
+                  (!e.milestones || e.milestones.length === 0) && (
+                    <button
+                      type="button"
+                      className="button button-secondary button-small"
+                      disabled={busy}
+                      onClick={() => void settle(e.id, "REFUND")}
+                      data-testid={`brand-escrow-refund-${e.id}`}
+                    >
+                      {t("p29EscrowRefundBtn")}
+                    </button>
+                  )}
                 {e.receiptUrl && (
                   <a
                     href={e.receiptUrl}
@@ -1134,6 +1158,16 @@ export function BrandDealEscrowDeskPanel({ workspaceId }: { workspaceId?: string
                   </a>
                 )}
               </div>
+              <EscrowMilestonesAndDisputeBlock
+                escrowId={e.id}
+                escrowStatus={e.status}
+                grossMinor={e.grossMinor}
+                milestones={e.milestones ?? []}
+                dispute={e.dispute ?? null}
+                role="brand"
+                workspaceId={workspaceId}
+                onChanged={load}
+              />
             </div>
           ))}
         </div>

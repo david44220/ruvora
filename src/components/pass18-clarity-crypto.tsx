@@ -9,12 +9,14 @@ import {
   CircleDollarSign,
   Code2,
   Copy,
+  Download,
   Eye,
   EyeOff,
   FileCheck2,
   FlaskConical,
   Layers3,
   Link2,
+  Printer,
   RotateCcw,
   ShieldCheck,
   Trophy,
@@ -51,6 +53,7 @@ import {
   verifyAuditChainProofWebCrypto,
   type AuditChainVerificationResult,
 } from "@/lib/pass26";
+import { buildVerificationAuditReportJson } from "@/lib/pass30";
 import { KeyPinningFingerprintBar } from "./pass26-security-features-ux";
 import { Eyebrow } from "./ui";
 import { useToast } from "./toast";
@@ -536,6 +539,38 @@ export function OfflineSha256VerifierCard() {
     (!permalinkFragment.keyId || ed25519Result?.keyId === permalinkFragment.keyId),
   );
 
+  function exportSingleAuditJson() {
+    if (!computedSha256 || !artifactMeta) return;
+    const passed =
+      artifactMeta.kind !== "RAW_BYTES" &&
+      (!hasComparison || isMatch) &&
+      ed25519Result?.status !== "INVALID" &&
+      artifactMeta.zeroSumVerified !== false &&
+      (!hasKeyPinComparison || keyPinMatched);
+    const report = buildVerificationAuditReportJson({
+      keyPinFingerprint: normalizedPin || inspectedSpkiFp || null,
+      items: [
+        {
+          label: fileName || artifactMeta.summaryLabel || "artifact.json",
+          kind: artifactMeta.kind,
+          shaMatches: hasComparison ? isMatch : true,
+          ed25519Status: ed25519Result?.status ?? "NONE",
+          keyPinMatched: hasKeyPinComparison ? keyPinMatched : null,
+          zeroSumVerified: artifactMeta.zeroSumVerified,
+          reserveConservedVerified: artifactMeta.reserveConservedVerified ?? null,
+          passed,
+        },
+      ],
+    });
+    const blob = new Blob([JSON.stringify(report, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "ruvora-verification-audit-v5.json";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
   return (
     <section className="wrap" id="sha256-verifier" style={{ marginBottom: 28 }}>
       <div className="panel sha256-verifier-card" data-testid="offline-sha256-verifier">
@@ -544,6 +579,12 @@ export function OfflineSha256VerifierCard() {
             <Eyebrow>{t("p18VerifierEyebrow")}</Eyebrow>
             <h2>{t("p18VerifierTitle")}</h2>
             <p className="muted-copy">{t("p18VerifierSubtitle")}</p>
+            <div style={{ marginTop: 8 }}>
+              <span className="p30-slot-pill" data-testid="verifier-v5-schemas-badge">
+                <ShieldCheck size={12} aria-hidden="true" />
+                <span>{t("verifierV5SchemasBadge")}</span>
+              </span>
+            </div>
           </div>
           <FileCheck2 size={22} className="accent-icon" aria-hidden="true" />
         </div>
@@ -700,7 +741,11 @@ export function OfflineSha256VerifierCard() {
                   className="pill-tag report-status-active"
                   data-testid="sha256-reserve-conserved-ok"
                 >
-                  <ShieldCheck size={13} /> {t("p19VerifierReserveConservedOk")}
+                  <ShieldCheck size={13} />{" "}
+                  {artifactMeta.kind === "ANNUAL_TAX_SUMMARY_V1" ||
+                  artifactMeta.kind === "REVENUE_PNL_REPORT_V1"
+                    ? t("verifierV5ExactSumOk")
+                    : t("p19VerifierReserveConservedOk")}
                 </span>
               )}
               {artifactMeta?.kind === "GDPR_EXPORT_V2" && (
@@ -841,6 +886,22 @@ export function OfflineSha256VerifierCard() {
                   <ShieldCheck size={13} /> {t("p29EscrowVerifyBadge")}
                 </span>
               )}
+              {artifactMeta?.kind === "UGC_USAGE_LICENSE_V1" && (
+                <span
+                  className="pill-tag report-status-active"
+                  data-testid="sha256-ugc-license-v1-ok"
+                >
+                  <ShieldCheck size={13} /> {t("ugcLicenseTitle")}
+                </span>
+              )}
+              {artifactMeta?.kind === "ANNUAL_TAX_SUMMARY_V1" && (
+                <span
+                  className="pill-tag report-status-active"
+                  data-testid="sha256-annual-tax-v1-ok"
+                >
+                  <ShieldCheck size={13} /> {t("taxCenterTitle")}
+                </span>
+              )}
               {auditChainResult && (
                 <span
                   className={`pill-tag ${auditChainResult.valid ? "report-status-active" : "report-status-revoked"}`}
@@ -932,6 +993,22 @@ export function OfflineSha256VerifierCard() {
                   {t(keyPinMatched ? "p26KeyPinMatched" : "p26KeyPinMismatch")}
                 </span>
               )}
+              <button
+                type="button"
+                className="button button-small button-secondary"
+                onClick={exportSingleAuditJson}
+                data-testid="verifier-export-audit-json-btn"
+              >
+                <Download size={13} /> {t("verifierV5ExportAuditBtn")}
+              </button>
+              <button
+                type="button"
+                className="button button-small button-secondary no-print"
+                onClick={() => window.print()}
+                data-testid="verifier-print-audit-btn"
+              >
+                <Printer size={13} /> {t("verifierV5PrintBtn")}
+              </button>
               <button
                 type="button"
                 className="button button-small button-secondary"

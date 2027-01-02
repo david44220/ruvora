@@ -35,6 +35,10 @@ import {
 } from "@/lib/pass27";
 import { usePrivacyEye } from "./pass17-visual-ux";
 import { GlassFrostSelector } from "./pass28-public-bento-ux";
+import {
+  AmbientDepthSelector,
+  BackgroundPeekGlobalHandler,
+} from "./pass30-glass-drawers-dock-depth";
 import { Eyebrow } from "./ui";
 
 export function useAmbientMode(): AmbientBackgroundMode {
@@ -76,24 +80,27 @@ export function WorkspaceAmbientStage() {
   const artwork = resolveAmbientArtwork(pathname);
 
   return (
-    <div
-      className="p27-ambient-stage no-print"
-      aria-hidden="true"
-      data-testid="workspace-ambient-stage"
-      data-ambience={mode}
-      data-gallery-focus={galleryFocus ? "true" : "false"}
-      data-artwork={artwork.variant}
-    >
-      <Image
-        src={artwork.src}
-        alt=""
-        width={artwork.variant === "orb" ? 960 : 1280}
-        height={artwork.variant === "orb" ? 960 : 720}
-        priority={false}
-        className={`p27-ambient-artwork is-${artwork.variant}`}
-      />
-      <div className="p27-ambient-veil" />
-    </div>
+    <>
+      <div
+        className="p27-ambient-stage no-print"
+        aria-hidden="true"
+        data-testid="workspace-ambient-stage"
+        data-ambience={mode}
+        data-gallery-focus={galleryFocus ? "true" : "false"}
+        data-artwork={artwork.variant}
+      >
+        <Image
+          src={artwork.src}
+          alt=""
+          width={artwork.variant === "orb" ? 960 : 1280}
+          height={artwork.variant === "orb" ? 960 : 720}
+          priority={false}
+          className={`p27-ambient-artwork is-${artwork.variant}`}
+        />
+        <div className="p27-ambient-veil" />
+      </div>
+      <BackgroundPeekGlobalHandler />
+    </>
   );
 }
 
@@ -170,6 +177,7 @@ export function DisplayAmbiencePopover({ onOpenShortcuts }: { onOpenShortcuts: (
               ))}
             </div>
             <GlassFrostSelector />
+            <AmbientDepthSelector />
           </div>
 
           <button

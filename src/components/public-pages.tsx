@@ -46,6 +46,11 @@ import { PublicEventPrizeSimulatorCard, SequentialEntityNav } from "./pass23-sec
 import { CreatorBentoStoreAndSupport, PublicAmbientStage } from "./pass28-public-bento-ux";
 import { CreatorProBadge } from "./pass29-pricing-and-public-ux";
 import {
+  CreatorBookingCalendarPublicCard,
+  CreatorClubPublicCard,
+  FloatingContextualDock,
+} from "./pass30-glass-drawers-dock-depth";
+import {
   classifyEventLifecycle,
   filterEventsByLifecycle,
   type EventLifecycleFilter,
@@ -602,6 +607,8 @@ export function PublicProfile({
               )}
               <div className="public-module" style={{ textAlign: "left" }}>
                 <CreatorBentoStoreAndSupport handle={p.handle} />
+                <CreatorClubPublicCard handle={p.handle} />
+                <CreatorBookingCalendarPublicCard handle={p.handle} />
               </div>
               {p.serviceOffers && p.serviceOffers.length > 0 && (
                 <div className="public-module" style={{ textAlign: "left" }}>
@@ -656,6 +663,16 @@ export function PublicProfile({
           />
         </div>
       </main>
+      <FloatingContextualDock
+        testId="profile-floating-dock"
+        items={[
+          { id: "top", href: "#main", label: t("floatingDockOverview") },
+          { id: "store", href: "#creator-storefront", label: t("floatingDockStore") },
+          { id: "club", href: "#creator-private-club", label: t("floatingDockClub") },
+          { id: "booking", href: "#creator-booking-calendar", label: t("floatingDockBooking") },
+          { id: "support", href: "#creator-support", label: t("floatingDockSupport") },
+        ]}
+      />
       <Footer />
     </>
   );

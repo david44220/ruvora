@@ -17,6 +17,7 @@ export const CREDENTIAL_CHANGE_AUDIT_ACTIONS = [
   "PASSWORD_RESET",
   "PASSWORD_RESET_SESSIONS_REVOKED",
   "MFA_RECOVERED_SESSIONS_REVOKED",
+  "EMAIL_CHANGED",
 ] as const;
 
 export interface PayoutCooldownState {
